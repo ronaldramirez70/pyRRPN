@@ -1282,8 +1282,7 @@ class MainWindow(QMainWindow):
         self.rtn()
 
     def _handle_rtn(self):
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.RTN))
+        self._append_if_prgm(Op.RTN)
 
     def _handle_enter_prgm(self):
         """ENTER en PRGM: graba el valor actual del entry como PUSH."""
