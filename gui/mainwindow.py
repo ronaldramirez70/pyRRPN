@@ -795,6 +795,40 @@ class MainWindow(QMainWindow):
             print(*args, **kwargs)
 
     # =====================================================
+    # HELPERS (refactor Fase 1)
+    # =====================================================
+    def _ensure_not_typing(self):
+        """Si hay entry en curso, lo commitea al stack (semántica HP-41C)."""
+        if self.typing:
+            self.enter()
+
+    def _is_prgm(self) -> bool:
+        """True si estamos en modo PRGM con un programa activo."""
+        return self.flag_prgm and self.program is not None
+
+    def _append_if_prgm(self, op: Op, arg=None) -> bool:
+        """Si estamos en PRGM, graba la instrucción y devuelve True.
+        
+        Si no estamos en PRGM, no hace nada y devuelve False.
+        """
+        if not self._is_prgm():
+            return False
+        instr = Instruction(op, arg) if arg is not None else Instruction(op)
+        self.program.append(instr)
+        self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
+        return True
+
+    def _clear_entry(self):
+        """Limpia el entry y sale de typing."""
+        self.entry = ""
+        self.typing = False
+
+    def _show(self, text: str):
+        """Muestra texto en el display y actualiza annunciators."""
+        self.display.setText(text)
+        self.refresh_annunciators()
+
+    # =====================================================
     # TESTS
     # =====================================================
     def test_xy(self):
