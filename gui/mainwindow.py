@@ -505,8 +505,7 @@ class MainWindow(QMainWindow):
     # SWAP / CHS / BACKSPACE / CLX
     # =====================================================
     def do_swap(self):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.stack.swap()
         self.refresh()
 
