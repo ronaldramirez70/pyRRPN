@@ -1110,8 +1110,7 @@ class MainWindow(QMainWindow):
     
 
     def _handle_end(self):
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.END))
+        self._append_if_prgm(Op.END)
 
     def _handle_stop(self):
         if self.flag_prgm and self.program is not None:
