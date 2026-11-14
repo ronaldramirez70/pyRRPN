@@ -1,0 +1,142 @@
+(pyrrpn_env) PS C:\pyRRPN> cd .\assets\
+(pyrrpn_env) PS C:\pyRRPN\assets> dir
+
+
+    Directorio: C:\pyRRPN\assets
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----       6/2/2024  11:37 a. m.           3294 tecla11.bmp tecla de operacion Sumatoria y letra Alpha A, SHIFT
+-a----       6/2/2024  11:37 a. m.           3402 tecla12.bmp tecla de operacion 1/x y letra Alpha B 
+-a----       6/2/2024  11:37 a. m.           3526 tecla13.bmp tecla de operacion Raiz Cuadrada y letra Alpha C
+-a----       6/2/2024  11:37 a. m.           3526 tecla14.bmp tecla de operacion LOG y letra Alpha D 
+-a----       6/2/2024  11:37 a. m.           3402 tecla15.bmp tecla de operacion LN y letra Alpha E
+-a----       6/2/2024  11:37 a. m.           3294 tecla21.bmp tecla de operacion X><Y y letra Alpha F 
+-a----       6/2/2024  11:37 a. m.           3402 tecla22.bmp tecla de operacion R(Flecha hacia abajo) y letra Alpha G 
+-a----       6/2/2024  11:37 a. m.           3402 tecla23.bmp tecla de operacion SIN y letra Alpha H 
+-a----       6/2/2024  11:37 a. m.           3402 tecla24.bmp tecla de operacion COS y letra Alpha I 
+-a----       6/2/2024  11:37 a. m.           3402 tecla25.bmp tecla de operacion TAN y letra Alpha J
+-a----       6/2/2024  11:37 a. m.           3526 tecla31.bmp tecla de HABILITAR LAS OPERACIONES AMARILLAS (SHIFT) AMARILLA
+-a----       6/2/2024  11:37 a. m.           3402 tecla32.bmp tecla de operacion XEQ y letra Alpha K
+-a----       6/2/2024  11:37 a. m.           3402 tecla33.bmp tecla de operacion STO y letra Alpha L
+-a----       6/2/2024  11:37 a. m.           3526 tecla34.bmp tecla de operacion RCL y letra Alpha M
+-a----       6/2/2024  11:37 a. m.           3526 tecla35.bmp tecla de operacion SST y letra Alpha N
+-a----       6/2/2024  11:37 a. m.           7866 tecla41.bmp tecla de operacion ENTER y letra Alpha N
+-a----       6/2/2024  11:37 a. m.           3638 tecla42.bmp tecla de operacion CHS y letra Alpha O
+-a----       6/2/2024  11:37 a. m.           3526 tecla43.bmp tecla de operacion EEX y letra Alpha P
+-a----       6/2/2024  11:37 a. m.           3526 tecla44.bmp tecla de operacion FLECHA A LA IZQ(SUPRIMIR)
+-a----       6/2/2024  11:37 a. m.           3526 tecla51.bmp tecla de operacion RESTA y letra Alpha Q
+-a----       6/2/2024  11:37 a. m.           3898 tecla52.bmp tecla de NUMERO 7 y letra Alpha R
+-a----       6/2/2024  11:37 a. m.           3898 tecla53.bmp tecla de NUMERO 8 y letra Alpha S
+-a----       6/2/2024  11:37 a. m.           3898 tecla54.bmp tecla de NUMERO 9 y letra Alpha T
+-a----       6/2/2024  11:37 a. m.           3402 tecla61.bmp tecla de operacion SUMA y letra Alpha U
+-a----       6/2/2024  11:37 a. m.           3898 tecla62.bmp tecla de NUMERO 4 y letra Alpha V
+-a----       6/2/2024  11:37 a. m.           3898 tecla63.bmp tecla de NUMERO 5 y letra Alpha W
+-a----       6/2/2024  11:37 a. m.           3898 tecla64.bmp tecla de NUMERO 6 y letra Alpha X
+-a----       6/2/2024  11:37 a. m.           3510 tecla71.bmp tecla de operacion MULTIPLICACION y letra Alpha Y
+-a----       6/2/2024  11:37 a. m.           3898 tecla72.bmp tecla de NUMERO 1 y letra Alpha Z
+-a----       6/2/2024  11:37 a. m.           3898 tecla73.bmp tecla de  NUMERO 2 y SIGNO ALFA =
+-a----       6/2/2024  11:37 a. m.           3898 tecla74.bmp tecla de  NUMERO 3 y SIGNO ALFA ?
+-a----       6/2/2024  11:37 a. m.           3402 tecla81.bmp tecla de operacion DIVISION y letra Alpha :
+-a----       6/2/2024  11:37 a. m.           3898 tecla82.bmp tecla de  NUMERO 0 y SIGNO ALFA SPACE
+-a----       6/2/2024  11:37 a. m.           3898 tecla83.bmp tecla de PUNTO DECIMAL "." y SIGNO ALFA ","
+-a----       6/2/2024  11:37 a. m.           3898 tecla84.bmp tecla de R/S
+-a----       6/2/2024  11:37 a. m.           3330 teclaalpha.bmp tecla de ALPHA
+-a----       6/2/2024  11:37 a. m.           3486 teclaon.bmp tecla de ON
+-a----       6/2/2024  11:37 a. m.           3662 teclaprgm.bmp tecla de PRGM
+-a----       6/2/2024  11:37 a. m.           3642 teclauser.bmp tecla de USER
+
+
+SMALL KEYS
+
+teclaalpha.bmp tecla de ALPHA
+teclaon.bmp tecla de ON
+teclaprgm.bmp tecla de PRGM
+teclauser.bmp tecla de USER
+
+OPERACIONES CON SHIFT (tecla31)
+
+SHIFT + tecla11  tecla de operacion ∑-
+SHIFT + tecla12  tecla de operacion "y<sup>x</sup>" 
+SHIFT + tecla13  tecla de operacion "x<sup>2</sup>"
+SHIFT + tecla14  tecla de operacion "10<sup>x</sup>"
+SHIFT + tecla15  tecla de operacion "e<sup>x</sup>"
+SHIFT + tecla21  tecla de operacion "CL∑"
+SHIFT + tecla22  tecla de operacion "%"
+SHIFT + tecla23  tecla de operacion "SIN<sup>-1</sup>" 
+SHIFT + tecla24  tecla de operacion "COS<sup>-1</sup>"
+SHIFT + tecla25  tecla de operacion "TAN<sup>-1</sup>"
+SHIFT + tecla32  tecla de operacion "ASN"
+SHIFT + tecla33  tecla de operacion "LBL" y letra Alpha L
+SHIFT + tecla34  tecla de operacion "GTO" y letra Alpha M
+SHIFT + tecla35  tecla de operacion "BST" y letra Alpha N
+SHIFT + tecla41  tecla de operacion "CATALOG"
+SHIFT + tecla42  tecla de operacion "ISG" y letra Alpha O
+SHIFT + tecla43  tecla de operacion "RTN" y letra Alpha P
+SHIFT + tecla44  tecla de operacion "CLX/A"
+SHIFT + tecla51  tecla de operacion "X=Y?"
+SHIFT + tecla52  tecla de operacion "SF"
+SHIFT + tecla53  tecla de operacion "CF"
+SHIFT + tecla54  tecla de operacion "FS?"
+SHIFT + tecla61  tecla de operacion "X≤Y?"
+SHIFT + tecla62  tecla de "BEEP"
+SHIFT + tecla63  tecla de "P→R"
+SHIFT + tecla64  tecla de "R→P"
+SHIFT + tecla71  tecla de "X>Y?"
+SHIFT + tecla72  tecla de "FIX"
+SHIFT + tecla73  tecla de  "SCI"
+SHIFT + tecla74  tecla de  "ENG"
+SHIFT + tecla81  tecla de operacion "X=0?"
+SHIFT + tecla82  tecla de  "π"
+SHIFT + tecla83  tecla de "LAST X"
+SHIFT + tecla84  tecla de "VIEW"
+
+Tecla ALPHA =  SMALL KEY teclaalpha
+
+ ALPHA + tecla11   Alpha A
+ ALPHA + tecla12   Alpha B 
+ ALPHA + tecla13   Alpha C
+ ALPHA + tecla14   Alpha D 
+ ALPHA + tecla15   Alpha E
+ ALPHA + tecla21   Alpha F 
+ ALPHA + tecla22   Alpha G 
+ ALPHA + tecla23   Alpha H 
+ ALPHA + tecla24   Alpha I 
+ ALPHA + tecla25   Alpha J
+ ALPHA + tecla32   Alpha K
+ ALPHA + tecla33   Alpha L
+ ALPHA + tecla34   Alpha M
+ ALPHA + tecla35   Alpha N
+ ALPHA + tecla41   Alpha N
+ ALPHA + tecla42   Alpha O
+ ALPHA + tecla43   Alpha P
+ ALPHA + tecla51   Alpha Q
+ ALPHA + tecla52   Alpha R
+ ALPHA + tecla53   Alpha S
+ ALPHA + tecla54   Alpha T
+ ALPHA + tecla61   Alpha U
+ ALPHA + tecla62   Alpha V
+ ALPHA + tecla63   Alpha W
+ ALPHA + tecla64   Alpha X
+ ALPHA + tecla71   Alpha Y
+ ALPHA + tecla72   Alpha Z
+ ALPHA + tecla73   Alpha =
+ ALPHA + tecla74   Alpha ?
+ ALPHA + tecla81   Alpha :
+ ALPHA + tecla82   Alpha "SPACE"
+ ALPHA + tecla83   Alpha ","
+
+
+  Alineacion Matriz 5x5
+|-----|-----|-----|-----|
+|-----|-----|-----|-----|
+|-----|-----|-----|-----|
+|-----|-----|-----|-----|
+|-----|-----|-----|-----|
+
+  Alineacion Matriz 4x4
+|-------|-------|-------|
+|-------|-------|-------|
+|-------|-------|-------|
+|-------|-------|-------|

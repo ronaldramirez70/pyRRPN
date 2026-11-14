@@ -1,0 +1,220 @@
+26 de Mayo 2026
+
+PyQt5
+pyserial
+
+(venv64) PS C:\> py -0p
+ -V:3.14 *        C:\Users\aloha\AppData\Local\Programs\Python\Python314\python.exe
+ -V:3.14-32       C:\Users\aloha\AppData\Local\Programs\Python32\Python314-32\python.exe
+ -V:3.13          C:\Users\aloha\AppData\Local\Programs\Python\Python313\python.exe
+ -V:3.12          C:\Users\aloha\AppData\Local\Programs\Python\Python312\python.exe
+ -V:3.8-32        C:\Users\aloha\AppData\Local\Programs\Python\Python38-32\python.exe
+(venv64) PS C:\>
+
+Perfecto, esto ya deja todo claro. Tu sistema está **bien instalado**, pero el problema es que estás usando un entorno equivocado.
+
+---
+
+# 🧠 DIAGNÓSTICO REAL
+
+Tienes esto:
+
+```text id="pylist"
+✔ Python 3.12 instalado correctamente
+✔ Python 3.14 (default activo)
+✔ múltiples versiones coexistiendo
+❌ venv64 apunta a 3.14 (incorrecto para pyRRPN ahora)
+```
+
+---
+
+# ⚠️ PROBLEMA CLAVE
+
+Tu entorno actual:
+
+```text id="badenv"
+(venv64) → Python 3.14
+```
+
+pero tu proyecto:
+
+```text id="target"
+pyRRPN → debe ser Python 3.12
+```
+
+---
+
+# 🎯 DECISIÓN CORRECTA
+
+Vamos a forzar un entorno limpio y controlado:
+
+---
+
+# 🔥 PASO 1 — SALIR DEL VENV ACTUAL
+
+```powershell id="exit"
+deactivate
+```
+
+---
+
+# 🔥 PASO 2 — BORRAR VENV64 (OBLIGATORIO)
+
+Ese entorno está contaminado con Python 3.14:
+
+```powershell id="remove"
+rmdir /s /q venv64
+```
+
+---
+
+# 🔥 PASO 3 — CREAR VENV CON PYTHON 3.12 (CORRECTO)
+
+Usa explícitamente el launcher:
+
+```powershell id="create"
+py -3.12 -m venv pyrrpn_env
+```
+
+---
+
+# 🔥 PASO 4 — ACTIVAR ENTORNO NUEVO
+
+```powershell id="activate"
+pyrrpn_env\Scripts\activate
+```
+
+Debe verse:
+
+```text id="okenv"
+(pyrrpn_env)
+```
+
+---
+
+# 🔥 PASO 5 — VERIFICACIÓN CRÍTICA
+
+```powershell id="checkpy"
+python --version
+```
+
+Debe ser:
+
+```text id="ok312"
+Python 3.12.x
+```
+
+---
+
+# 🔥 PASO 6 — VERIFICAR PIP (MUY IMPORTANTE)
+
+```powershell id="checkpip"
+pip --version
+```
+
+Debe decir:
+
+```text id="pip312"
+(python 3.12)
+```
+
+---
+
+# 🔥 PASO 7 — INSTALAR SOLO LO NECESARIO
+
+```powershell id="install"
+pip install PySide6 pyserial
+```
+
+---
+
+# 🧠 POR QUÉ ESTO ES CRÍTICO PARA pyRRPN
+
+Tu proyecto depende de:
+
+* Qt estable (PySide6)
+* Serial estable (VFD)
+* Python consistente (3.12)
+
+Si usas 3.14 ahora:
+
+❌ PySide6 puede romperse
+❌ dependencias cambian
+❌ comportamiento inestable en GUI
+❌ riesgo alto en serial VFD
+
+---
+
+# 🚀 ESTADO FINAL QUE QUIERES
+
+```text id="finalstate"
+pyRRPN
+ ├── pyrrpn_env (Python 3.12)
+ │    ├── PySide6
+ │    ├── pyserial
+ │
+ ├── core/
+ ├── gui/
+ ├── vfd/
+ ├── main.py
+```
+
+---
+
+# ⚡ SIGUIENTE PASO (IMPORTANTE)
+
+Cuando esto esté limpio, el siguiente paso es:
+
+## 👉 hacer que pyRRPN funcione como calculadora real RPN
+
+y ahí empezamos a mejorar:
+
+* ENTER correcto estilo HP
+* stack visible profesional
+* backspace
+* CHS (+/-)
+* VFD sin lag (thread separado)
+* teclado físico
+
+---
+
+# 🧭 SI QUIERES IR MÁS RÁPIDO
+
+Puedo ayudarte a dejarlo en estado “calculadora funcional completa” en 1 sola iteración:
+
+✔ números
+✔ operaciones
+✔ RPN real
+✔ VFD funcionando
+✔ UI estable
+
+Solo dime: **“siguiente”** 👍
+
+
+PS C:\pyRRPN> py -3.12 -m venv pyrrpn_env
+PS C:\pyRRPN> pyrrpn_env\Scripts\activate
+(pyrrpn_env) PS C:\pyRRPN> python -c "import sys; print(sys.executable)"
+C:\pyRRPN\pyrrpn_env\Scripts\python.exe
+(pyrrpn_env) PS C:\pyRRPN> pip install PySide6 pyserial
+Collecting PySide6
+  Using cached pyside6-6.11.1-cp310-abi3-win_amd64.whl.metadata (5.5 kB)
+Collecting pyserial
+  Using cached pyserial-3.5-py2.py3-none-any.whl.metadata (1.6 kB)
+Collecting shiboken6==6.11.1 (from PySide6)
+  Using cached shiboken6-6.11.1-cp310-abi3-win_amd64.whl.metadata (2.5 kB)
+Collecting PySide6_Essentials==6.11.1 (from PySide6)
+  Using cached pyside6_essentials-6.11.1-cp310-abi3-win_amd64.whl.metadata (3.8 kB)
+Collecting PySide6_Addons==6.11.1 (from PySide6)
+  Using cached pyside6_addons-6.11.1-cp310-abi3-win_amd64.whl.metadata (4.2 kB)
+Using cached pyside6-6.11.1-cp310-abi3-win_amd64.whl (578 kB)
+Using cached pyside6_addons-6.11.1-cp310-abi3-win_amd64.whl (168.8 MB)
+Using cached pyside6_essentials-6.11.1-cp310-abi3-win_amd64.whl (77.5 MB)
+Using cached shiboken6-6.11.1-cp310-abi3-win_amd64.whl (1.2 MB)
+Using cached pyserial-3.5-py2.py3-none-any.whl (90 kB)
+Installing collected packages: pyserial, shiboken6, PySide6_Essentials, PySide6_Addons, PySide6
+Successfully installed PySide6-6.11.1 PySide6_Addons-6.11.1 PySide6_Essentials-6.11.1 pyserial-3.5 shiboken6-6.11.1
+
+[notice] A new release of pip is available: 25.0.1 -> 26.1.1
+[notice] To update, run: python.exe -m pip install --upgrade pip
+(pyrrpn_env) PS C:\pyRRPN> python main.py
+(pyrrpn_env) PS C:\pyRRPN>

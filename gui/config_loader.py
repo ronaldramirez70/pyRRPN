@@ -1,0 +1,73 @@
+# =========================================================
+# pyRRPN - Cargador/escritor de config de módulos
+# Archivo: gui/config_loader.py
+# =========================================================
+
+import json
+import sys
+from pathlib import Path
+
+
+def _base_dir() -> Path:
+    """Devuelve el directorio base de la app (compatible con PyInstaller)."""
+    if getattr(sys, "frozen", False):
+        # Ejecutándose como .exe de PyInstaller:
+        # sys._MEIPASS = dist/pyRRPN/_internal
+        # El config se incluye dentro de _internal/ vía --add-data
+        return Path(sys._MEIPASS)
+    # Ejecutándose como script: raíz del proyecto
+    return Path(__file__).parent.parent
+
+
+CONFIG_PATH = _base_dir() / "config" / "pymodules.json"
+
+DEFAULT_CONFIG = {
+    "enabled": ["PyMATH"],    # ← PyMATH por defecto (para el .exe)
+    "disabled": [],
+    "quiet": False,
+}
+
+
+def ensure_config():
+    """Si config/pymodules.json no existe, lo crea con DEFAULT_CONFIG."""
+    if CONFIG_PATH.exists():
+        return False
+
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(DEFAULT_CONFIG, f, indent=2, ensure_ascii=False)
+    print(f"✓ Config creada: {CONFIG_PATH}")
+    return True
+
+
+def load_config():
+    """Lee config/pymodules.json. Si no existe, lo crea y devuelve default."""
+    ensure_config()
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return {
+            "enabled": list(data.get("enabled", [])),
+            "disabled": list(data.get("disabled", [])),
+            "quiet": bool(data.get("quiet", False)),
+        }
+    except Exception as e:
+        print(f"⚠️  Error leyendo {CONFIG_PATH}: {e}, usando default")
+        return dict(DEFAULT_CONFIG)
+
+
+def save_config(enabled, disabled=None, quiet=False):
+    """Escribe config/pymodules.json con {enabled: [...], disabled: [...]}."""
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "enabled": list(enabled),
+                "disabled": list(disabled or []),
+                "quiet": bool(quiet),
+            },
+            f,
+            indent=2,
+            ensure_ascii=False,
+        )
+    print(f"✓ Config guardada: {CONFIG_PATH}")

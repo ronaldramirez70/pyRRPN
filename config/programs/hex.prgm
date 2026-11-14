@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "instructions": [
+    {
+      "op": "LBL",
+      "arg": "HEX"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "A"
+    },
+    {
+      "op": "ASTO",
+      "arg": "10"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "B"
+    },
+    {
+      "op": "ASTO",
+      "arg": "11"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "C"
+    },
+    {
+      "op": "ASTO",
+      "arg": "12"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "D"
+    },
+    {
+      "op": "ASTO",
+      "arg": "13"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "E"
+    },
+    {
+      "op": "ASTO",
+      "arg": "14"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "F"
+    },
+    {
+      "op": "ASTO",
+      "arg": "15"
+    },
+    {
+      "op": "PUSH",
+      "arg": "0"
+    },
+    {
+      "op": "STO",
+      "arg": "00"
+    },
+    {
+      "op": "LBL",
+      "arg": "01"
+    },
+    {
+      "op": "PUSH",
+      "arg": "1"
+    },
+    {
+      "op": "STO_ADD",
+      "arg": "00"
+    },
+    {
+      "op": "FLAG",
+      "arg": "CF:22"
+    },
+    {
+      "op": "FLAG",
+      "arg": "CF:23"
+    },
+    {
+      "op": "ALPHA",
+      "arg": "INPUT?"
+    },
+    {
+      "op": "PROMPT",
+      "arg": null
+    },
+    {
+      "op": "FLAG",
+      "arg": "FS?:22"
+    },
+    {
+      "op": "GTO",
+      "arg": "02"
+    },
+    {
+      "op": "FLAG",
+      "arg": "FS?:23"
+    },
+    {
+      "op": "GTO",
+      "arg": "04"
+    },
+    {
+      "op": "GTO",
+      "arg": "01"
+    },
+    {
+      "op": "LBL",
+      "arg": "04"
+    },
+    {
+      "op": "ASTO",
+      "arg": "X"
+    },
+    {
+      "op": "PUSH",
+      "arg": "10.01501"
+    },
+    {
+      "op": "STO",
+      "arg": "02"
+    },
+    {
+      "op": "LBL",
+      "arg": "05"
+    },
+    {
+      "op": "ROLL",
+      "arg": "RDN"
+    },
+    {
+      "op": "RCL_IND",
+      "arg": "02"
+    },
+    {
+      "op": "TEST",
+      "arg": "X=Y"
+    },
+    {
+      "op": "GTO",
+      "arg": "06"
+    },
+    {
+      "op": "ISG",
+      "arg": "02"
+    },
+    {
+      "op": "GTO",
+      "arg": "05"
+    },
+    {
+      "op": "RTN",
+      "arg": null
+    },
+    {
+      "op": "LBL",
+      "arg": "06"
+    },
+    {
+      "op": "RCL",
+      "arg": "02"
+    },
+    {
+      "op": "UNARY",
+      "arg": "int"
+    },
+    {
+      "op": "LBL",
+      "arg": "02"
+    },
+    {
+      "op": "PUSH",
+      "arg": "1"
+    },
+    {
+      "op": "RCL",
+      "arg": "00"
+    },
+    {
+      "op": "TEST",
+      "arg": "X>Y"
+    },
+    {
+      "op": "GTO",
+      "arg": "03"
+    },
+    {
+      "op": "ROLL",
+      "arg": "RDN"
+    },
+    {
+      "op": "ROLL",
+      "arg": "RDN"
+    },
+    {
+      "op": "PUSH",
+      "arg": "16"
+    },
+    {
+      "op": "RPN",
+      "arg": "*"
+    },
+    {
+      "op": "STO",
+      "arg": "03"
+    },
+    {
+      "op": "GTO",
+      "arg": "01"
+    },
+    {
+      "op": "LBL",
+      "arg": "03"
+    },
+    {
+      "op": "ROLL",
+      "arg": "RDN"
+    },
+    {
+      "op": "ROLL",
+      "arg": "RDN"
+    },
+    {
+      "op": "STO_ADD",
+      "arg": "03"
+    },
+    {
+      "op": "RCL",
+      "arg": "03"
+    },
+    {
+      "op": "END",
+      "arg": null
+    }
+  ]
+}

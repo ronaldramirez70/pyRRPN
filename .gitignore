@@ -1,0 +1,103 @@
+﻿# Entorno virtual de Python
+pyrrpn_env/
+
+# Backups manuales
+*.bak
+*.bak_*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+
+# Build / distribución
+build/
+dist/
+Win32App_x86/
+
+# Logs / temporales
+*.tmp
+*.log
+error.log
+
+# Carpetas de pruebas / basura
+borrar/
+misc/
+
+# Archivos sueltos de prueba (raíz)
+/prueba.py
+/test_hexdec.py
+/test_hexdec2.py
+/test_font.py
+/test_pil.py
+/prueba_hex.ps1
+/salida.txt
+/p.txt
+/prog.txt
+/calc.txt
+/stack.txt
+/hp41.txt
+/hp41_pyrpn.txt
+/core.txt
+/doc_hex_full.txt
+/imprtarFocal.txt
+/font_prueba.txt
+/font_test_output.txt
+/font_test_prueba.txt
+/debug_hexdec.py
+/count_tests.py
+
+# Documentos de trabajo (no son del proyecto)
+/*.txt
+!/Requerimientos.txt
+
+# Capturas sueltas (no son assets del emulador)
+/Captura_HP41_PYRRPN.PNG
+/Mapa de Flags.PNG
+/vfd.bmp
+/vfd/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Archivos de prueba (temporales)
+/zap/
+
+# Residuo del empaquetado (raíz)
+/__init__.py
+
+# Pycache de vfd
+/vfd/__pycache__/
+
+# Archivos temporales de config/programs
+/config/programs/*.txt
+/config/programs/*.bak
+/config/programs/*.raw
+/config/programs/*_imported.prgm
+/config/programs/*_original.*
+
+# Fuentes de referencia (no son del emulador)
+/gui/hp41fonts/
+
+# Tests viejos
+/tests/bak/
+
+# Pycache de vfd
+/vfd/__pycache__/
+
+# Tests viejos
+/tests/bak/
+
+# Archivos de trabajo en docs/archivos
+/docs/archivos/*.txt
