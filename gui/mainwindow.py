@@ -1113,8 +1113,7 @@ class MainWindow(QMainWindow):
         self._append_if_prgm(Op.END)
 
     def _handle_stop(self):
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.STOP))
+        self._append_if_prgm(Op.STOP)
 
     def _xeq_dispatch_vm(self, label, ctx):
         """Dispatcher inyectado a la VM. Delega al execute_xeq real.
