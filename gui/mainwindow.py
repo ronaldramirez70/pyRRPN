@@ -1085,8 +1085,7 @@ class MainWindow(QMainWindow):
 
     def _handle_lbl(self, label: str):
         """LBL nn: graba si PRGM; salta si no."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.LBL, label))
+        if self._append_if_prgm(Op.LBL, label):
             return
         if self.program is not None:
             idx = self.program.find_label(label)
