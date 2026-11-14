@@ -391,9 +391,9 @@ class MainWindow(QMainWindow):
     # =====================================================
     # BINARY OPERATIONS
     # =====================================================
+
     def op(self, s):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         try:
             self.stack.binary_op(OPERATORS[s])
         except Exception as e:
