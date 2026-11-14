@@ -852,8 +852,7 @@ class MainWindow(QMainWindow):
     # P-R / R-P
     # =====================================================
     def p2r(self):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         r = self.stack.Y
         theta = self.stack.X
         self.stack.Y = r * math.cos(theta)
@@ -861,8 +860,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def r2p(self):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         x = self.stack.Y
         y = self.stack.X
         self.stack.Y = math.sqrt(x*x + y*y)
@@ -1376,15 +1374,13 @@ class MainWindow(QMainWindow):
     # =====================================================
     def xeq_percent(self):
         """XEQ %: Y * X / 100 → X."""
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.stack.X = self.stack.Y * self.stack.X / 100.0
         self.refresh()
 
     def xeq_percent_change(self):
         """XEQ %CH: (X - Y) / Y * 100 → X."""
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         if self.stack.Y == 0:
             self.stack.X = float("nan")
         else:
@@ -1393,8 +1389,7 @@ class MainWindow(QMainWindow):
 
     def xeq_mod(self):
         """XEQ MOD: Y % X → X."""
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         if self.stack.X == 0:
             self.stack.X = float("nan")
         else:
@@ -1423,16 +1418,14 @@ class MainWindow(QMainWindow):
 
     def xeq_deg_to_rad(self):
         """XEQ D-R: grados → radianes."""
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.stack.lastx = self.stack.X
         self.stack.X = self.stack.X * math.pi / 180.0
         self.refresh()
 
     def xeq_rad_to_deg(self):
         """XEQ R-D: radianes → grados."""
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.stack.lastx = self.stack.X
         self.stack.X = self.stack.X * 180.0 / math.pi
         self.refresh()
@@ -1697,8 +1690,7 @@ class MainWindow(QMainWindow):
 
 
     def set_pending(self, op):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.pending = op
         self.pending_digits = ""
         # LBL, GTO, STO, RCL, SF, CF, FS?, ST+, ST-, ST*, ST/, ARCL, VIEW, ASTO → 2 dígitos
@@ -2007,8 +1999,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def power(self):
-        if self.typing:
-            self.enter()
+        self._ensure_not_typing()
         self.stack.binary_op(OPERATORS["pow"])
         self.refresh()
 
