@@ -1172,7 +1172,6 @@ class MainWindow(QMainWindow):
         if self.vfd is None:
             return
         try:
-            print(f"VFD: enviando {text!r}")   # ← debug
             self.vfd.write(text[:20], "")
         except Exception as exc:
             self._log(f"VFD: error: {exc}")
