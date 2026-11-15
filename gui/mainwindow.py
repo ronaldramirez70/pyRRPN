@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self._load_flags()
         
         self.registers = {}
+        config = None
         # Fase 13.2: VM de programas (Sesión A — estado)
         self.program: Optional[Program] = None
         self.run_mode: bool = False
@@ -227,14 +228,16 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 print(f"BRIDGE: {name} falló al instanciar: {e}")
 
-        # VFD (display físico opcional por serial)
+        # VFD (display físico opcional por serial) — configurable
         self.vfd = None
-        try:
-            from vfd.vfd import VFD
-            self.vfd = VFD(port="COM3", baud=9600)
-            self._log(f"VFD: {'conectada' if self.vfd.is_available() else 'no disponible'}")
-        except ImportError:
-            self._log("VFD: módulo no encontrado (vfd/vfd.py)")
+        vfd_cfg = config.get("vfd", {}) if config else {}
+        if vfd_cfg.get("enabled", False):
+            self._connect_vfd(
+                vfd_cfg.get("port", "COM3"),
+                int(vfd_cfg.get("baud", 9600)),
+            )
+        else:
+            self._log("VFD: deshabilitada en config")
 
         # Crear la UI
         self.init_ui()
@@ -266,18 +269,38 @@ class MainWindow(QMainWindow):
             AVAILABLE_PYMODULES,
             config.get("enabled", []),
             quiet=config.get("quiet", False),
+            vfd_config=config.get("vfd", {}),
             parent=self,
         )
         if dialog.exec() == QDialog.Accepted:
             selected = dialog.get_selected()
             quiet = dialog.get_quiet()
-            save_config(selected, quiet=quiet)
+            vfd_cfg = dialog.get_vfd_config()
+            save_config(selected, quiet=quiet, vfd=vfd_cfg)
+
+            # Reconectar VFD en caliente
+            if vfd_cfg.get("enabled"):
+                self._connect_vfd(vfd_cfg["port"], int(vfd_cfg["baud"]))
+            else:
+                if self.vfd is not None:
+                    try:
+                        self.vfd.close()
+                    except Exception:
+                        pass
+                    self.vfd = None
+                self._log("VFD: deshabilitada")
+
+            vfd_txt = (
+                f"habilitada ({vfd_cfg['port']}, {vfd_cfg['baud']})"
+                if vfd_cfg.get("enabled") else "deshabilitada"
+            )
             QMessageBox.information(
                 self,
                 "Configuración guardada",
-                f"Módulos guardados: {', '.join(selected) or '(ninguno)'}\n"
-                f"Modo silencioso: {'sí' if quiet else 'no'}\n\n"
-                "Reinicia la app para aplicar los cambios.",
+                f"Módulos: {', '.join(selected) or '(ninguno)'}\n"
+                f"Modo silencioso: {'sí' if quiet else 'no'}\n"
+                f"VFD: {vfd_txt}\n\n"
+                "Reinicia la app para aplicar cambios de módulos.",
             )
 
     def show_about(self):
@@ -1166,6 +1189,24 @@ class MainWindow(QMainWindow):
         """Setea el display y lo manda a la VFD (si hay)."""
         self.display.setText(text)
         self._push_vfd(text)
+
+    def _connect_vfd(self, port: str, baud: int):
+        """(Re)conecta la VFD. Cierra la anterior si había. No-op si falla."""
+        if self.vfd is not None:
+            try:
+                self.vfd.close()
+            except Exception:
+                pass
+            self.vfd = None
+        try:
+            from vfd.vfd import VFD
+            self.vfd = VFD(port=port, baud=baud)
+            state = "conectada" if self.vfd.is_available() else "no disponible"
+            self._log(f"VFD: {state} ({port}, {baud})")
+        except ImportError:
+            self._log("VFD: módulo no encontrado (vfd/vfd.py)")
+        except Exception as exc:
+            self._log(f"VFD: error al abrir {port}: {exc}")
 
     def _push_vfd(self, text: str):
         """Manda el display a la VFD física. No-op si no hay VFD."""
