@@ -335,8 +335,7 @@ class MainWindow(QMainWindow):
         for name, mod in self.pymodules.items():
             if mod.is_pending():
                 if mod.handle_pending_key("tecla41", self.entry, self.typing):
-                    self.entry = ""
-                    self.typing = False
+                    self._clear_entry()
                     return
 
 
@@ -349,8 +348,7 @@ class MainWindow(QMainWindow):
         else:
             self.stack.push(self.stack.X)
 
-        self.entry = ""
-        self.typing = False
+        self._clear_entry()
         self.refresh()
 
     # =====================================================
