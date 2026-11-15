@@ -1806,8 +1806,7 @@ class MainWindow(QMainWindow):
             else:
                 idx = int(self.registers.get(digit, 0))
                 self.registers[idx] = self.entry
-                self.entry = ""
-                self.typing = False
+                self._clear_entry()
         elif op == "ISG":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.ISG, f"{digit:02d}"))
@@ -1915,8 +1914,7 @@ class MainWindow(QMainWindow):
                 self._log(f"lastx: pusheado entry '{self.entry}' → X={self.stack.X}")
             except ValueError:
                 self._log(f"lastx: entry inválido '{self.entry}', ignorado")
-        self.entry = ""
-        self.typing = False
+        self._clear_entry()
         self.stack.last_x()
         self._log(f"lastx() after push: X={self.stack.X}, Y={self.stack.Y}, "
                   f"lastx={self.stack.lastx}")
@@ -1995,8 +1993,7 @@ class MainWindow(QMainWindow):
             if self.program is not None:
                 self.program.append(Instruction(Op.ALPHA_APPEND, self.entry))
                 self._log(f"PRGM: grabado ALPHA_APPEND '{self.entry}' (size={self.program.size})")
-            self.entry = ""
-            self.typing = False
+            self._clear_entry()
         if self.pending == "XEQ":
             if self.flag_alpha:
                 self.display.setText(f"XEQ {self.entry}_")
@@ -2261,8 +2258,7 @@ class MainWindow(QMainWindow):
         for name, mod in self.pymodules.items():
             if mod.is_pending():
                 if mod.handle_pending_key(key_id, self.entry, self.typing):
-                    self.entry = ""
-                    self.typing = False
+                    self._clear_entry()
                     return
 
         if self.pending is not None:
