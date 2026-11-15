@@ -227,6 +227,15 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 print(f"BRIDGE: {name} falló al instanciar: {e}")
 
+        # VFD (display físico opcional por serial)
+        self.vfd = None
+        try:
+            from vfd.vfd import VFD
+            self.vfd = VFD(port="COM3", baud=9600)
+            self._log(f"VFD: {'conectada' if self.vfd.is_available() else 'no disponible'}")
+        except ImportError:
+            self._log("VFD: módulo no encontrado (vfd/vfd.py)")
+
         # Crear la UI
         self.init_ui()
 
@@ -1151,6 +1160,17 @@ class MainWindow(QMainWindow):
         )
     def _on_vm_display(self, msg: str):
         self.display.setText(msg)
+        self._push_vfd(msg)
+
+    def _push_vfd(self, text: str):
+        """Manda el display a la VFD física. No-op si no hay VFD."""
+        if self.vfd is None:
+            return
+        try:
+            self.vfd.write(text[:20], "")
+        except Exception as exc:
+            self._log(f"VFD: error: {exc}")
+            self.vfd = None
 
     def _show_program_result(self, result):
         """Muestra el resultado de step/run en el display."""
@@ -2155,6 +2175,7 @@ class MainWindow(QMainWindow):
         self.annunciators.setText("  ".join(ann))
 
     def refresh(self):
+        text = ""  
         if self.catalog_active:
             self.refresh_annunciators()
             return
@@ -2190,8 +2211,9 @@ class MainWindow(QMainWindow):
             else:
                 text = self.format_number(self.stack.X)
                 self.display.setText(text[:12])       # resultado final: truncar a 12
+        self._push_vfd(text)                  # ← usar la variable local
         self.refresh_annunciators()
-
+        
     # =====================================================
     # KEY DISPATCHER
     # =====================================================
@@ -2410,3 +2432,8 @@ class MainWindow(QMainWindow):
     def xeq_fs_question(self):
         """XEQ FS? nn: verifica flag set. Usa pending de 2 dígitos."""
         self.set_pending("FS?")
+        
+    def closeEvent(self, event):
+        if self.vfd is not None:
+            self.vfd.close()
+        super().closeEvent(event)
