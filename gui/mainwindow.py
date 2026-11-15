@@ -317,9 +317,9 @@ class MainWindow(QMainWindow):
         self._log(f"input_digit({d}): entry={self.entry}, typing={self.typing}")
         if "e" in self.entry.lower():
             mant, exp = self.entry.lower().split("e", 1)   # ← AGREGAR maxsplit=1
-            self.display.setText(f"{mant}   {exp}")
+            self._set_display(f"{mant}   {exp}")
         else:
-            self.display.setText(self.entry)
+            self._set_display(self.entry)
 
     def input_decimal(self):
         if not self.typing:
@@ -335,7 +335,7 @@ class MainWindow(QMainWindow):
             self._log(f"input_decimal: mantisa llena (10 dígitos), ignoro '.'")
             return
         self.entry += "."
-        self.display.setText(self.entry)
+        self._set_display(self.entry)
 
     # =====================================================
     # ENTER
@@ -546,7 +546,7 @@ class MainWindow(QMainWindow):
                     self.entry = self.entry[1:]           # quitar '-' (siempre entra)
                 else:
                     self.entry = "-" + self.entry         # v1.4.14: siempre agrega '-'
-            self.display.setText(self.entry)   # aplica a ambas ramas (exp y mantisa)
+            self._set_display(self.entry)   # aplica a ambas ramas (exp y mantisa)
         else:
             self._log(f"chs() X: X={self.stack.X}")
             self.stack.lastx = self.stack.X
@@ -558,7 +558,7 @@ class MainWindow(QMainWindow):
         if self.flag_alpha:
             self.entry = self.entry[:-1]
             self._log(f"backspace alpha: entry={self.entry!r}")
-            self.display.setText(self.entry)
+            self._set_display(self.entry)
             return
         # Caso B: tipeando → borra 1 char; si queda vacío, sale de typing
         if self.typing:
@@ -613,14 +613,14 @@ class MainWindow(QMainWindow):
     # =========================================================
     def _start_catalog(self, title: str, items: list):
         if not items:
-            self.display.setText(f"CAT: {title} vacío")
+            self._set_display(f"CAT: {title} vacío")
             self.catalog_active = False
             return
         self.catalog_title = title
         self.catalog_list = list(items)
         self.catalog_index = 0
         self.catalog_active = True
-        self.display.setText(self.catalog_list[0])
+        self._set_display(self.catalog_list[0])
         self.refresh_annunciators()
 
     def _catalog_next(self):
@@ -628,14 +628,14 @@ class MainWindow(QMainWindow):
             return
         if self.catalog_index + 1 < len(self.catalog_list):
             self.catalog_index += 1
-            self.display.setText(self.catalog_list[self.catalog_index])
+            self._set_display(self.catalog_list[self.catalog_index])
 
     def _catalog_prev(self):
         if not self.catalog_active:
             return
         if self.catalog_index > 0:
             self.catalog_index -= 1
-            self.display.setText(self.catalog_list[self.catalog_index])
+            self._set_display(self.catalog_list[self.catalog_index])
 
     def _catalog_exit(self):
         if not self.catalog_active:
@@ -644,7 +644,7 @@ class MainWindow(QMainWindow):
         self.catalog_list = []
         self.catalog_index = 0
         self.catalog_title = ""
-        self.display.setText(self.format_number(self.stack.X))
+        self._set_display(self.format_number(self.stack.X))
 
     def _catalog_print_all(self, title: str, items: list):
         """Modo legacy: imprime todo a consola (si quiet=False)."""
@@ -827,7 +827,7 @@ class MainWindow(QMainWindow):
 
     def _show(self, text: str):
         """Muestra texto en el display y actualiza annunciators."""
-        self.display.setText(text)
+        self._set_display(text)
         self.refresh_annunciators()
 
     # =====================================================
@@ -882,7 +882,7 @@ class MainWindow(QMainWindow):
         x = self.stack.Y
         y = self.stack.X
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-            self.display.setText("STATS ERROR")
+            self._set_display("STATS ERROR")
             return
         self.stats.add(float(x), float(y))
         self.stack.drop()
@@ -897,7 +897,7 @@ class MainWindow(QMainWindow):
         x = self.stack.Y
         y = self.stack.X
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-            self.display.setText("STATS ERROR")
+            self._set_display("STATS ERROR")
             return
         self.stats.sub(float(x), float(y))
         self.stack.drop()
@@ -907,7 +907,7 @@ class MainWindow(QMainWindow):
     def _stats_clear(self):
         """CLΣ: limpia los 6 registros Σ."""
         self.stats.reset()
-        self.display.setText("CLΣ")
+        self._set_display("CLΣ")
         self._log("CLΣ: registros Σ limpiados")
 
     def _stats_mean_x(self):
@@ -1159,7 +1159,7 @@ class MainWindow(QMainWindow):
             on_display=self._on_vm_display,
         )
     def _on_vm_display(self, msg: str):
-        self.display.setText(msg)
+        self._set_display(msg)
         self._push_vfd(msg)
         
     def _set_display(self, text: str):
@@ -1181,7 +1181,7 @@ class MainWindow(QMainWindow):
     def _show_program_result(self, result):
         """Muestra el resultado de step/run en el display."""
         if result.status == "completed":
-            self.display.setText("DONE")
+            self._set_display("DONE")
             self._push_vfd("DONE")                          # ← agregar
             self.run_mode = False
             self.output_state = {"status": "completed", "values": [], "index": 0}
@@ -1189,26 +1189,26 @@ class MainWindow(QMainWindow):
             x = self.stack.X
             r_x = self.registers.get('X')
             if result.message and result.message.startswith("VIEW"):
-                self.display.setText(result.message)
+                self._set_display(result.message)
                 self._push_vfd(result.message)              # ← agregar
             elif isinstance(r_x, str) and r_x:
-                self.display.setText(r_x)
+                self._set_display(r_x)
                 self._push_vfd(r_x)                         # ← agregar
             elif isinstance(x, str):
-                self.display.setText(x)
+                self._set_display(x)
                 self._push_vfd(x)                           # ← agregar
             elif isinstance(x, (int, float)) and x != 0:
                 text = self.format_number(x)
-                self.display.setText(text)
+                self._set_display(text)
                 self._push_vfd(text)                        # ← agregar
             else:
-                self.display.setText("HALT")
+                self._set_display("HALT")
                 self._push_vfd("HALT")                      # ← agregar
             self.run_mode = False
             self.output_state = {"status": "halted", "values": [], "index": 0}
         elif result.status == "prompt":
             msg = result.message or "PROMPT"
-            self.display.setText(msg)
+            self._set_display(msg)
             self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {
@@ -1219,18 +1219,18 @@ class MainWindow(QMainWindow):
             }
         elif result.status == "pse":
             msg = result.message or "PSE"
-            self.display.setText(msg)
+            self._set_display(msg)
             self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {"status": "pse", "values": [], "index": 0}
         elif result.error or result.status == "error":
             err_text = f"ERR: {result.error or 'error'}"
-            self.display.setText(err_text)
+            self._set_display(err_text)
             self._push_vfd(err_text)
             self.run_mode = False
             self.output_state = {"status": "error", "values": [], "index": 0}
         elif result.status == "ok" and result.message:
-            self.display.setText(result.message)
+            self._set_display(result.message)
             self._push_vfd(result.message)                  # ← agregar
 
     def _resume_after_pse(self):
@@ -1243,7 +1243,7 @@ class MainWindow(QMainWindow):
     def _show_program_line(self):
         """v1.4.2: en PRGM, muestra la instrucción actual con formato HP-41C."""
         if self.program is None or self.program.size == 0:
-            self.display.setText("(vacío)")
+            self._set_display("(vacío)")
             self.refresh_annunciators()
             return
         # v1.4.2: usar to_hp41 para el formato HP-41C original
@@ -1252,9 +1252,9 @@ class MainWindow(QMainWindow):
         if self.program.pc < len(lines):
             line = lines[self.program.pc]
             self._log(f"_show_program_line: display='{self.program.pc:02d} {line}'")   # ← AGREGAR
-            self.display.setText(f"{self.program.pc:02d} {line}")
+            self._set_display(f"{self.program.pc:02d} {line}")
         else:
-            self.display.setText(f"{self.program.pc:02d} (fin)")
+            self._set_display(f"{self.program.pc:02d} (fin)")
         self.refresh_annunciators()
 
     # =====================================================
@@ -1273,7 +1273,7 @@ class MainWindow(QMainWindow):
             self.flag_shift = False
             if self.flag_alpha:
                 self._pending_lbl_alpha = ""
-                self.display.setText("LBL _")
+                self._set_display("LBL _")
             else:
                 self.set_pending("LBL")
         else:
@@ -1514,7 +1514,7 @@ class MainWindow(QMainWindow):
         else:
             value = 0.0
         text = value if isinstance(value, str) else self.format_number(value)
-        self.display.setText(text)
+        self._set_display(text)
         self._push_vfd(text)          # ← agregar
         self._log(f"VIEW {name} = {value!r}")
 
@@ -1707,13 +1707,13 @@ class MainWindow(QMainWindow):
             "SREG",   # Fase 21: SREG n (base del bloque Σ)
         ) else 1
         if op == "XEQ":
-            self.display.setText("XEQ _")
+            self._set_display("XEQ _")
         elif op == "CATALOG":
-            self.display.setText("CAT _")
+            self._set_display("CAT _")
         elif op == "SREG":
-            self.display.setText("SREG _ _")   # Fase 21
+            self._set_display("SREG _ _")   # Fase 21
         else:
-            self.display.setText(f"{op} " + "_ " * self.pending_required)
+            self._set_display(f"{op} " + "_ " * self.pending_required)
 
  
     def execute_pending(self, op, digit):
@@ -1827,10 +1827,10 @@ class MainWindow(QMainWindow):
         elif op == "ARCL":
             value = self.registers.get(digit, 0.0)
             self.entry += str(value)
-            self.display.setText(self.entry)
+            self._set_display(self.entry)
         elif op == "VIEW":
             value = self.registers.get(digit, 0.0)
-            self.display.setText(self.format_number(value))
+            self._set_display(self.format_number(value))
 
         elif op == "ASTO":
             if self.flag_prgm and self.program is not None:
@@ -1878,7 +1878,7 @@ class MainWindow(QMainWindow):
         elif op == "SREG":
             # Fase 21: SREG nn → mueve el bloque Σ a Rnn..Rnn+5 y lo limpia.
             self.stats.set_base(digit)
-            self.display.setText(f"SREG {digit:02d}")
+            self._set_display(f"SREG {digit:02d}")
             self._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
         self._log(f"EXECUTE_PENDING({op}, {digit})")
         
@@ -1995,7 +1995,7 @@ class MainWindow(QMainWindow):
         self.entry += "e"
         self.typing = True
         mant = self.entry.split("e")[0]
-        self.display.setText(f"{mant}   --")
+        self._set_display(f"{mant}   --")
 
     def pi_key(self):
         self.stack.push(math.pi)
@@ -2034,9 +2034,9 @@ class MainWindow(QMainWindow):
             self._clear_entry()
         if self.pending == "XEQ":
             if self.flag_alpha:
-                self.display.setText(f"XEQ {self.entry}_")
+                self._set_display(f"XEQ {self.entry}_")
             else:
-                self.display.setText(f"XEQ {self.entry}")
+                self._set_display(f"XEQ {self.entry}")
         else:
             self.refresh()
         self.refresh_annunciators()
@@ -2222,13 +2222,13 @@ class MainWindow(QMainWindow):
                     else:
                         text = f"{mant} {exp}"
                     # No truncar el tecleo con exp (el display real scrollea)
-                    self.display.setText(text)
+                    self._set_display(text)
                 else:
                     text = self.entry
-                    self.display.setText(text[:12])   # solo mantisa sin exp: truncar
+                    self._set_display(text[:12])   # solo mantisa sin exp: truncar
             else:
                 text = self.format_number(self.stack.X)
-                self.display.setText(text[:12])       # resultado final: truncar a 12
+                self._set_display(text[:12])       # resultado final: truncar a 12
         self._push_vfd(text)                  # ← usar la variable local
         self.refresh_annunciators()
         
@@ -2291,7 +2291,7 @@ class MainWindow(QMainWindow):
                 value = self.keymap[key_id].get("alpha")
                 if value:
                     self._pending_lbl_alpha += value
-                    self.display.setText(f"LBL {self._pending_lbl_alpha}_")
+                    self._set_display(f"LBL {self._pending_lbl_alpha}_")
                 self.refresh()
                 return
 
@@ -2315,14 +2315,14 @@ class MainWindow(QMainWindow):
                 if key_id == "tecla31":
                     if self.flag_alpha:
                         self.flag_shift = not self.flag_shift
-                        self.display.setText(f"XEQ {self.entry}_")
+                        self._set_display(f"XEQ {self.entry}_")
                         self.refresh_annunciators()
                         return
                     return
                 if key_id == "tecla44":
                     if self.entry:
                         self.entry = self.entry[:-1]
-                    self.display.setText(f"XEQ {self.entry}_")
+                    self._set_display(f"XEQ {self.entry}_")
                     return
 
                 if self.flag_alpha:
@@ -2337,7 +2337,7 @@ class MainWindow(QMainWindow):
                         if value == "SPACE":
                             value = " "
                         self.entry += value
-                        self.display.setText(f"XEQ {self.entry}_")
+                        self._set_display(f"XEQ {self.entry}_")
                         return
                 print(f"XEQ CANCELADO")
                 self.pending = None
@@ -2356,7 +2356,7 @@ class MainWindow(QMainWindow):
                 self.pending_digits += digit_map[key_id]
                 print(f"PENDING DIGIT: {self.pending_digits}")
                 if len(self.pending_digits) < self.pending_required:
-                    self.display.setText(f"{self.pending} {self.pending_digits} " + "_ " * (self.pending_required - len(self.pending_digits)))
+                    self._set_display(f"{self.pending} {self.pending_digits} " + "_ " * (self.pending_required - len(self.pending_digits)))
                     return
                 digit = int(self.pending_digits)
                 op = self.pending
@@ -2433,7 +2433,7 @@ class MainWindow(QMainWindow):
         self.typing = True
         self.flags_numeric[23] = True
         self.flags_numeric[22] = False
-        self.display.setText(self.entry)
+        self._set_display(self.entry)
 
     def xeq_sf(self):
         """XEQ SF nn: set flag. Usa pending de 2 dígitos."""
