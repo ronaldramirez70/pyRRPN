@@ -1544,14 +1544,10 @@ class MainWindow(QMainWindow):
 
     def _handle_unary_prgm(self, op_name: str):
         """Graba Op.UNARY con op_name en PRGM."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.UNARY, op_name))
-            self._log(f"PRGM: grabado UNARY {op_name} (size={self.program.size})")
-            self.refresh()
-        else:
+        if not self._append_if_prgm(Op.UNARY, op_name):
             self.unary(op_name)
-
-   
+        else:
+            self.refresh()
 
     def _handle_roll_prgm(self, roll_op: str):
         """Graba Op.ROLL con roll_op en PRGM."""
