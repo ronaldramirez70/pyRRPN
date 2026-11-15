@@ -1209,8 +1209,13 @@ class MainWindow(QMainWindow):
             self._log(f"VFD: error al abrir {port}: {exc}")
 
     def _push_vfd(self, text: str):
-        """Manda el display a la VFD física. No-op si no hay VFD."""
-        if self.vfd is None:
+        """Manda el display a la VFD física.
+
+        No-op si la VFD está deshabilitada (self.vfd is None) o si el
+        puerto no está abierto (is_available() == False). Solo se envían
+        comandos cuando la VFD está realmente activa.
+        """
+        if self.vfd is None or not self.vfd.is_available():
             return
         try:
             self.vfd.write(text[:20], "")
