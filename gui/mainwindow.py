@@ -1167,6 +1167,7 @@ class MainWindow(QMainWindow):
         if self.vfd is None:
             return
         try:
+            print(f"VFD: enviando {text!r}")   # ← debug
             self.vfd.write(text[:20], "")
         except Exception as exc:
             self._log(f"VFD: error: {exc}")
@@ -1176,27 +1177,34 @@ class MainWindow(QMainWindow):
         """Muestra el resultado de step/run en el display."""
         if result.status == "completed":
             self.display.setText("DONE")
+            self._push_vfd("DONE")                          # ← agregar
             self.run_mode = False
             self.output_state = {"status": "completed", "values": [], "index": 0}
         elif result.status == "halted":
             x = self.stack.X
-            r_x = self.registers.get('X')   # v1.4.4: R['X'] string gana
-            # v1.4.2: si el programa terminó con VIEW, ese mensaje gana
+            r_x = self.registers.get('X')
             if result.message and result.message.startswith("VIEW"):
                 self.display.setText(result.message)
+                self._push_vfd(result.message)              # ← agregar
             elif isinstance(r_x, str) and r_x:
                 self.display.setText(r_x)
+                self._push_vfd(r_x)                         # ← agregar
             elif isinstance(x, str):
                 self.display.setText(x)
+                self._push_vfd(x)                           # ← agregar
             elif isinstance(x, (int, float)) and x != 0:
-                self.display.setText(self.format_number(x))
+                text = self.format_number(x)
+                self.display.setText(text)
+                self._push_vfd(text)                        # ← agregar
             else:
                 self.display.setText("HALT")
+                self._push_vfd("HALT")                      # ← agregar
             self.run_mode = False
             self.output_state = {"status": "halted", "values": [], "index": 0}
         elif result.status == "prompt":
             msg = result.message or "PROMPT"
             self.display.setText(msg)
+            self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {
                 "status": "prompt",
@@ -1207,15 +1215,18 @@ class MainWindow(QMainWindow):
         elif result.status == "pse":
             msg = result.message or "PSE"
             self.display.setText(msg)
+            self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {"status": "pse", "values": [], "index": 0}
         elif result.error or result.status == "error":
-            self.display.setText(f"ERR: {result.error or 'error'}")
+            err_text = f"ERR: {result.error or 'error'}"
+            self.display.setText(err_text)
+            self._push_vfd(err_text)
             self.run_mode = False
             self.output_state = {"status": "error", "values": [], "index": 0}
         elif result.status == "ok" and result.message:
-            # Fase 22+++: VIEW, ARCL, etc. muestran su mensaje en el display.
             self.display.setText(result.message)
+            self._push_vfd(result.message)                  # ← agregar
 
     def _resume_after_pse(self):
         """Reanuda la VM después de una pausa PSE."""
@@ -1497,7 +1508,9 @@ class MainWindow(QMainWindow):
             value = self.registers.get(name, getattr(self.stack, name))
         else:
             value = 0.0
-        self.display.setText(value if isinstance(value, str) else self.format_number(value))
+        text = value if isinstance(value, str) else self.format_number(value)
+        self.display.setText(text)
+        self._push_vfd(text)          # ← agregar
         self._log(f"VIEW {name} = {value!r}")
 
     def xeq_cla(self):
