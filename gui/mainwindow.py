@@ -1027,8 +1027,7 @@ class MainWindow(QMainWindow):
             self._log("RS: sin entry, flags 22/23 sin cambios")
 
         # Limpiar entry/typing/alpha_buffer para no contaminar el próximo ENTER
-        self.entry = ""
-        self.typing = False
+        self._clear_entry()
         self.alpha_buffer = ""
 
         # --- FASE 19.3 Fix 11: resetear _halted antes de reanudar ----------
@@ -1287,8 +1286,7 @@ class MainWindow(QMainWindow):
         if self.program is not None:
             self.program.append(Instruction(Op.PUSH, str(value)))
             self._log(f"PRGM: grabado PUSH {value} (size={self.program.size})")
-        self.entry = ""
-        self.typing = False
+        self._clear_entry()
         self.refresh()
 
     def _handle_digit_prgm(self, d: str):
@@ -1485,8 +1483,7 @@ class MainWindow(QMainWindow):
     def xeq_cla(self):
         """XEQ CLA: limpia el Alpha (o graba Op.CLA en PRGM)."""
         if not self._append_if_prgm(Op.CLA):
-            self.entry = ""
-            self.typing = False
+            self._clear_entry()
             self.refresh()
 
     def xeq_asto(self):
@@ -1802,8 +1799,7 @@ class MainWindow(QMainWindow):
                 self.program.append(Instruction(Op.ASTO, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.entry
-                self.entry = ""
-                self.typing = False
+                self._clear_entry()
         elif op == "ASTO IND":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.ASTO_IND, f"{digit:02d}"))
