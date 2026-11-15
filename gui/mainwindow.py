@@ -1096,8 +1096,7 @@ class MainWindow(QMainWindow):
 
     def _handle_gto(self, label: str):
         """GTO nn: graba si PRGM; salta si no."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.GTO, label))
+        if self._append_if_prgm(Op.GTO, label):
             return
         if self.program is not None:
             idx = self.program.find_label(label)
