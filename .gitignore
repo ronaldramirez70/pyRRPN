@@ -58,7 +58,6 @@ misc/
 /Captura_HP41_PYRRPN.PNG
 /Mapa de Flags.PNG
 /vfd.bmp
-/vfd/
 
 # IDE / editor
 .vscode/
@@ -89,12 +88,6 @@ Desktop.ini
 
 # Fuentes de referencia (no son del emulador)
 /gui/hp41fonts/
-
-# Tests viejos
-/tests/bak/
-
-# Pycache de vfd
-/vfd/__pycache__/
 
 # Tests viejos
 /tests/bak/
