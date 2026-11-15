@@ -398,7 +398,7 @@ class PyMATH(PyModule):
     def start_matrix(self):
         self.matrix_state = {"n": None, "step": 0, "values": []}
         self._pending = "MATRIX"
-        self.w.display.setText("N?")
+        self.w._set_display("N?")
 
     def matrix_next(self):
         st = self.matrix_state
@@ -409,7 +409,7 @@ class PyMATH(PyModule):
             return
         i = step // n + 1
         j = step % n + 1
-        self.w.display.setText(f"a{i}{j}?")
+        self.w._set_display(f"a{i}{j}?")
 
     def matrix_input(self, value):
         st = self.matrix_state
@@ -476,7 +476,7 @@ class PyMATH(PyModule):
     def mview(self):
         self._pending = "MVIEW"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _mview_input(self, value):
         n = int(value)
@@ -506,7 +506,7 @@ class PyMATH(PyModule):
     def mdel(self):
         self._pending = "MDEL"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _mdel_input(self, value):
         n = int(value)
@@ -523,7 +523,7 @@ class PyMATH(PyModule):
     def medit(self):
         self._pending = "MEDIT"
         self.matrix_state = {"m": None, "i": None, "j": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _medit_input(self, value):
         st = self.matrix_state
@@ -537,15 +537,15 @@ class PyMATH(PyModule):
                 self.w.refresh()
                 return
             st["m"] = name
-            self.w.display.setText("i?")
+            self.w._set_display("i?")
             return
         if st["i"] is None:
             st["i"] = int(value)
-            self.w.display.setText("j?")
+            self.w._set_display("j?")
             return
         if st["j"] is None:
             st["j"] = int(value)
-            self.w.display.setText("v?")
+            self.w._set_display("v?")
             return
         m = self.matrices[st["m"]]
         i, j = st["i"], st["j"]
@@ -572,7 +572,7 @@ class PyMATH(PyModule):
     def mdet(self):
         self._pending = "MDET"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _mdet_input(self, value):
         n = int(value)
@@ -602,7 +602,7 @@ class PyMATH(PyModule):
     def minv(self):
         self._pending = "MINV"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _minv_input(self, value):
         n = int(value)
@@ -659,7 +659,7 @@ class PyMATH(PyModule):
     def madd(self):
         self._pending = "MADD_A"
         self.matrix_state = {"a": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _madd_a_input(self, value):
         name = f"M{int(value)}"
@@ -671,12 +671,12 @@ class PyMATH(PyModule):
             return
         self.matrix_state["a"] = name
         self._pending = "MADD_B"
-        self.w.display.setText("B?")
+        self.w._set_display("B?")
 
     def msub(self):
         self._pending = "MSUB_A"
         self.matrix_state = {"a": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _msub_a_input(self, value):
         name = f"M{int(value)}"
@@ -688,12 +688,12 @@ class PyMATH(PyModule):
             return
         self.matrix_state["a"] = name
         self._pending = "MSUB_B"
-        self.w.display.setText("B?")
+        self.w._set_display("B?")
 
     def mmul(self):
         self._pending = "MMUL_A"
         self.matrix_state = {"a": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _mmul_a_input(self, value):
         name = f"M{int(value)}"
@@ -705,7 +705,7 @@ class PyMATH(PyModule):
             return
         self.matrix_state["a"] = name
         self._pending = "MMUL_B"
-        self.w.display.setText("B?")
+        self.w._set_display("B?")
 
     def _binary_matrix_op(self, op_name, value, fn):
         a_name = self.matrix_state.get("a")
@@ -759,7 +759,7 @@ class PyMATH(PyModule):
     def mtrn(self):
         self._pending = "MTRN"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _mtrn_input(self, value):
         name = f"M{int(value)}"
@@ -829,7 +829,7 @@ class PyMATH(PyModule):
     def msolve(self):
         self._pending = "MSOLVE_A"
         self.matrix_state = {"a": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _msolve_a_input(self, value):
         name = f"M{int(value)}"
@@ -841,7 +841,7 @@ class PyMATH(PyModule):
             return
         self.matrix_state["a"] = name
         self._pending = "MSOLVE_B"
-        self.w.display.setText("b?")
+        self.w._set_display("b?")
 
     def _msolve_b_input(self, value):
         a_name = self.matrix_state.get("a")
@@ -918,7 +918,7 @@ class PyMATH(PyModule):
             "a_values": [],
             "b_values": [],
         }
-        self.w.display.setText("N?")
+        self.w._set_display("N?")
 
     def _simeq_input(self, value):
         st = self.matrix_state
@@ -934,7 +934,7 @@ class PyMATH(PyModule):
                 return
             st["n"] = n_int
             st["step"] = 0
-            self.w.display.setText("a11?")
+            self.w._set_display("a11?")
             return
 
         if st["step"] < n * n:
@@ -943,16 +943,16 @@ class PyMATH(PyModule):
             if st["step"] < n * n:
                 i = st["step"] // n + 1
                 j = st["step"] % n + 1
-                self.w.display.setText(f"a{i}{j}?")
+                self.w._set_display(f"a{i}{j}?")
             else:
-                self.w.display.setText("b1?")
+                self.w._set_display("b1?")
             return
 
         b_index = st["step"] - n * n + 1
         st["b_values"].append(value)
         st["step"] += 1
         if st["step"] < n * n + n:
-            self.w.display.setText(f"b{b_index + 1}?")
+            self.w._set_display(f"b{b_index + 1}?")
             return
 
         self._solve_simeq()
@@ -1034,7 +1034,7 @@ class PyMATH(PyModule):
     def msto(self):
         self._pending = "MSTO_M"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _msto_m_input(self, value):
         name = f"M{int(value)}"
@@ -1046,7 +1046,7 @@ class PyMATH(PyModule):
             return
         self.matrix_state["m"] = name
         self._pending = "MSTO_R"
-        self.w.display.setText("r?")
+        self.w._set_display("r?")
 
     def _msto_r_input(self, value):
         name = self.matrix_state.get("m")
@@ -1060,7 +1060,7 @@ class PyMATH(PyModule):
     def mrcl(self):
         self._pending = "MRCL"
         self.matrix_state = {"r": None}
-        self.w.display.setText("r?")
+        self.w._set_display("r?")
 
     def _mrcl_input(self, value):
         reg = int(value)
@@ -1406,19 +1406,19 @@ class PyMATH(PyModule):
     def sss(self):
         self._pending = "SSS"
         self.matrix_state = {"step": 0, "s1": None, "s2": None, "s3": None}
-        self.w.display.setText("S1?")
+        self.w._set_display("S1?")
 
     def _sss_input(self, value):
         st = self.matrix_state
         if st["step"] == 0:
             st["s1"] = value
             st["step"] = 1
-            self.w.display.setText("S2?")
+            self.w._set_display("S2?")
             return
         if st["step"] == 1:
             st["s2"] = value
             st["step"] = 2
-            self.w.display.setText("S3?")
+            self.w._set_display("S3?")
             return
         st["s3"] = value
         self._sss_solve()
@@ -1451,19 +1451,19 @@ class PyMATH(PyModule):
     def saa(self):
         self._pending = "SAA"
         self.matrix_state = {"step": 0, "a1": None, "a2": None, "s3": None}
-        self.w.display.setText("A1?")
+        self.w._set_display("A1?")
 
     def _saa_input(self, value):
         st = self.matrix_state
         if st["step"] == 0:
             st["a1"] = value
             st["step"] = 1
-            self.w.display.setText("A2?")
+            self.w._set_display("A2?")
             return
         if st["step"] == 1:
             st["a2"] = value
             st["step"] = 2
-            self.w.display.setText("S3?")
+            self.w._set_display("S3?")
             return
         st["s3"] = value
         self._saa_solve()
@@ -1496,19 +1496,19 @@ class PyMATH(PyModule):
     def asa(self):
         self._pending = "ASA"
         self.matrix_state = {"step": 0, "a1": None, "s1": None, "a2": None}
-        self.w.display.setText("A1?")
+        self.w._set_display("A1?")
 
     def _asa_input(self, value):
         st = self.matrix_state
         if st["step"] == 0:
             st["a1"] = value
             st["step"] = 1
-            self.w.display.setText("S1?")
+            self.w._set_display("S1?")
             return
         if st["step"] == 1:
             st["s1"] = value
             st["step"] = 2
-            self.w.display.setText("A2?")
+            self.w._set_display("A2?")
             return
         st["a2"] = value
         self._asa_solve()
@@ -1541,19 +1541,19 @@ class PyMATH(PyModule):
     def sas(self):
         self._pending = "SAS"
         self.matrix_state = {"step": 0, "s1": None, "a1": None, "s2": None}
-        self.w.display.setText("S1?")
+        self.w._set_display("S1?")
 
     def _sas_input(self, value):
         st = self.matrix_state
         if st["step"] == 0:
             st["s1"] = value
             st["step"] = 1
-            self.w.display.setText("A1?")
+            self.w._set_display("A1?")
             return
         if st["step"] == 1:
             st["a1"] = value
             st["step"] = 2
-            self.w.display.setText("S2?")
+            self.w._set_display("S2?")
             return
         st["s2"] = value
         self._sas_solve()
@@ -1579,19 +1579,19 @@ class PyMATH(PyModule):
     def ssa(self):
         self._pending = "SSA"
         self.matrix_state = {"step": 0, "s1": None, "s2": None, "a2": None}
-        self.w.display.setText("S1?")
+        self.w._set_display("S1?")
 
     def _ssa_input(self, value):
         st = self.matrix_state
         if st["step"] == 0:
             st["s1"] = value
             st["step"] = 1
-            self.w.display.setText("S2?")
+            self.w._set_display("S2?")
             return
         if st["step"] == 1:
             st["s2"] = value
             st["step"] = 2
-            self.w.display.setText("A2?")
+            self.w._set_display("A2?")
             return
         st["a2"] = value
         self._ssa_solve()
@@ -1648,7 +1648,7 @@ class PyMATH(PyModule):
         st = self.output_state
         label = st["labels"][st["index"]]
         value = st["values"][st["index"]]
-        self.w.display.setText(f"{label}={value:.4f}")
+        self.w._set_display(f"{label}={value:.4f}")
         print(f"{label}={value:.4f}")
 
     def _next_output(self):
@@ -1680,7 +1680,7 @@ class PyMATH(PyModule):
     def vcol(self):
         self._pending = "VCOL_M"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _vcol_m_input(self, value):
         name = f"M{int(value)}"
@@ -1692,7 +1692,7 @@ class PyMATH(PyModule):
             return
         self.matrix_state["m"] = name
         self._pending = "VCOL_C"
-        self.w.display.setText("C?")
+        self.w._set_display("C?")
 
     def _vcol_c_input(self, value):
         col = int(value) - 1   # 1-based a 0-based
@@ -1716,7 +1716,7 @@ class PyMATH(PyModule):
     def vmat(self):
         self._pending = "VMAT"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _vmat_input(self, value):
         name = f"M{int(value)}"
@@ -1737,7 +1737,7 @@ class PyMATH(PyModule):
     def pvt(self):
         self._pending = "PVT"
         self.matrix_state = {"m": None}
-        self.w.display.setText("M?")
+        self.w._set_display("M?")
 
     def _pvt_input(self, value):
         name = f"M{int(value)}"
@@ -1798,7 +1798,7 @@ class PyMATH(PyModule):
         """TRANS: transformación rígida 2D (traslación + rotación)."""
         self._pending = "TRANS_X0"
         self.matrix_state = {"x0": None, "y0": None, "a": None, "x": None}
-        self.w.display.setText("X0?")
+        self.w._set_display("X0?")
 
     def _trans_input(self, value):
         st = self.matrix_state
@@ -1807,25 +1807,25 @@ class PyMATH(PyModule):
         if step == "TRANS_X0":
             st["x0"] = value
             self._pending = "TRANS_Y0"
-            self.w.display.setText("Y0?")
+            self.w._set_display("Y0?")
             return
 
         if step == "TRANS_Y0":
             st["y0"] = value
             self._pending = "TRANS_A"
-            self.w.display.setText("A?")
+            self.w._set_display("A?")
             return
 
         if step == "TRANS_A":
             st["a"] = value
             self._pending = "TRANS_X"
-            self.w.display.setText("X?")
+            self.w._set_display("X?")
             return
 
         if step == "TRANS_X":
             st["x"] = value
             self._pending = "TRANS_Y"
-            self.w.display.setText("Y?")
+            self.w._set_display("Y?")
             return
 
         if step == "TRANS_Y":
@@ -1873,7 +1873,7 @@ class PyMATH(PyModule):
             return
         self._pending = "POLY_N"
         self.matrix_state = {"n": None, "coeffs": []}
-        self.w.display.setText("N?")
+        self.w._set_display("N?")
 
     def _poly_input(self, value):
         st = self.matrix_state
@@ -1887,7 +1887,7 @@ class PyMATH(PyModule):
                 return
             st["n"] = n
             self._pending = "POLY_A"
-            self.w.display.setText(f"a{n}?")
+            self.w._set_display(f"a{n}?")
             return
 
         # POLY_A: colectar n+1 coeficientes
@@ -1895,7 +1895,7 @@ class PyMATH(PyModule):
         st["coeffs"].append(value)
         idx = len(st["coeffs"])
         if idx <= n:
-            self.w.display.setText(f"a{n - idx}?")
+            self.w._set_display(f"a{n - idx}?")
             return
 
         # Todos los coeficientes → resolver
@@ -1951,14 +1951,14 @@ class PyMATH(PyModule):
             return
         self._pending = "ROOTS_A"
         self.matrix_state = {"a": None, "b": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _roots_input(self, value):
         st = self.matrix_state
         if self._pending == "ROOTS_A":
             st["a"] = value
             self._pending = "ROOTS_B"
-            self.w.display.setText("B?")
+            self.w._set_display("B?")
             return
         if self._pending == "ROOTS_B":
             st["b"] = value
@@ -2028,14 +2028,14 @@ class PyMATH(PyModule):
             return
         self._pending = "SOLVE_A"
         self.matrix_state = {"a": None, "b": None}
-        self.w.display.setText("A?")
+        self.w._set_display("A?")
 
     def _solve_input(self, value):
         st = self.matrix_state
         if self._pending == "SOLVE_A":
             st["a"] = value
             self._pending = "SOLVE_B"
-            self.w.display.setText("B?")
+            self.w._set_display("B?")
             return
         if self._pending == "SOLVE_B":
             st["b"] = value

@@ -51,6 +51,9 @@ class FakeMainWindow:
                 text = str(self.stack.X)
             self.display.setText(text)
 
+    def _set_display(self, text):
+        self.display.setText(text)
+
 
 def make_math():
     m = PyMATH(FakeMainWindow())
