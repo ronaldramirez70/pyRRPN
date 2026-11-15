@@ -408,8 +408,7 @@ class MainWindow(QMainWindow):
                     x = float(self.entry)
                 except ValueError:
                     self._log(f"unary({s}): entry inválido '{self.entry}', ignorado")
-                    self.entry = ""
-                    self.typing = False
+                    self._clear_entry()
                     self.refresh()
                     return
             else:
@@ -418,8 +417,7 @@ class MainWindow(QMainWindow):
             # v1.4.2: no-op silencioso si X es string (HP-41C fiel)
             if isinstance(x, str):
                 self._log(f"unary({s}): X es string '{x}', no-op")
-                self.entry = ""
-                self.typing = False
+                self._clear_entry()
                 self.refresh()
                 return
 
@@ -493,8 +491,7 @@ class MainWindow(QMainWindow):
 
             self.stack.lastx = self.stack.X
             self.stack.X = result
-            self.entry = ""
-            self.typing = False
+            self._clear_entry()
         except Exception as e:
             print("ERROR UNARY:", e)
         self.refresh()
