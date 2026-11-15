@@ -1105,8 +1105,6 @@ class MainWindow(QMainWindow):
                 self.run_mode = True
                 self.refresh()
 
-    
-
     def _handle_end(self):
         self._append_if_prgm(Op.END)
 
@@ -1348,12 +1346,10 @@ class MainWindow(QMainWindow):
     # =====================================================
     def xeq_pse(self):
         """XEQ PSE: graba Op.PSE si PRGM; si no, pausa en ejecución."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.PSE))
-            self._log(f"PRGM: grabado PSE (size={self.program.size})")
-            self.refresh()
-        else:
+        if not self._append_if_prgm(Op.PSE):
             self._log("PSE: fuera de PRGM, no-op")
+        else:
+            self.refresh()
 
     def xeq_prompt(self):
         """XEQ PROMPT: graba Op.PROMPT si PRGM; si no, pausa en ejecución."""
