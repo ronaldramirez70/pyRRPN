@@ -1492,10 +1492,7 @@ class MainWindow(QMainWindow):
 
     def xeq_cla(self):
         """XEQ CLA: limpia el Alpha (o graba Op.CLA en PRGM)."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.CLA))
-            self._log(f"PRGM: grabado CLA (size={self.program.size})")
-        else:
+        if not self._append_if_prgm(Op.CLA):
             self.entry = ""
             self.typing = False
             self.refresh()
