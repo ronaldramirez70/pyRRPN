@@ -3,5 +3,10 @@
     "PyMATH"
   ],
   "disabled": [],
-  "quiet": false
+  "quiet": false,
+  "vfd": {
+    "enabled": false,
+    "port": "COM3",
+    "baud": 9600
+  }
 }
