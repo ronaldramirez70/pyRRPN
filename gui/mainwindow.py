@@ -1161,6 +1161,11 @@ class MainWindow(QMainWindow):
     def _on_vm_display(self, msg: str):
         self.display.setText(msg)
         self._push_vfd(msg)
+        
+    def _set_display(self, text: str):
+        """Setea el display y lo manda a la VFD (si hay)."""
+        self.display.setText(text)
+        self._push_vfd(text)
 
     def _push_vfd(self, text: str):
         """Manda el display a la VFD física. No-op si no hay VFD."""
