@@ -1353,12 +1353,10 @@ class MainWindow(QMainWindow):
 
     def xeq_prompt(self):
         """XEQ PROMPT: graba Op.PROMPT si PRGM; si no, pausa en ejecución."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.PROMPT))
-            self._log(f"PRGM: grabado PROMPT (size={self.program.size})")
-            self.refresh()
-        else:
+        if not self._append_if_prgm(Op.PROMPT):
             self._log("PROMPT: fuera de PRGM, no-op")
+        else:
+            self.refresh()
 
     # =====================================================
     # FASE 15.1 — ARITMÉTICA Y UNARIOS XEQ
