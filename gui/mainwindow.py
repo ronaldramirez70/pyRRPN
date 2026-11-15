@@ -1326,12 +1326,10 @@ class MainWindow(QMainWindow):
 
     def _handle_end_prgm(self):
         """END en PRGM: tecla84 + shift → graba END."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.END))
-            self._log(f"PRGM: grabado END (size={self.program.size})")
-            self.refresh()
-        else:
+        if not self._append_if_prgm(Op.END):
             self._log(f"PRGM: END ignorado (flag_prgm={self.flag_prgm}, program={self.program is not None})")
+        else:
+            self.refresh()
 
     def _handle_sto_prgm(self):
         """STO nn en PRGM: graba Op.STO "nn"."""
