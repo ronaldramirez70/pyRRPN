@@ -25,6 +25,11 @@ DEFAULT_CONFIG = {
     "enabled": ["PyMATH"],    # ← PyMATH por defecto (para el .exe)
     "disabled": [],
     "quiet": False,
+    "vfd": {
+        "enabled": True,
+        "port": "COM3",
+        "baud": 9600,
+    },
 }
 
 
@@ -40,6 +45,16 @@ def ensure_config():
     return True
 
 
+def _merge_vfd(cfg: dict) -> dict:
+    """Normaliza la sección vfd con defaults (para configs viejas sin vfd)."""
+    vfd = cfg.get("vfd", {}) or {}
+    return {
+        "enabled": bool(vfd.get("enabled", True)),
+        "port": str(vfd.get("port", "COM3")),
+        "baud": int(vfd.get("baud", 9600)),
+    }
+
+
 def load_config():
     """Lee config/pymodules.json. Si no existe, lo crea y devuelve default."""
     ensure_config()
@@ -50,14 +65,15 @@ def load_config():
             "enabled": list(data.get("enabled", [])),
             "disabled": list(data.get("disabled", [])),
             "quiet": bool(data.get("quiet", False)),
+            "vfd": _merge_vfd(data),
         }
     except Exception as e:
         print(f"⚠️  Error leyendo {CONFIG_PATH}: {e}, usando default")
         return dict(DEFAULT_CONFIG)
 
 
-def save_config(enabled, disabled=None, quiet=False):
-    """Escribe config/pymodules.json con {enabled: [...], disabled: [...]}."""
+def save_config(enabled, disabled=None, quiet=False, vfd=None):
+    """Escribe config/pymodules.json con {enabled, disabled, quiet, vfd}."""
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(
@@ -65,6 +81,7 @@ def save_config(enabled, disabled=None, quiet=False):
                 "enabled": list(enabled),
                 "disabled": list(disabled or []),
                 "quiet": bool(quiet),
+                "vfd": _merge_vfd({"vfd": vfd or {}}),
             },
             f,
             indent=2,
