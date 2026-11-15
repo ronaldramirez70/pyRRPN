@@ -1551,18 +1551,15 @@ class MainWindow(QMainWindow):
 
     def _handle_roll_prgm(self, roll_op: str):
         """Graba Op.ROLL con roll_op en PRGM."""
-        if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.ROLL, roll_op))
-            self._log(f"PRGM: grabado ROLL {roll_op} (size={self.program.size})")
-            self.refresh()
-        else:
+        if not self._append_if_prgm(Op.ROLL, roll_op):
             if roll_op == "RDN":
                 self.roll_down()
             elif roll_op == "RUP" or roll_op == "R^":
                 self.roll_up()
             elif roll_op == "X<>Y":
                 self.do_swap()
-
+        else:
+            self.refresh()
 
                 
     def _handle_isg_prgm(self):
