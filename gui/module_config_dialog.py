@@ -6,7 +6,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QPushButton,
-    QCheckBox,
+    QCheckBox, QLineEdit, QComboBox, QGroupBox, QFormLayout,
 )
 from PySide6.QtCore import Qt
 
@@ -19,15 +19,17 @@ class ModuleConfigDialog(QDialog):
     checkbox "Modo silencioso".
     """
 
-    def __init__(self, discovered_modules, enabled, quiet=False, parent=None):
+    def __init__(self, discovered_modules, enabled, quiet=False,
+                 vfd_config=None, parent=None):
         super().__init__(parent)
         self.discovered = discovered_modules
         self.enabled = set(enabled or [])
-        self._initial_quiet = quiet   # ← ahora sí está definido
+        self._initial_quiet = quiet
+        self._initial_vfd = dict(vfd_config or {})
 
         self.setWindowTitle("Configuración de módulos")
-        self.setMinimumWidth(420)
-        self.setMinimumHeight(320)
+        self.setMinimumWidth(480)
+        self.setMinimumHeight(480)
 
         self._build_ui()
 
@@ -66,6 +68,40 @@ class ModuleConfigDialog(QDialog):
         self.quiet_checkbox.setChecked(self._initial_quiet)
         layout.addWidget(self.quiet_checkbox)
 
+        # --- Sección VFD ---
+        vfd_group = QGroupBox("VFD / Display externo (serial)")
+        vfd_form = QFormLayout(vfd_group)
+
+        self.vfd_enabled_cb = QCheckBox("Habilitar VFD")
+        self.vfd_enabled_cb.setChecked(bool(self._initial_vfd.get("enabled", False)))
+        vfd_form.addRow(self.vfd_enabled_cb)
+
+        self.vfd_port_edit = QLineEdit(str(self._initial_vfd.get("port", "COM3")))
+        self.vfd_port_edit.setPlaceholderText("COM3, COM4, /dev/ttyUSB0...")
+        vfd_form.addRow("Puerto:", self.vfd_port_edit)
+
+        self.vfd_baud_combo = QComboBox()
+        for b in (9600, 19200, 38400, 115200):
+            self.vfd_baud_combo.addItem(str(b), b)
+        baud = int(self._initial_vfd.get("baud", 9600))
+        idx = self.vfd_baud_combo.findData(baud)
+        if idx >= 0:
+            self.vfd_baud_combo.setCurrentIndex(idx)
+        vfd_form.addRow("Baudrate:", self.vfd_baud_combo)
+
+        probe_row = QHBoxLayout()
+        self.vfd_probe_btn = QPushButton("Probar conexión")
+        self.vfd_probe_btn.clicked.connect(self._probe_vfd)
+        self.vfd_status = QLabel("")
+        probe_row.addWidget(self.vfd_probe_btn)
+        probe_row.addWidget(self.vfd_status, 1)
+        vfd_form.addRow(probe_row)
+
+        layout.addWidget(vfd_group)
+
+        self.vfd_enabled_cb.toggled.connect(self._update_vfd_fields)
+        self._update_vfd_fields(self.vfd_enabled_cb.isChecked())
+
         # Botones principales
         main_row = QHBoxLayout()
         btn_cancel = QPushButton("Cancelar")
@@ -84,6 +120,36 @@ class ModuleConfigDialog(QDialog):
     def _deselect_all(self):
         for i in range(self.list_widget.count()):
             self.list_widget.item(i).setCheckState(Qt.Unchecked)
+
+    def _update_vfd_fields(self, enabled: bool):
+        self.vfd_port_edit.setEnabled(enabled)
+        self.vfd_baud_combo.setEnabled(enabled)
+        self.vfd_probe_btn.setEnabled(enabled)
+        if not enabled:
+            self.vfd_status.setText("")
+
+    def _probe_vfd(self):
+        try:
+            from vfd.vfd import VFD
+        except ImportError as exc:
+            self.vfd_status.setText(
+                f"<span style='color:red'>✗ módulo VFD no disponible: {exc}</span>"
+            )
+            return
+        port = self.vfd_port_edit.text().strip() or "COM3"
+        baud = int(self.vfd_baud_combo.currentData())
+        ok, msg = VFD.probe(port, baud)
+        if ok:
+            self.vfd_status.setText(f"<span style='color:green'>✓ {msg}</span>")
+        else:
+            self.vfd_status.setText(f"<span style='color:red'>✗ {msg}</span>")
+
+    def get_vfd_config(self):
+        return {
+            "enabled": self.vfd_enabled_cb.isChecked(),
+            "port": self.vfd_port_edit.text().strip() or "COM3",
+            "baud": int(self.vfd_baud_combo.currentData()),
+        }
 
     def get_selected(self):
         selected = []
