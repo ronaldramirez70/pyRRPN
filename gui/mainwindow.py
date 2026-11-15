@@ -572,8 +572,7 @@ class MainWindow(QMainWindow):
 
     def clear_x(self):
         self.stack.lastx = self.stack.X
-        self.entry = ""
-        self.typing = False
+        self._clear_entry()
         self.stack.X = 0
         self._log(f"clear_x: lastx={self.stack.lastx}, X={self.stack.X}")
         self.refresh()
