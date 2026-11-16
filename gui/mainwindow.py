@@ -983,7 +983,12 @@ class MainWindow(QMainWindow):
         if not self.flag_prgm:
             self.run_mode = False
         self._log(f"PRGM: flag_prgm={self.flag_prgm}, program size={self.program.size if self.program else 0}")
-        self.refresh()
+        # Al entrar a PRGM con un programa cargado, mostrar la instrucción
+        # actual (pc). Así el usuario ve el listado sin tener que presionar SST.
+        if self.flag_prgm and self.program is not None and self.program.size > 0:
+            self._show_program_line()
+        else:
+            self.refresh()
 
 
     def _handle_rs_program(self):
@@ -2241,6 +2246,11 @@ class MainWindow(QMainWindow):
         text = ""  
         if self.catalog_active:
             self.refresh_annunciators()
+            return
+        # En PRGM con programa cargado: mostrar la instrucción actual.
+        # Evita que refresh() pise el display después de _show_program_line().
+        if self.flag_prgm and self.program is not None and self.program.size > 0:
+            self._show_program_line()
             return
         # Fase 17.6: si estamos en run_mode esperando PROMPT, no sobrescribir
         if self.run_mode:
