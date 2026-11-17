@@ -257,17 +257,17 @@ _RE_SCI_NEG_EXP = re.compile(r"^(\d+(?:\.\d+)?)\s+E(\d+)-$")
 # v1.4.16: instrucciones HP-41C sueltas que no tienen Op propia
 _HP41_MISC = {
     # Display / prompt
-    "AVIEW", "AON", "AOFF", "ADV", "CLRG", "CLST", "CLD", "CLS",
+    "AON", "AOFF", "ADV", "CLD", "CLS",
     # Tiempo
     "HR", "HMS", "HMS+", "HMS-",
     # Ángulos
-    "RAD", "DEG", "GRAD", "P-R", "R-P", "D-R", "R-D",
+    "R-D",
     "OCT", "HEX", "DEC", "BIN",
     # Logaritmos
     "LN1+X", "XTOA", "ATOXX", "E^X-1",
     # Stats
     "S+", "S-", "SDEV", "SDEV X", "SDEV Y",
-    "MEAN", "MEAN X", "MEAN Y", "%CH",
+    "MEAN", "MEAN X", "MEAN Y",
     # HP-IL / módulos externos
     "TIME", "CREATE", "CRFLD", "FLSIZE", "GETR", "PSIZE",
     "READR", "READRX", "SAVERX", "SEEKPT", "SEEKR", "SELECT",
@@ -493,10 +493,6 @@ def _line_to_instruction(line: str) -> Instruction | None:
     # v1.4.16: TONE nn
     if s_upper.startswith("TONE "):
         return Instruction(Op.XEQ, s_upper)
-
-    # v1.4.16: % (porcentaje)
-    if s == "%":
-        return Instruction(Op.XEQ, "%")
 
     # v1.4.16: números con '-' al final (formato HP-41C)
     m = _RE_NEG_TRAILING.match(s)
