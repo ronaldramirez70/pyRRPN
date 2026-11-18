@@ -163,6 +163,68 @@ class TestHp41Translator(unittest.TestCase):
         self.assertEqual(p.instruction_at(0).op, Op.PUSH)
         self.assertEqual(p.instruction_at(0).arg, "2500.0")
 
+    # ------------------------------------------------------------------
+    # v1.5.0: 11 funciones HP-41C nativas vía from_hp41
+    # ------------------------------------------------------------------
+
+    def test_from_hp41_aview(self):
+        p = from_hp41("AVIEW")
+        self.assertEqual(p.instruction_at(0).op, Op.AVIEW)
+        self.assertIsNone(p.instruction_at(0).arg)
+
+    def test_from_hp41_clrg(self):
+        p = from_hp41("CLRG")
+        self.assertEqual(p.instruction_at(0).op, Op.CLRG)
+
+    def test_from_hp41_clst(self):
+        p = from_hp41("CLST")
+        self.assertEqual(p.instruction_at(0).op, Op.CLST)
+
+    def test_from_hp41_deg(self):
+        p = from_hp41("DEG")
+        self.assertEqual(p.instruction_at(0).op, Op.DEG)
+
+    def test_from_hp41_rad(self):
+        p = from_hp41("RAD")
+        self.assertEqual(p.instruction_at(0).op, Op.RAD)
+
+    def test_from_hp41_grad(self):
+        p = from_hp41("GRAD")
+        self.assertEqual(p.instruction_at(0).op, Op.GRAD)
+
+    def test_from_hp41_p_r(self):
+        p = from_hp41("P-R")
+        self.assertEqual(p.instruction_at(0).op, Op.P_R)
+
+    def test_from_hp41_r_p(self):
+        p = from_hp41("R-P")
+        self.assertEqual(p.instruction_at(0).op, Op.R_P)
+
+    def test_from_hp41_d_r(self):
+        p = from_hp41("D-R")
+        self.assertEqual(p.instruction_at(0).op, Op.D_R)
+
+    def test_from_hp41_percent(self):
+        p = from_hp41("%")
+        self.assertEqual(p.instruction_at(0).op, Op.PERCENT)
+
+    def test_from_hp41_percent_ch(self):
+        p = from_hp41("%CH")
+        self.assertEqual(p.instruction_at(0).op, Op.PERCENT_CH)
+
+    def test_roundtrip_nativas(self):
+        """to_hp41 → from_hp41 devuelve la misma Op para las 11 nativas."""
+        nativas = [
+            Op.AVIEW, Op.CLRG, Op.CLST, Op.DEG, Op.RAD, Op.GRAD,
+            Op.P_R, Op.R_P, Op.D_R, Op.PERCENT, Op.PERCENT_CH,
+        ]
+        for op in nativas:
+            p = Program()
+            p.append(Instruction(op))
+            p2 = from_hp41(to_hp41(p))
+            self.assertEqual(p2.instruction_at(0).op, op,
+                             f"round-trip roto para {op.name}")
+
 
 if __name__ == "__main__":
     unittest.main()
