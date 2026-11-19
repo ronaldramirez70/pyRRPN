@@ -66,11 +66,14 @@ class Stack:
     # UNARIO
     # =====================================================
 
-    def unary_op(self, op):
+    def unary_op(self, op, angle_mode="RAD"):
         if isinstance(self.X, str):
             raise ValueError("unary_op: cannot operate on string")
         self.lastx = self.X
         try:
+            self.X = op(self.X, angle_mode)
+        except TypeError:
+            # Compatibilidad: operadores que no aceptan angle_mode (ln, sqrt, etc.)
             self.X = op(self.X)
         except Exception as e:
             raise ValueError(f"unary_op failed: {e}") from e

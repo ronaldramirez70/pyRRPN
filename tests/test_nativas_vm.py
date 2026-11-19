@@ -14,9 +14,8 @@ from core.program import VMContext
 from core.stack import Stack
 from core.operators import OPERATORS
 
-
 def _unary(op, ctx):
-    ctx.stack.unary_op(OPERATORS[op])
+    ctx.stack.unary_op(OPERATORS[op], ctx.angle_mode)
 
 def _binary(op, ctx):
     ctx.stack.binary_op(OPERATORS[op])
@@ -88,9 +87,7 @@ class TestNativasVM(unittest.TestCase):
     # ---------------------------------------------------------------
     # Integración DEG + SIN (SKIPPED: deuda v1.7.0)
     # ---------------------------------------------------------------
-    @unittest.skip("DEUDA v1.7.0: unificar angle_mode en VM "
-                   "(SIN no consulta ctx.angle_mode). "
-                   "Hoy la GUI resuelve con MainWindow.to_radians().")
+
     def test_deg_ejecuta_sin(self):
         """XEQ DEG + SIN(90) → 1.0 (DEG mode). [PENDIENTE: deuda de diseño]"""
         prog = from_hp41("DEG\nSIN\n")
@@ -100,6 +97,8 @@ class TestNativasVM(unittest.TestCase):
         self.assertIn(r.status, ('halted', 'completed'),
                       msg=f"error: {r.error}")
         self.assertAlmostEqual(ctx.stack.X, 1.0, places=10)
+
+
 
 
 if __name__ == "__main__":
