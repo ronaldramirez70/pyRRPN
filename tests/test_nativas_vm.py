@@ -98,6 +98,34 @@ class TestNativasVM(unittest.TestCase):
                       msg=f"error: {r.error}")
         self.assertAlmostEqual(ctx.stack.X, 1.0, places=10)
 
+    def test_matriz_trig(self):
+        """Matriz DEG/RAD/GRAD para SIN (plan v1.7.0 §4).
+
+        Verifica que SIN respeta angle_mode en la VM pura.
+        """
+        import math
+        casos = [
+            ("DEG",  0,           0.0),
+            ("DEG",  30,          0.5),
+            ("DEG",  90,          1.0),
+            ("DEG",  180,         0.0),
+            ("DEG",  270,        -1.0),
+            ("DEG",  360,         0.0),
+            ("RAD",  0,           0.0),
+            ("RAD",  math.pi/2,   1.0),
+            ("RAD",  math.pi,     0.0),
+            ("GRAD", 100,         1.0),
+        ]
+        for angle_mode, x, esperado in casos:
+            with self.subTest(mode=angle_mode, x=x):
+                ctx = _new_ctx(angle_mode=angle_mode)
+                ctx.stack.push(x)
+                _unary("sin", ctx)   # aplica SIN con ctx.angle_mode
+                self.assertAlmostEqual(
+                    ctx.stack.X, esperado, places=10,
+                    msg=f"{angle_mode} SIN({x}) = {ctx.stack.X}, esperado {esperado}"
+                )
+
 
 
 
