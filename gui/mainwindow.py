@@ -47,7 +47,6 @@ class MainWindow(QMainWindow):
         self.quiet = False
         self.fix_digits = 4
         self.display_mode = "FIX"
-        self.angle_mode = "RAD"
 
         # FLAGS HP41
         self.flag_user = False
@@ -239,8 +238,31 @@ class MainWindow(QMainWindow):
         else:
             self._log("VFD: deshabilitada en config")
 
+        # v1.8.0: VMContext persistente (al final, después de todos los widgets)
+        from core.program import VMContext
+        self.vm_context = VMContext(
+            stack=self.stack,
+            registers=self.registers,
+            flags=self.flags_numeric,
+            alpha_buffer=self.alpha_buffer,
+            angle_mode="RAD",   # valor inicial
+            dispatch=self._xeq_dispatch_vm,
+            unary_dispatch=self._unary_dispatch_vm,
+            binary_dispatch=self._binary_dispatch_vm,
+            on_display=self._on_vm_display,
+        )
+        
         # Crear la UI
         self.init_ui()
+
+    @property
+    def angle_mode(self):
+        """v1.8.0: delega a vm_context (fuente de verdad única)."""
+        return self.vm_context.angle_mode
+
+    @angle_mode.setter
+    def angle_mode(self, value):
+        self.vm_context.angle_mode = value
 
     # =====================================================
     # UI (delegada)
@@ -1072,11 +1094,13 @@ class MainWindow(QMainWindow):
         self.program._halted = False
 
         # --- Ejecutar VM ---------------------------------------------------
-        ctx = self._build_vm_context()
-        result = self.program.run(ctx)
+        self._sync_vm_context_in()
+        result = self.program.run(self.vm_context)
+        
+        
 
         # Persistir alpha_buffer que devolvió la VM
-        self.alpha_buffer = ctx.alpha_buffer
+        self._sync_vm_context_out()
 
         # --- Diagnóstico de salida -----------------------------------------
         self._log(
@@ -1098,7 +1122,9 @@ class MainWindow(QMainWindow):
             self._log(f"_handle_sst PRGM: pc={self.program.pc}")
             self._show_program_line()
             return
-        result = self.program.step(self._build_vm_context())
+        self.vm_context.alpha_buffer = self.alpha_buffer
+        result = self.program.step(self.vm_context)
+        self.alpha_buffer = self.vm_context.alpha_buffer
         self._show_program_result(result)
 
     def _handle_bst(self):
@@ -1153,10 +1179,10 @@ class MainWindow(QMainWindow):
     def _unary_dispatch_vm(self, op: str, ctx):
         """Dispatcher de operaciones unarias para la VM.
 
-        Recibe el nombre HP-41C (sin, cos, abs, int, frc, sqrt, etc.)
-        y aplica `unary(op)` sobre el stack de MainWindow.
+        Aplica la operación directamente sobre ctx.stack usando
+        ctx.angle_mode (fuente de verdad única).
         """
-        self.unary(op)
+        ctx.stack.unary_op(OPERATORS[op], ctx.angle_mode)
 
     def _binary_dispatch_vm(self, op: str, ctx):
         """Dispatcher de operaciones binarias para la VM."""
@@ -1174,18 +1200,14 @@ class MainWindow(QMainWindow):
         else:
             raise ValueError(f"unknown binary op: {op}")
 
-    def _build_vm_context(self):
-        from core.program import VMContext
-        return VMContext(
-            stack=self.stack,
-            registers=self.registers,
-            flags=self.flags_numeric,
-            alpha_buffer=self.alpha_buffer,   # ← bien: usa alpha_buffer persistente
-            dispatch=self._xeq_dispatch_vm,
-            unary_dispatch=self._unary_dispatch_vm,
-            binary_dispatch=self._binary_dispatch_vm,
-            on_display=self._on_vm_display,
-        )
+    def _sync_vm_context_in(self):
+        """GUI → VM: sincroniza alpha_buffer antes de run()."""
+        self.vm_context.alpha_buffer = self.alpha_buffer
+
+    def _sync_vm_context_out(self):
+        """VM → GUI: sincroniza alpha_buffer después de run()."""
+        self.alpha_buffer = self.vm_context.alpha_buffer
+        
     def _on_vm_display(self, msg: str):
         self._set_display(msg)
         self._push_vfd(msg)
@@ -1283,12 +1305,6 @@ class MainWindow(QMainWindow):
             self._set_display(result.message)
             self._push_vfd(result.message)                  # ← agregar
 
-    def _resume_after_pse(self):
-        """Reanuda la VM después de una pausa PSE."""
-        if self.program is None or self.flag_prgm:
-            return
-        result = self.program.run(self.stack, self._xeq_dispatch_vm)
-        self._show_program_result(result)
 
     def _show_program_line(self):
         """v1.4.2: en PRGM, muestra la instrucción actual con formato HP-41C."""
@@ -1969,7 +1985,9 @@ class MainWindow(QMainWindow):
                 self.program._halted = False   # Fase 19.3: resetear halted
                 self.program.pc = idx
                 self.run_mode = True
-                result = self.program.run(self._build_vm_context())
+                self._sync_vm_context_in()
+                result = self.program.run(self.vm_context)
+                self._sync_vm_context_out()
                 self._show_program_result(result)
                 return
             
