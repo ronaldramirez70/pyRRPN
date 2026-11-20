@@ -94,13 +94,6 @@ def build_keymap(win):
             "prgm": lambda: win._handle_roll_prgm("X<>Y"),
         },
 
-##        "tecla22": {
-##            "normal": win.roll_down,           # RDN
-##            "shift":  win.not_implemented,     # % (pendiente)
-##            "alpha": "G",
-##            "alpha_shift": "%",
-##            "prgm": lambda: win._handle_roll_prgm("RDN"),
-##        },
         "tecla22": {
             "normal": win.roll_down,           # RDN
             "shift":  lambda: win.xeq_dispatch("%"),   # % (fix deuda)
@@ -194,11 +187,7 @@ def build_keymap(win):
             "alpha": "P",
             "prgm": win._handle_rtn_prgm,
         },
-##        "tecla44": {
-##            "normal": win.backspace,           # BACKSPACE
-##            "shift":  win.clear_x,             # CLX/A
-##            "alpha": None,
-##        },
+
         "tecla44": {
             "normal": win.backspace,           # ahora es contextual (A/B/C automático)
             "shift":  win.clear_x,             # en HP-41C real SHIFT+← = CLΣ (no CLX)
