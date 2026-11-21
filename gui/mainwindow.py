@@ -292,13 +292,16 @@ class MainWindow(QMainWindow):
             config.get("enabled", []),
             quiet=config.get("quiet", False),
             vfd_config=config.get("vfd", {}),
+            gui=config.get("gui", "bmp"),          # ← NUEVO
             parent=self,
         )
         if dialog.exec() == QDialog.Accepted:
             selected = dialog.get_selected()
             quiet = dialog.get_quiet()
             vfd_cfg = dialog.get_vfd_config()
-            save_config(selected, quiet=quiet, vfd=vfd_cfg)
+            gui = dialog.get_gui()                  # ← NUEVO
+##            save_config(selected, quiet=quiet, vfd=vfd_cfg)
+            save_config(selected, quiet=quiet, vfd=vfd_cfg, gui=gui)
 
             # Reconectar VFD en caliente
             if vfd_cfg.get("enabled"):
