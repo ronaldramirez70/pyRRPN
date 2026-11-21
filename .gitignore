@@ -78,3 +78,6 @@ Desktop.ini
 # Archivos de trabajo en docs/archivos
 /docs/archivos/*.txt
 pruebas/
+
+preview_hp41*.py
+gui/hp41_window_v*.py

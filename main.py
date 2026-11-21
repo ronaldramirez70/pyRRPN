@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
 
 from gui.mainwindow import MainWindow
+from gui.config_loader import load_config
 
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -41,6 +42,21 @@ app = QApplication(sys.argv)
 # Cargar fuente HP-41C y pasarla a MainWindow (solo para el display)
 MainWindow.HP41_FONT_FAMILY = _load_hp41_font()
 
-window = MainWindow()
+# v1.9.0: elegir GUI según config
+config = load_config()
+gui = config.get("gui", "bmp")
+
+if gui == "hp41":
+    # GUI HP-41: MainWindow (motor) + HP41Window (presentación)
+    from gui.hp41_adapter import HP41Adapter
+    from gui.hp41_window import HP41Window
+
+    mw = MainWindow()                  # dueña del motor (no se muestra)
+    adapter = HP41Adapter(mw)
+    window = HP41Window(adapter)
+else:
+    # GUI actual (BMP) — comportamiento idéntico a v1.8.0
+    window = MainWindow()
+
 window.show()
 sys.exit(app.exec())

@@ -16,16 +16,17 @@ class ModuleConfigDialog(QDialog):
 
     Muestra lista con checkboxes. Al aceptar, get_selected() devuelve
     la lista de módulos marcados. get_quiet() devuelve el estado del
-    checkbox "Modo silencioso".
+    checkbox "Modo silencioso". get_gui() devuelve "bmp" | "hp41".
     """
 
     def __init__(self, discovered_modules, enabled, quiet=False,
-                 vfd_config=None, parent=None):
+                 vfd_config=None, gui="bmp", parent=None):
         super().__init__(parent)
         self.discovered = discovered_modules
         self.enabled = set(enabled or [])
         self._initial_quiet = quiet
         self._initial_vfd = dict(vfd_config or {})
+        self._initial_gui = gui
 
         self.setWindowTitle("Configuración de módulos")
         self.setMinimumWidth(480)
@@ -98,6 +99,31 @@ class ModuleConfigDialog(QDialog):
         vfd_form.addRow(probe_row)
 
         layout.addWidget(vfd_group)
+         
+        # --- Sección GUI ---
+        gui_group = QGroupBox("Interfaz gráfica")
+        gui_form = QFormLayout(gui_group)
+
+        self.gui_combo = QComboBox()
+        self.gui_combo.addItem("BMP (actual)", "bmp")
+        self.gui_combo.addItem("HP-41 (código)", "hp41")
+        idx = self.gui_combo.findData(self._initial_gui)
+        if idx >= 0:
+            self.gui_combo.setCurrentIndex(idx)
+        gui_form.addRow("GUI:", self.gui_combo)
+
+        gui_hint = QLabel(
+            "<i>El cambio de GUI requiere reiniciar la aplicación.</i>"
+        )
+        gui_hint.setStyleSheet("color: #888; font-size: 10px;")
+        gui_form.addRow(gui_hint)
+
+        layout.addWidget(gui_group)
+
+        self.vfd_enabled_cb.toggled.connect(self._update_vfd_fields)
+        self._update_vfd_fields(self.vfd_enabled_cb.isChecked())
+
+        # Botones principales
 
         self.vfd_enabled_cb.toggled.connect(self._update_vfd_fields)
         self._update_vfd_fields(self.vfd_enabled_cb.isChecked())
@@ -161,3 +187,7 @@ class ModuleConfigDialog(QDialog):
 
     def get_quiet(self):
         return self.quiet_checkbox.isChecked()
+
+    def get_gui(self):
+        return self.gui_combo.currentData()   # "bmp" | "hp41"
+
