@@ -44,6 +44,6 @@ class TestHP41Adapter(unittest.TestCase):
     def test_adapter_press_key(self):
         self.adapter.press_key("tecla11")
 
-
+    
 if __name__ == "__main__":
     unittest.main()

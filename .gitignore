@@ -81,3 +81,6 @@ pruebas/
 
 preview_hp41*.py
 gui/hp41_window_v*.py
+
+tests/test_hp41_window_v*.py
+tests/test_simple.py
