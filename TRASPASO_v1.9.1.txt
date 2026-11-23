@@ -1,0 +1,275 @@
+
+
+```text
+# 📄 Archivo de Traspaso: pyRRPN v1.9.1
+
+> **Versión**: v1.9.1
+> **Fecha**: 22/11/2026
+> **Estado**: ✅ Completado
+> **Suite**: 782/782 tests OK
+> **Base**: v1.9.0 (761) → v1.9.1 (782)
+
+---
+
+## 1. Resumen Ejecutivo
+
+Sesión de **cierre de la GUI HP-41** (versión 1.6.1 de `gui/hp41_window.py`),
+con small keys, display dinámico, annunciators dinámicos y 16 tests nuevos.
+
+### Logros de la sesión
+
+| Área | Logro |
+|---|---|
+| GUI HP-41 | Versión 1.6.1 con small keys (ON/USER/PRGM/ALPHA) |
+| Display | Dinámico (lee `adapter.get_display()`) |
+| Annunciators | Dinámicos (BAT/USER/G/RAD/SHIFT/flags/PRGM/ALPHA) |
+| Fuente HP-41C | `_get_lcd_font_family()` lee del instance |
+| Tests | 16 nuevos en `test_hp41_adapter.py` |
+| Limpieza | Eliminado `test_hp41_apdater.py` (duplicado con typo) |
+
+### Métricas finales
+
+| Métrica | Valor |
+|---|---|
+| Tests | **782/782** |
+| Skips | **0** |
+| Ramas | `main` (v1.9.1) |
+| Tags | v1.6.0, v1.6.1, v1.7.0, v1.8.0, v1.9.0, **v1.9.1** |
+| Deudas abiertas | 2 (display HP-41, annunciators HP-41) |
+| Deudas congeladas | 1 (`HEXDEC2` hex → decimal) |
+
+---
+
+## 2. Historia consolidada (v1.9.0 → v1.9.1)
+
+| Versión | Cambio | Tests |
+|---|---|---|
+| v1.9.0 | Selector de GUI (BMP / HP-41) | 761 |
+| **v1.9.1** | **GUI HP-41 completa (small keys, display, annunciators)** | **782** |
+
+---
+
+## 3. Cambios aplicados en v1.9.1
+
+### 3.1 `gui/hp41_window.py` — versión 1.6.1
+
+| Cambio | Detalle |
+|---|---|
+| **Small keys** | `ON`, `USER`, `PRGM`, `ALPHA` dibujadas y funcionales |
+| **Display dinámico** | `_draw_display()` lee `adapter.get_display()` |
+| **Annunciators dinámicos** | `_draw_annunciators()` lee `adapter.get_annunciators()` |
+| **Fuente HP-41C** | `_get_lcd_font_family()` lee del instance (no de la clase) |
+| **Layout calculado** | `_calculate_layout()` (sin coordenadas hardcodeadas) |
+| **Dataclasses** | `KeyDef`, `SmallKeyDef` (tipado fuerte) |
+| **39 teclas** | 35 principales + 4 small keys |
+| **Menú** | Configuración → Módulos..., Ayuda → Acerca de... |
+
+### 3.2 `gui/__init__.py` — paquete vacío
+
+**Necesario** para que `gui` sea un paquete Python. **Creado** en v1.9.1.
+
+### 3.3 `tests/test_hp41_adapter.py` — 16 tests nuevos
+
+| Grupo | Tests |
+|---|---|
+| `TestHP41AdapterIntegration` | 3 (get_display, get_annunciators, press_key) |
+| `TestHP41PreviewLogic` | 13 (annunciators, small keys, hit test, font family, mouse flow) |
+
+**Total**: 16 tests.
+
+### 3.4 `.gitignore` — temporales ignorados
+
+- `tests/test_hp41_window_v*.py`
+- `tests/test_simple.py`
+
+### 3.5 Eliminado `tests/test_hp41_apdater.py`
+
+**Duplicado** de `test_hp41_adapter.py` (con typo en el nombre y el bug de `preview` sin `self.`).
+
+---
+
+## 4. Comportamiento verificado
+
+### 4.1 GUI HP-41
+
+| Aspecto | Estado |
+|---|---|
+| Small keys (ON/USER/PRGM/ALPHA) | ✅ Dibujadas y funcionales |
+| Display | ✅ Dinámico (lee `adapter.get_display()`) |
+| Annunciators | ✅ Dinámicos (lee `adapter.get_annunciators()`) |
+| Fuente HP-41C | ✅ `_get_lcd_font_family()` lee del instance |
+| Teclas principales (35) | ✅ Envían `press_key(key_id)` |
+| Menú | ✅ Configuración/Ayuda |
+
+### 4.2 Tests de auditoría
+
+| Test | Qué verifica |
+|---|---|
+| `test_read_annunciator_states_empty` | Annunciators vacíos → todos `False` |
+| `test_read_annunciator_states_active` | `"SHIFT ALPHA"` → `SHIFT` y `ALPHA` `True` |
+| `test_read_annunciator_states_grad_special_case` | `"GRAD"` → `G` y `RAD` `True` |
+| `test_read_annunciator_states_numeric_flags` | `"SHIFT 2 4"` → flags 2 y 4 `True` |
+| `test_dispatch_small_key_*` | Small keys delegan a `MainWindow` |
+| `test_hit_test_*` | Hit test (small key, main key, miss) |
+| `test_get_lcd_font_family_fallback` | Fuente HP-41C desde `MainWindow.HP41_FONT_FAMILY` |
+| `test_mouse_interaction_flow` | Click en USER → `toggle_user()` |
+
+---
+
+## 5. Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `gui/hp41_window.py` | Versión 1.6.1 (1202 líneas cambiadas) |
+| `gui/__init__.py` | Nuevo (paquete vacío) |
+| `tests/test_hp41_adapter.py` | Nuevo (16 tests) |
+| `tests/test_hp41_window.py` | Salto de línea final (cosmético) |
+| `.gitignore` | Ignorar `test_hp41_window_v*.py` y `test_simple.py` |
+| `tests/test_hp41_apdater.py` | **Eliminado** (duplicado con typo) |
+
+---
+
+## 6. Pruebas
+
+### 6.1 Suite completa
+
+```powershell
+python -m unittest discover -s tests
+```
+
+**Resultado**:
+```
+Ran 782 tests in 12s
+OK
+```
+
+**782/782 OK, 0 skipped.**
+
+### 6.2 Tests de HP-41
+
+```powershell
+python -m unittest tests.test_hp41_adapter -v
+```
+
+**Resultado**: 16/16 OK.
+
+---
+
+## 7. Git
+
+### 7.1 Grafo
+
+```
+* 3295e76 (HEAD -> main, tag: v1.9.1) feat(hp41): GUI HP-41 con small keys, display y annunciators dinámicos
+* fcd30f9 merge: selector de GUI BMP/HP-41 (v1.9.0)
+* 929af88 (tag: v1.9.0) feat(gui): selector de GUI
+* fb691cc chore(keymap): eliminar bloques comentados
+* 3b7c715 (tag: v1.8.0) merge: unificar angle_mode GUI/VM
+```
+
+### 7.2 Tags
+
+```
+v1.6.0
+v1.6.1
+v1.7.0
+v1.8.0
+v1.9.0
+v1.9.1
+```
+
+### 7.3 Working tree
+
+**Limpio**: `nothing to commit, working tree clean`.
+
+### 7.4 Remoto
+
+**No configurado**. `git push origin` falla con `'origin' does not appear to be a git repository`.
+
+---
+
+## 8. Criterios de aceptación de v1.9.1
+
+| # | Criterio | Estado |
+|---|---|---|
+| 1 | GUI HP-41 versión 1.6.1 | ✅ |
+| 2 | Small keys (ON/USER/PRGM/ALPHA) | ✅ |
+| 3 | Display dinámico | ✅ |
+| 4 | Annunciators dinámicos | ✅ |
+| 5 | Fuente HP-41C desde MainWindow | ✅ |
+| 6 | 39 teclas (35 + 4 small keys) | ✅ |
+| 7 | 16 tests nuevos | ✅ |
+| 8 | Suite 782/782 OK | ✅ |
+| 9 | Working tree limpio | ✅ |
+| 10 | Tag v1.9.1 | ✅ |
+
+**10/10**. v1.9.1 **completada**.
+
+---
+
+## 9. Deudas pendientes
+
+| # | Deuda | Prioridad | Estado |
+|---|---|---|---|
+| 1 | **Mejorar display HP-41** (posición, formato 12 chars exacto) | Media | **Abierta** |
+| 2 | **Mejorar annunciators HP-41** (posiciones fieles a HP-41C real) | Media | **Abierta** |
+| 3 | `HEXDEC2` hex → decimal | Opcional | ❄️ Congelada |
+| 4 | Configurar `origin` + publicar tags | Baja | **Abierta** |
+
+### Detalle de las deudas abiertas
+
+**Deuda 1 — Display HP-41**:
+- Posición: `LCD_Y=10` (actual), `LCD_HEIGHT=44` (actual).
+- Fuente: 21px (actual), 24px (propuesto).
+- Alineación: `AlignVCenter` (actual), `AlignBottom` (propuesto).
+- **Decidido**: dejar para otra versión (v2.0.0).
+
+**Deuda 2 — Annunciators HP-41**:
+- Posiciones fijas (actual: texto plano).
+- Flags 0-5 visibles (actual: sí, en texto).
+- `DEG/RAD/GRAD` en posición fija (actual: en texto).
+- **Decidido**: dejar para otra versión (v2.0.0).
+
+---
+
+## 10. Próximos pasos (si se retoma)
+
+### Corto plazo
+- **v2.0.0**: mejorar display HP-41 (posición, formato, fuente).
+- **v2.0.0**: mejorar annunciators HP-41 (posiciones fieles).
+
+### Mediano plazo
+- **Configurar `origin`** y publicar tags (`v1.6.0` a `v1.9.1`).
+- **`HEXDEC2` hex → decimal** (opcional, ~15 min).
+
+### Largo plazo
+- **Módulos externos** (Card Reader, Extended Memory, Time, Printer).
+- **Tests de integración con GUI** (requiere Qt, lento).
+
+---
+
+## 11. Historial de versiones (consolidado)
+
+| Versión | Cambios | Tests |
+|---|---|---|
+| v1.6.0 | VFD + PRGM | 735 |
+| v1.6.1 | 11 nativas HP-41C | 752 |
+| v1.7.0 | DEG/SIN en VM | 753 |
+| v1.8.0 | `angle_mode` unificado GUI/VM | 758 |
+| v1.9.0 | Selector de GUI (BMP / HP-41) | 761 |
+| **v1.9.1** | **GUI HP-41 completa (small keys, display, annunciators)** | **782** |
+
+---
+
+## 12. Firma de cierre
+
+**Preparado por**: Asistente de Desarrollo
+**Revisado por**: Usuario
+**Estado**: ✅ Completado
+**Fecha de cierre**: 22/11/2026
+
+---
+
+**Fin del traspaso v1.9.1**
+```
+
