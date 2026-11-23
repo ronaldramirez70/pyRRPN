@@ -8,5 +8,6 @@
     "enabled": false,
     "port": "COM3",
     "baud": 9600
-  }
+  },
+  "gui": "bmp"
 }
