@@ -56,7 +56,7 @@ class PyMATH(PyModule):
     def _complex_mode(self) -> bool:
         """True si el flag 9 (modo complejo) está activo."""
         try:
-            return bool(self.w.flags[9])
+            return bool(self.w.flags_numeric[9])
         except (AttributeError, KeyError, IndexError):
             return False
 
