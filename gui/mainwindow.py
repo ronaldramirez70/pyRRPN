@@ -2261,6 +2261,8 @@ class MainWindow(QMainWindow):
             ann.append("PRGM")
         if self.flag_alpha:
             ann.append("ALPHA")
+        if self.flags_numeric[9]:
+            ann.append("Z")
         self.annunciators.setText("  ".join(ann))
 
     def refresh(self):

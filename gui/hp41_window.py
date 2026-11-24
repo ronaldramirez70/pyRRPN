@@ -143,6 +143,7 @@ class HP41Preview(QWidget):
         "G",
         "RAD",
         "SHIFT",
+        "Z",
         "0",
         "1",
         "2",
@@ -674,6 +675,7 @@ class HP41Preview(QWidget):
             ("G", 62, 6),
             ("RAD", 70, 18),
             ("SHIFT", 100, 26),
+            ("Z", 130, 10),
         ]
 
         for label, x, w in visible_annunciators:
