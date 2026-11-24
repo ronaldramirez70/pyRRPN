@@ -87,3 +87,4 @@ tests/test_simple.py
 !/TRASPASO_*.txt
 *.bak
 *.bak2
+gui/hp41_window_v*.py
