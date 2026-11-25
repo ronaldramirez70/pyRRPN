@@ -1,0 +1,236 @@
+# 📄 Archivo de Traspaso: pyRRPN v1.10.0
+
+> **Versión**: v1.10.0
+> **Fecha**: 25/11/2026
+> **Estado**: ✅ Completado
+> **Suite**: 797/797 tests OK
+> **Base**: v1.9.1 (782) → v1.10.0 (797)
+> **Rama**: feat/complex-mode → main
+> **Tag**: v1.10.0
+
+---
+
+## 1. Resumen Ejecutivo
+
+Sesión de **modo complejo** en pyRRPN: flag 9 (usuario), annunciator `Z`,
+small key `CZ`, `ERROR Z ARG`, y 17 tests nuevos (13 de modo complejo + 4 de CZ).
+
+### Logros de la sesión
+
+| Área | Logro |
+|---|---|
+| Flag 9 | Modo complejo (usuario, `SF 9`/`CF 9`/`FS? 9`), persistido en `config/flags.json` |
+| Annunciator `Z` | Dinámico: `refresh_annunciators()` agrega `Z` si `flags_numeric[9]` |
+| Small key `CZ` | Entre `USER` y `PRGM`, más chica (70% ancho, 80% alto, fuente 7) |
+| Toggle | `MainWindow.toggle_complex_mode()`: toggle flag 9 + `_save_flags()` + `refresh_annunciators()` |
+| `ERROR Z ARG` | Display + consola, pila intacta; faltante vs inválido (`nan`) |
+| Operaciones | 13 envueltas con `dispatch_complex`/`dispatch_binary_complex` |
+| Fix | `_complex_mode()` lee `flags_numeric[9]` (antes `.flags[9]`, AttributeError silenciado) |
+| Tests | 17 nuevos (13 `TestComplexMode` + 4 `TestCZ`) |
+
+### Métricas finales
+
+| Métrica | Valor |
+|---|---|
+| Tests | **797/797** |
+| Skips | **0** |
+| Ramas | `feat/complex-mode` → `main` |
+| Tags | v1.6.0, v1.6.1, v1.7.0, v1.8.0, v1.9.0, v1.9.1, **v1.10.0** |
+| Deudas abiertas | 3 (`zn`/`z1n`/`az`/`logz`, `_require_two_complex`, teclas estándar) |
+| Deudas congeladas | 1 (`HEXDEC2`) |
+
+---
+
+## 2. Historia consolidada (v1.9.1 → v1.10.0)
+
+| Versión | Cambio | Tests |
+|---|---|---|
+| v1.9.1 | GUI HP-41 completa (small keys, display, annunciators) | 782 |
+| **v1.10.0** | **Modo complejo (flag 9, annunciator Z, small key CZ, ERROR Z ARG)** | **797** |
+
+---
+
+## 3. Diseño del modo complejo
+
+### 3.1 Flag
+
+| Aspecto | Valor |
+|---|---|
+| Flag | **9** (usuario, 0-29) |
+| Visible | `SF 9` / `CF 9` / `FS? 9` |
+| Persistencia | `config/flags.json` (vía `_save_flags`/`_load_flags`) |
+| Default | `false` (off) |
+
+### 3.2 Convención de pila
+
+| Nivel | Contenido |
+|---|---|
+| `Y` | Parte **real** |
+| `X` | Parte **imaginaria** |
+
+- **Entrada**: terna `a ENTER b` → `Y=a` (real), `X=b` (imag). No requiere `CIN` obligatorio con flag 9.
+- **Resultado**: par en pila (`Y`=real, `X`=imag). No se introduce tipo `complex` en la pila; sigue siendo `float`.
+
+### 3.3 Annunciator `Z`
+
+- `refresh_annunciators()` agrega `"Z"` si `flags_numeric[9]`.
+- `ANNUNCIATOR_LABELS` incluye `"Z"`; `_read_annunciator_states()` lo parsea (`[A-Z]+`).
+- `_draw_annunciators()` dibuja `("Z", 130, 10)` después de `SHIFT`.
+- **Internamente** es "modo complejo"; en display es `Z` (fiel a HP-41 con Advantage).
+
+### 3.4 Small key `CZ`
+
+- Posición: `x=105` (entre `USER` x=60 y `PRGM` x=150).
+- Tamaño: 70% ancho / 80% alto, centrada vertical.
+- Fuente: 7 (las demás, 9).
+- Acción: `MainWindow.toggle_complex_mode()`.
+
+### 3.5 `ERROR Z ARG`
+
+| Caso | Comportamiento |
+|---|---|
+| Faltante (`Y`/`X` no numérico o `nan`) | `"ERROR Z ARG"` en display + consola; **pila intacta** |
+| Inválido (dominio, `ZeroDivisionError`) | `nan` en pila + mensaje propio (no es `Z ARG`) |
+
+---
+
+## 4. Cambios aplicados en v1.10.0
+
+### 4.1 `core/modules/math_module.py` — versión 2.1
+
+| Cambio | Detalle |
+|---|---|
+| `ComplexArgError` | Excepción a nivel módulo (falta de argumento) |
+| `_complex_mode()` | Lee `self.w.flags_numeric[9]` (fix: antes `.flags[9]`) |
+| `_is_number()` | Valida número finito (no `None`, no `nan`, no `""`) |
+| `_require_z_args()` | Valida `Y`/`X` (unaria), lanza `ComplexArgError` |
+| `_require_two_complex()` | Valida `cplx_z`/`cplx_t` (binaria) |
+| `_emit_complex_to_stack()` | Escribe `Y`=real, `X`=imag; sincroniza `cplx_z` y `lastx` |
+| `_error_z_arg()` | `"ERROR Z ARG"` en display + consola; **sin `refresh()`** (no pisa el display) |
+| `dispatch_complex(name, fn)` | Unarias: valida → `fn(complex)` → pila |
+| `dispatch_binary_complex(name, fn)` | Binarias: valida `cplx_z`/`cplx_t` → `fn(z, t)` → pila |
+| 13 métodos envueltos | `cadd`, `csub`, `cmul`, `cdiv`, `cinv`, `magz`, `zw`, `z1w`, `sinz`, `cosz`, `tanz`, `ez`, `lnz` |
+| 4 métodos sin flag | `zn`, `z1n`, `az`, `logz` (necesitan 3er operando; deuda v1.10.x) |
+
+### 4.2 `gui/mainwindow.py`
+
+| Cambio | Detalle |
+|---|---|
+| `refresh_annunciators()` | Agrega `"Z"` si `flags_numeric[9]` |
+| `toggle_complex_mode(save=True)` | Toggle flag 9 + `_save_flags()` + `refresh_annunciators()` |
+
+### 4.3 `gui/hp41_window.py`
+
+| Cambio | Detalle |
+|---|---|
+| `ANNUNCIATOR_LABELS` | Incluye `"Z"` |
+| `visible_annunciators` | `("Z", 130, 10)` después de `SHIFT` |
+| `SMALL_KEYS` | `("CZ", "cs")` entre `USER` y `PRGM` (5 small keys) |
+| `_build_small_keys()` | Override para `"cs"`: 70% ancho / 80% alto, centrado vertical |
+| `_draw_small_key()` | Fuente 7 para `"cs"`, 9 para las demás |
+| `_dispatch_small_key()` | `"cs"` → `MainWindow.toggle_complex_mode()` |
+
+### 4.4 `tests/test_complex_mode.py` — 17 tests
+
+| Grupo | Tests |
+|---|---|
+| Flag | 2 (`test_flag_off_por_defecto`, `test_flag_on`) |
+| Annunciator `Z` | 2 (`test_annunciator_z_off`, `test_annunciator_z_on`) |
+| Pila | 1 (`test_emit_complex_to_stack`) |
+| Unarias | 2 (`test_sinz_flag_on`, `test_sinz_flag_off`) |
+| `ERROR Z ARG` | 2 (`test_error_z_arg_pila_vacia`, `test_error_z_arg_no_toca_pila`) |
+| Binarias | 2 (`test_cadd_flag_on`, `test_cadd_flag_off`) |
+| Sin flag (deuda) | 1 (`test_zn_sin_flag`) |
+| Persistencia | 1 (`test_persistencia_flags_json`) |
+| `CZ` | 4 (`test_cz_toggle_on`, `test_cz_toggle_off`, `test_cz_small_keys_count`, `test_cz_small_key_cs`) |
+
+**Total**: 17 tests.
+
+### 4.5 `.gitignore`
+
+- `*.bak`, `*.bak2`
+- `gui/hp41_window_v*.py`
+
+---
+
+## 5. Comportamiento verificado
+
+### 5.1 Modo complejo
+
+| Aspecto | Estado |
+|---|---|
+| Flag 9 (usuario) | ✅ `SF 9`/`CF 9`/`FS? 9` |
+| Annunciator `Z` | ✅ Dinámico (display) |
+| Small key `CZ` | ✅ Toggle (más chica, entre USER y PRGM) |
+| Pila `Y`=real, `X`=imag | ✅ `_emit_complex_to_stack` |
+| `ERROR Z ARG` | ✅ Display + consola, pila intacta |
+| Faltante vs inválido | ✅ `Z ARG` vs `nan` |
+| Persistencia | ✅ `config/flags.json` |
+| 13 operaciones con flag | ✅ `dispatch_complex`/`dispatch_binary_complex` |
+| `zn`/`z1n`/`az`/`logz` | ✅ Sin flag (deuda v1.10.x) |
+
+### 5.2 Tests de auditoría
+
+| Test | Qué verifica |
+|---|---|
+| `test_flag_off_por_defecto` | `_complex_mode()` → `False` |
+| `test_flag_on` | `_complex_mode()` → `True` con `flags_numeric[9]` |
+| `test_annunciator_z_off/on` | `"Z"` aparece/desaparece del texto |
+| `test_emit_complex_to_stack` | `Y`=real, `X`=imag, `cplx_z` sincronizado |
+| `test_sinz_flag_on` | `sin(2i)` → `Y≈0`, `X≈sinh(2)` |
+| `test_sinz_flag_off` | `_start_output` con `["RE","IM"]` |
+| `test_error_z_arg_pila_vacia` | `"ERROR Z ARG"` en display |
+| `test_error_z_arg_no_toca_pila` | `nan` no se pisa |
+| `test_cadd_flag_on/off` | Binaria con/sin flag |
+| `test_zn_sin_flag` | `zn` no usa `dispatch_complex` |
+| `test_persistencia_flags_json` | `tempfile` (no contamina `config/`) |
+| `test_cz_*` | Toggle on/off, 5 small keys, incluye `"cs"` |
+
+---
+
+## 6. Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `core/modules/math_module.py` | v2.1 (helpers, dispatch, 13 métodos, fix `_complex_mode`) |
+| `gui/mainwindow.py` | `refresh_annunciators()` + `toggle_complex_mode()` |
+| `gui/hp41_window.py` | Annunciator `Z` + small key `CZ` |
+| `tests/test_complex_mode.py` | Nuevo (17 tests) |
+| `.gitignore` | `*.bak`, `*.bak2`, `gui/hp41_window_v*.py` |
+
+---
+
+## 7. Pruebas
+
+### 7.1 Suite completa
+
+```powershell
+python -m unittest discover -s tests
+
+Ran 797 tests in 15.286s
+OK
+python -m unittest tests.test_complex_mode -v
+3c67d2f (HEAD -> feat/complex-mode) feat(hp41): small key CZ para toggle de modo complejo
+531b204 test(complex): TestComplexMode (flag 9, Z, pila, Z ARG, persistencia)
+c0135a8 fix(complex): _complex_mode lee flags_numeric[9] (MainWindow no tiene .flags)
+c68adf5 feat(gui): annunciator Z para modo complejo (flag 9)
+030f8ed feat(complex): operaciones complejas respetan flag 9
+17b8ad5 feat(complex): infra flag 9 + helpers Z ARG (sin envolver ops)
+fdecbce chore(gitignore): ignorar *.bak y *.bak2
+763435b chore(gitignore): ignorar backups gui/hp41_window_v*.py
+ede6242 (main) docs: documento completo del proyecto v1.9.1
+v1.6.0
+v1.6.1
+v1.7.0
+v1.8.0
+v1.9.0
+v1.9.1
+v1.10.0 (pendiente)
+
+---
+
+## Cómo guardarlo
+
+**Opción 1 — Notepad/VS Code (UTF-8)**:
+
+```powershell
