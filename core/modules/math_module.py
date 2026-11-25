@@ -97,11 +97,17 @@ class PyMATH(PyModule):
         self.w.typing = False
         self.w.refresh()
 
+##    def _error_z_arg(self):
+##        """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
+##        self.w._set_display("ERROR Z ARG")
+##        print("ERROR Z ARG: faltan argumentos (Y=real, X=imag)")
+##        self.w.refresh()
+
     def _error_z_arg(self):
         """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
         self.w._set_display("ERROR Z ARG")
         print("ERROR Z ARG: faltan argumentos (Y=real, X=imag)")
-        self.w.refresh()
+        # NO llamar refresh(): pisaría el display con el valor nan
 
     def dispatch_complex(self, name, fn):
         """Punto de entrada para operaciones complejas unarias (flag 9)."""
