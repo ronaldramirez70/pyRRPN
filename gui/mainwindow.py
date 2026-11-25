@@ -2092,7 +2092,13 @@ class MainWindow(QMainWindow):
         self.flag_prgm = not self.flag_prgm
         self.refresh()
 
-
+    def toggle_complex_mode(self, save: bool = True):
+        """CZ: toggle flag 9 (modo complejo) + persistir + refrescar annunciators."""
+        self.flags_numeric[9] = not self.flags_numeric[9]
+        if save:
+            self._save_flags()
+        self.refresh_annunciators()
+        self._log(f"CZ: flag 9 = {self.flags_numeric[9]} (modo complejo)")
 
     def toggle_alpha(self):
         was_alpha = self.flag_alpha
@@ -2261,6 +2267,8 @@ class MainWindow(QMainWindow):
             ann.append("PRGM")
         if self.flag_alpha:
             ann.append("ALPHA")
+        if self.flags_numeric[9]:
+            ann.append("Z")
         self.annunciators.setText("  ".join(ann))
 
     def refresh(self):

@@ -65,6 +65,8 @@ class SmallKeyDef:
     h: float
 
 
+
+
 class HP41Preview(QWidget):
 
     # =====================================================
@@ -99,9 +101,14 @@ class HP41Preview(QWidget):
     SMALL_KEYS = (
         ("ON", "on"),
         ("USER", "user"),
+        ("CZ", "cs"),
         ("PRGM", "prgm"),
         ("ALPHA", "alpha"),
     )
+
+    
+
+    
 
     # =====================================================
     # TECLADO PRINCIPAL
@@ -142,6 +149,7 @@ class HP41Preview(QWidget):
         "USER",
         "G",
         "RAD",
+        "Z",
         "SHIFT",
         "0",
         "1",
@@ -165,6 +173,7 @@ class HP41Preview(QWidget):
 
         self.keys: list[KeyDef] = self._build_keys()
         self.small_keys: list[SmallKeyDef] = self._build_small_keys()
+              
 
     # =====================================================
     # ACCESO A MAINWINDOW
@@ -411,18 +420,31 @@ class HP41Preview(QWidget):
     # =====================================================
 
     def _build_small_keys(self) -> list[SmallKeyDef]:
-        positions = [14, 60, 150, 196]
-        return [
-            SmallKeyDef(
-                name=name,
-                key_id=key_id,
-                x=x,
-                y=self.SMALL_KEY_Y,
-                w=self.SMALL_KEY_WIDTH,
-                h=self.SMALL_KEY_HEIGHT,
+        positions = [14, 60, 120, 150, 196]
+        keys = []
+        for (name, key_id), x in zip(self.SMALL_KEYS, positions):
+            if key_id == "cs":
+                # CZ: más chica que las demás (70% ancho, 80% alto), centrada vertical
+                w = self.SMALL_KEY_WIDTH * 0.40
+                h = self.SMALL_KEY_HEIGHT * 0.60
+                y = self.SMALL_KEY_Y+8 + (self.SMALL_KEY_HEIGHT - h) / 2.0
+            else:
+                w = self.SMALL_KEY_WIDTH
+                h = self.SMALL_KEY_HEIGHT
+                y = self.SMALL_KEY_Y
+            keys.append(
+                SmallKeyDef(
+                    name=name,
+                    key_id=key_id,
+                    x=x,
+                    y=y,
+                    w=w,
+                    h=h,
+                )
             )
-            for (name, key_id), x in zip(self.SMALL_KEYS, positions)
-        ]
+        return keys
+
+    
 
     # =====================================================
     # INTEGRACION SMALL KEYS
@@ -449,6 +471,9 @@ class HP41Preview(QWidget):
         elif key_id == "user":
             if main_window is not None:
                 main_window.toggle_user()
+        elif key_id == "cs":
+            if main_window is not None:
+                main_window.toggle_complex_mode()
         elif key_id == "prgm":
             if main_window is not None:
                 main_window.toggle_prgm()
@@ -673,7 +698,9 @@ class HP41Preview(QWidget):
             ("USER", 38, 22),
             ("G", 62, 6),
             ("RAD", 70, 18),
+            ("Z", 90, 10),
             ("SHIFT", 100, 26),
+            
         ]
 
         for label, x, w in visible_annunciators:
@@ -769,7 +796,9 @@ class HP41Preview(QWidget):
         )
 
         # Texto
-        self._text(painter, key.name, x, y, w, h, 9, "#CCCCCC", True)
+        font_size = 7 if key.key_id == "cs" else 9
+        self._text(painter, key.name, x, y, w, h, font_size, "#CCCCCC", True)
+        
 
     def _draw_small_keys(self, painter: QPainter):
         for key in self.small_keys:

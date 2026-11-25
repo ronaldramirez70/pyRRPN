@@ -10,6 +10,11 @@ import math
 from core.modules.base import PyModule
 
 
+
+class ComplexArgError(Exception):
+    """Falta un argumento para operar en modo complejo (ERROR Z ARG)."""
+    pass
+
 class PyMATH(PyModule):
 
     """Módulo de matemáticas de pyRRPN.
@@ -30,7 +35,7 @@ class PyMATH(PyModule):
     """
 
     NAME = "PyMATH"
-    VERSION = "2.0"
+    VERSION = "2.1"
 
     def __init__(self, main_window):
         super().__init__(main_window)
@@ -44,6 +49,91 @@ class PyMATH(PyModule):
         self.output_state = None
         self.poly_coeffs = None   # coeficientes del último POLY (para ROOTS)
 
+    # =====================================================
+    # v1.10.0: MODO COMPLEJO (flag 9) + ERROR Z ARG
+    # =====================================================
+
+    def _complex_mode(self) -> bool:
+        """True si el flag 9 (modo complejo) está activo."""
+        try:
+            return bool(self.w.flags_numeric[9])
+        except (AttributeError, KeyError, IndexError):
+            return False
+
+    def _is_number(self, v) -> bool:
+        """True si v es un número real finito (no None, no nan, no '')."""
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return False
+        return not math.isnan(f)
+
+    def _require_z_args(self):
+        """Valida Y=real, X=imag para una operación unaria compleja."""
+        x = self.w.stack.X
+        y = self.w.stack.Y
+        if not self._is_number(y) or not self._is_number(x):
+            raise ComplexArgError("Z ARG")
+        return float(y), float(x)
+
+    def _require_two_complex(self):
+        """Valida cplx_z y cplx_t para una operación binaria compleja."""
+        zr, zi = self.cplx_z
+        tr, ti = self.cplx_t
+        if not all(self._is_number(v) for v in (zr, zi, tr, ti)):
+            raise ComplexArgError("Z ARG")
+        if (zr, zi) == (0.0, 0.0) and (tr, ti) == (0.0, 0.0):
+            raise ComplexArgError("Z ARG")
+        return self.cplx_z, self.cplx_t
+
+    def _emit_complex_to_stack(self, z):
+        """Escribe el complejo z=(real, imag) en la pila: Y=real, X=imag."""
+        re, im = z
+        self.cplx_z = (re, im)
+        self.w.stack.lastx = self.w.stack.X
+        self.w.stack.Y = re
+        self.w.stack.X = im
+        self.w.entry = ""
+        self.w.typing = False
+        self.w.refresh()
+
+
+    def _error_z_arg(self):
+        """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
+        self.w._set_display("ERROR Z ARG")
+        print("ERROR Z ARG: faltan argumentos (Y=real, X=imag)")
+        # NO llamar refresh(): pisaría el display con el valor nan
+
+    def dispatch_complex(self, name, fn):
+        """Punto de entrada para operaciones complejas unarias (flag 9)."""
+        try:
+            re, im = self._require_z_args()
+            z = complex(re, im)
+            result = fn(z)
+            if not isinstance(result, complex):
+                result = complex(result)
+            self._emit_complex_to_stack((result.real, result.imag))
+        except ComplexArgError:
+            self._error_z_arg()
+        except (ValueError, ZeroDivisionError) as e:
+            print(f"{name}: {e} → nan")
+            self._emit_complex_to_stack((float("nan"), float("nan")))
+
+    def dispatch_binary_complex(self, name, fn):
+        """Punto de entrada para operaciones complejas binarias (flag 9)."""
+        try:
+            z, t = self._require_two_complex()
+            zc = complex(z[0], z[1])
+            tc = complex(t[0], t[1])
+            result = fn(zc, tc)
+            if not isinstance(result, complex):
+                result = complex(result)
+            self._emit_complex_to_stack((result.real, result.imag))
+        except ComplexArgError:
+            self._error_z_arg()
+        except (ValueError, ZeroDivisionError) as e:
+            print(f"{name}: {e} → nan")
+            self._emit_complex_to_stack((float("nan"), float("nan")))
     def functions(self):
         return {
             "MATRIZ":   self.matriz,
@@ -1147,7 +1237,7 @@ class PyMATH(PyModule):
             return
         self._write_x(math.atanh(x))
 
-    # =====================================================
+        # =====================================================
     # FASE 10b: COMPLEJOS
     # =====================================================
 
@@ -1178,6 +1268,9 @@ class PyMATH(PyModule):
         self.w.refresh()
 
     def cadd(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex("C+", lambda z, t: z + t)
+            return
         zr, zi = self.cplx_z
         tr, ti = self.cplx_t
         self.cplx_z = (zr + tr, zi + ti)
@@ -1187,6 +1280,9 @@ class PyMATH(PyModule):
         )
 
     def csub(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex("C-", lambda z, t: z - t)
+            return
         zr, zi = self.cplx_z
         tr, ti = self.cplx_t
         self.cplx_z = (zr - tr, zi - ti)
@@ -1196,6 +1292,9 @@ class PyMATH(PyModule):
         )
 
     def cmul(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex("C*", lambda z, t: z * t)
+            return
         zr, zi = self.cplx_z
         tr, ti = self.cplx_t
         self.cplx_z = (zr * tr - zi * ti, zr * ti + zi * tr)
@@ -1205,6 +1304,9 @@ class PyMATH(PyModule):
         )
 
     def cdiv(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex("C/", lambda z, t: z / t)
+            return
         zr, zi = self.cplx_z
         tr, ti = self.cplx_t
         denom = tr * tr + ti * ti
@@ -1223,6 +1325,9 @@ class PyMATH(PyModule):
         )
 
     def cinv(self):
+        if self._complex_mode():
+            self.dispatch_complex("CINV", lambda z: 1 / z)
+            return
         zr, zi = self.cplx_z
         denom = zr * zr + zi * zi
         if denom == 0:
@@ -1240,6 +1345,9 @@ class PyMATH(PyModule):
         )
 
     def magz(self):
+        if self._complex_mode():
+            self.dispatch_complex("MAGZ", abs)
+            return
         zr, zi = self.cplx_z
         self.w.stack.X = math.sqrt(zr * zr + zi * zi)
         print(f"MAGZ: |z| = {self.w.stack.X}")
@@ -1319,11 +1427,17 @@ class PyMATH(PyModule):
         )
 
     def ez(self):
+        if self._complex_mode():
+            self.dispatch_complex("EZ", cmath.exp)
+            return
         z = self._complex(self.cplx_z)
         self.cplx_z = self._from_complex(cmath.exp(z))
         self._emit_complex("EZ", self.cplx_z)
 
     def lnz(self):
+        if self._complex_mode():
+            self.dispatch_complex("LNZ", cmath.log)
+            return
         z = self._complex(self.cplx_z)
         if z == 0:
             print("LNZ: log(0) indefinido → nan")
@@ -1361,6 +1475,12 @@ class PyMATH(PyModule):
         self._emit_complex("LOGZ", self.cplx_z)
 
     def zw(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex(
+                "ZW",
+                lambda z, w: cmath.exp(w * cmath.log(z)) if z != 0 else complex(0, 0),
+            )
+            return
         z = self._complex(self.cplx_z)
         w = self._complex(self.cplx_t)
         if z == 0:
@@ -1374,6 +1494,9 @@ class PyMATH(PyModule):
         self._emit_complex("ZW", self.cplx_z)
 
     def z1w(self):
+        if self._complex_mode():
+            self.dispatch_binary_complex("Z1/W", lambda z, w: cmath.exp(cmath.log(z) / w))
+            return
         z = self._complex(self.cplx_z)
         w = self._complex(self.cplx_t)
         if z == 0 or w == 0:
@@ -1385,16 +1508,25 @@ class PyMATH(PyModule):
         self._emit_complex("Z1/W", self.cplx_z)
 
     def sinz(self):
+        if self._complex_mode():
+            self.dispatch_complex("SINZ", cmath.sin)
+            return
         z = self._complex(self.cplx_z)
         self.cplx_z = self._from_complex(cmath.sin(z))
         self._emit_complex("SINZ", self.cplx_z)
 
     def cosz(self):
+        if self._complex_mode():
+            self.dispatch_complex("COSZ", cmath.cos)
+            return
         z = self._complex(self.cplx_z)
         self.cplx_z = self._from_complex(cmath.cos(z))
         self._emit_complex("COSZ", self.cplx_z)
 
     def tanz(self):
+        if self._complex_mode():
+            self.dispatch_complex("TANZ", cmath.tan)
+            return
         z = self._complex(self.cplx_z)
         self.cplx_z = self._from_complex(cmath.tan(z))
         self._emit_complex("TANZ", self.cplx_z)
