@@ -151,3 +151,26 @@ class TestComplexMode(unittest.TestCase):
                 self.assertTrue(self.w.flags_numeric[9])
         finally:
             self.w._flags_path = original
+
+    def test_cz_toggle_on(self):
+        self.w.flags_numeric[9] = False
+        self.w.toggle_complex_mode(save=False)
+        self.assertTrue(self.w.flags_numeric[9])
+        self.assertIn("Z", self.w.annunciators.text())
+
+    def test_cz_toggle_off(self):
+        self.w.flags_numeric[9] = True
+        self.w.toggle_complex_mode(save=False)
+        self.assertFalse(self.w.flags_numeric[9])
+        self.assertNotIn("Z", self.w.annunciators.text())
+        
+    def test_cz_small_keys_count(self):
+        from gui.hp41_window import HP41Preview
+        self.assertEqual(len(HP41Preview.SMALL_KEYS), 5)
+
+    def test_cz_small_key_cs(self):
+        from gui.hp41_window import HP41Preview
+        ids = [key_id for (_name, key_id) in HP41Preview.SMALL_KEYS]
+        self.assertIn("cs", ids)
+
+
