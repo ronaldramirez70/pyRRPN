@@ -149,8 +149,8 @@ class HP41Preview(QWidget):
         "USER",
         "G",
         "RAD",
-        "SHIFT",
         "Z",
+        "SHIFT",
         "0",
         "1",
         "2",
@@ -420,14 +420,14 @@ class HP41Preview(QWidget):
     # =====================================================
 
     def _build_small_keys(self) -> list[SmallKeyDef]:
-        positions = [14, 60, 105, 150, 196]
+        positions = [14, 60, 120, 150, 196]
         keys = []
         for (name, key_id), x in zip(self.SMALL_KEYS, positions):
             if key_id == "cs":
                 # CZ: más chica que las demás (70% ancho, 80% alto), centrada vertical
-                w = self.SMALL_KEY_WIDTH * 0.70
-                h = self.SMALL_KEY_HEIGHT * 0.80
-                y = self.SMALL_KEY_Y + (self.SMALL_KEY_HEIGHT - h) / 2.0
+                w = self.SMALL_KEY_WIDTH * 0.40
+                h = self.SMALL_KEY_HEIGHT * 0.60
+                y = self.SMALL_KEY_Y+8 + (self.SMALL_KEY_HEIGHT - h) / 2.0
             else:
                 w = self.SMALL_KEY_WIDTH
                 h = self.SMALL_KEY_HEIGHT
@@ -698,8 +698,9 @@ class HP41Preview(QWidget):
             ("USER", 38, 22),
             ("G", 62, 6),
             ("RAD", 70, 18),
+            ("Z", 90, 10),
             ("SHIFT", 100, 26),
-            ("Z", 130, 10),
+            
         ]
 
         for label, x, w in visible_annunciators:
