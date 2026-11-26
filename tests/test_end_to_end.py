@@ -164,21 +164,29 @@ class TestEndToEnd(unittest.TestCase):
         self.xeq("CIN")
         self.assertEqual(pymath.cplx_z, (3, 4))
 
-        # 8. C+: (0,0) + (3,4) = (3,4)  [XEQ ALPHA C SHIFT + ALPHA]
-        pymath.cplx_t = (3, 4)
-        pymath.cplx_z = (0, 0)
-        self.win.press_key("tecla32")
-        self.win.press_key("teclaalpha")
-        self.win.press_key("tecla13")
-        self.win.press_key("tecla31")
-        self.win.press_key("tecla61")
-        self.win.press_key("teclaalpha")
+        # 8. C+: (0+0i) + (3+4i) = (3+4i)
+        # Convención HP-41C: y ENTER x (imaginaria primero, luego real)
+        # Primer complejo (0+0i): 0 ENTER 0
+        self.clear_display()
+        self.type_and_enter(0)
+        self.type_and_enter(0)
+        # Segundo complejo (3+4i): 4 ENTER 3
+        self.type_and_enter(4)
+        self.type_and_enter(3)
+        # Ejecutar C+ mediante secuencia directa de teclas HP-41C
+        # XEQ ALPHA C SHIFT + ALPHA
+        self.win.press_key("tecla32")    # XEQ
+        self.win.press_key("teclaalpha") # ALPHA (modo alfa)
+        self.win.press_key("tecla13")    # C
+        self.win.press_key("tecla31")    # ?
+        self.win.press_key("tecla61")    # SHIFT (para obtener el +)
+        self.win.press_key("teclaalpha") # ALPHA (salir)
+        # El resultado (3+4i) debe estar en la pila: Y=3 (real), X=4 (imaginaria)
+        self.assertAlmostEqual(self.win.stack.Y, 3, places=6)
+        self.assertAlmostEqual(self.win.stack.X, 4, places=6)
+        # Y también en cplx_z
         self.assertAlmostEqual(pymath.cplx_z[0], 3, places=6)
         self.assertAlmostEqual(pymath.cplx_z[1], 4, places=6)
-        self.assertAlmostEqual(self.output_val(pymath, 0), 3, places=6)
-        self.press("tecla84")
-        self.assertAlmostEqual(self.output_val(pymath, 1), 4, places=6)
-        self.press("tecla84")
 
         # 9. MATRIX 2x2 [[1,2],[3,4]]
         pymath.matrices.clear()

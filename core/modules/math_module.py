@@ -76,15 +76,30 @@ class PyMATH(PyModule):
             raise ComplexArgError("Z ARG")
         return float(y), float(x)
 
+##    def _require_two_complex(self):
+##        """Lee dos complejos de la pila RPN: A=T+Zi y B=Y+Xi."""
+##        stack = self.w.stack
+##        values = (stack.T, stack.Z, stack.Y, stack.X)
+##        if not all(self._is_number(value) for value in values):
+##            raise ComplexArgError("Z ARG")
+##        return (
+##            (float(stack.T), float(stack.Z)),
+##            (float(stack.Y), float(stack.X)),
+##        )
+
     def _require_two_complex(self):
-        """Lee dos complejos de la pila RPN: A=T+Zi y B=Y+Xi."""
+        """Lee dos complejos de la pila RPN siguiendo convención HP-41C.
+        Entrada: y1 ENTER x1 ENTER y2 ENTER x2
+        Pila resultante: T=y1, Z=x1, Y=y2, X=x2
+        Retorna: ((real1, imag1), (real2, imag2))
+        """
         stack = self.w.stack
         values = (stack.T, stack.Z, stack.Y, stack.X)
         if not all(self._is_number(value) for value in values):
             raise ComplexArgError("Z ARG")
         return (
-            (float(stack.T), float(stack.Z)),
-            (float(stack.Y), float(stack.X)),
+            (float(stack.Z), float(stack.T)), # 1er complejo: Z es Real, T es Imag
+            (float(stack.X), float(stack.Y)), # 2do complejo: X es Real, Y es Imag
         )
 
     def _emit_complex_to_stack(self, z):

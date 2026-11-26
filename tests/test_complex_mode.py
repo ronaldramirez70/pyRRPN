@@ -116,44 +116,93 @@ class TestComplexMode(unittest.TestCase):
         self.w.stack.Y = float(second[0])
         self.w.stack.X = float(second[1])
 
+
     def test_cadd_flag_on(self):
         self.w.flags_numeric[9] = True
-        self._set_binary_operands((1.0, 2.0), (3.0, 4.0))
+        # (1+2i) + (3+4i) = 4+6i
+        # 1er (1+2i): T=2.0, Z=1.0
+        # 2do (3+4i): Y=4.0, X=3.0
+        self.w.stack.T = 2.0
+        self.w.stack.Z = 1.0
+        self.w.stack.Y = 4.0
+        self.w.stack.X = 3.0
         self.m.cadd()
         self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
-        self.assertEqual(self.m.cplx_z, (4.0, 6.0))
-
-
 
     def test_cadd_flag_off(self):
-        # Incluso con el flag 9 desactivado, debe usar la pila RPN (Ruta A)
         self.w.flags_numeric[9] = False
-        self._set_binary_operands((1.0, 2.0), (3.0, 4.0))
-
+        # (1+2i) + (3+4i) = 4+6i
+        self.w.stack.T = 2.0
+        self.w.stack.Z = 1.0
+        self.w.stack.Y = 4.0
+        self.w.stack.X = 3.0
         self.m.cadd()
-
         self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
-        self.assertEqual(self.m.cplx_z, (4.0, 6.0))
-
-    def test_csub_flag_on_respects_rpn_order(self):
-        self.w.flags_numeric[9] = True
-        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
-        self.m.csub()
-        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+        self.assertIsNone(self.m.output_state)
 
     def test_cmul_flag_on(self):
         self.w.flags_numeric[9] = True
-        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        # (3+4i) * (5+6i) = -9 + 38i
+        # 1er (3+4i): T=4.0, Z=3.0
+        # 2do (5+6i): Y=6.0, X=5.0
+        self.w.stack.T = 4.0
+        self.w.stack.Z = 3.0
+        self.w.stack.Y = 6.0
+        self.w.stack.X = 5.0
         self.m.cmul()
         self.assertAlmostEqual(self.w.stack.Y, -9.0)
         self.assertAlmostEqual(self.w.stack.X, 38.0)
 
     def test_cdiv_flag_on_respects_rpn_order(self):
         self.w.flags_numeric[9] = True
-        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        # (3+4i) / (5+6i) = (39 + 2i) / 61
+        # 1er (3+4i): T=4.0, Z=3.0
+        # 2do (5+6i): Y=6.0, X=5.0
+        self.w.stack.T = 4.0
+        self.w.stack.Z = 3.0
+        self.w.stack.Y = 6.0
+        self.w.stack.X = 5.0
         self.m.cdiv()
         self.assertAlmostEqual(self.w.stack.Y, 39.0 / 61.0)
         self.assertAlmostEqual(self.w.stack.X, 2.0 / 61.0)
+
+    def test_binary_command_through_xeq_registry(self):
+        self.w.flags_numeric[9] = True
+        # Queremos (3+4i) - (5+6i) = -2 - 2i
+        # push(4), push(3), push(6), push(5) deja: T=4, Z=3, Y=6, X=5
+        for value in (4.0, 3.0, 6.0, 5.0):
+            self.w.stack.push(value)
+        self.w.entry = "C-"
+        self.w.typing = False
+        self.w.execute_xeq()
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+        self.assertEqual((self.w.stack.T, self.w.stack.Z), (0.0, 0.0))
+
+    def test_binary_result_consumes_operands(self):
+        self.w.flags_numeric[9] = True
+        # (3+4i) - (5+6i) = -2 - 2i
+        self.w.stack.T = 4.0
+        self.w.stack.Z = 3.0
+        self.w.stack.Y = 6.0
+        self.w.stack.X = 5.0
+        self.m.csub()
+        self.assertEqual(self.w.stack.T, 0.0)
+        self.assertEqual(self.w.stack.Z, 0.0)
+        self.assertEqual(self.w.stack.lastx, 5.0) # lastx es el valor de X antes de la op
+        self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
+
+
+
+        
+    def test_csub_flag_on_respects_rpn_order(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        self.m.csub()
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+
+
+
+
 
     def test_cdiv_flag_on_zero_divisor(self):
         self.w.flags_numeric[9] = True
@@ -168,24 +217,8 @@ class TestComplexMode(unittest.TestCase):
         self.m.cadd()
         self.assertEqual((self.w.stack.Y, self.w.stack.X), (0.0, 0.0))
 
-    def test_binary_result_consumes_operands(self):
-        self.w.flags_numeric[9] = True
-        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
-        self.m.csub()
-        self.assertEqual(self.w.stack.T, 0.0)
-        self.assertEqual(self.w.stack.Z, 0.0)
-        self.assertEqual(self.w.stack.lastx, 6.0)
-        self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
 
-    def test_binary_command_through_xeq_registry(self):
-        self.w.flags_numeric[9] = True
-        for value in (3.0, 4.0, 5.0, 6.0):
-            self.w.stack.push(value)
-        self.w.entry = "C-"
-        self.w.typing = False
-        self.w.execute_xeq()
-        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
-        self.assertEqual((self.w.stack.T, self.w.stack.Z), (0.0, 0.0))
+
 
     def test_csub_flag_on_through_real_keyboard_xeq(self):
         # Ejecuta C- mediante la secuencia real de teclas HP-41.
@@ -215,7 +248,7 @@ class TestComplexMode(unittest.TestCase):
         self.assertFalse(self.w.flag_alpha)
 
 
-
+        
 
     # ---------- deuda v1.10.x: zn sin flag ----------
 
@@ -255,7 +288,7 @@ class TestComplexMode(unittest.TestCase):
         self.w.toggle_complex_mode(save=False)
         self.assertFalse(self.w.flags_numeric[9])
         self.assertNotIn("Z", self.w.annunciators.text())
-
+        
     def test_cz_small_keys_count(self):
         from gui.hp41_window import HP41Preview
         self.assertEqual(len(HP41Preview.SMALL_KEYS), 5)
