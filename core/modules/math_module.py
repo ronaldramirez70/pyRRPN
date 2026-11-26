@@ -77,17 +77,18 @@ class PyMATH(PyModule):
         return float(y), float(x)
 
     def _require_two_complex(self):
-        """Valida cplx_z y cplx_t para una operación binaria compleja."""
-        zr, zi = self.cplx_z
-        tr, ti = self.cplx_t
-        if not all(self._is_number(v) for v in (zr, zi, tr, ti)):
+        """Lee dos complejos de la pila RPN: A=T+Zi y B=Y+Xi."""
+        stack = self.w.stack
+        values = (stack.T, stack.Z, stack.Y, stack.X)
+        if not all(self._is_number(value) for value in values):
             raise ComplexArgError("Z ARG")
-        if (zr, zi) == (0.0, 0.0) and (tr, ti) == (0.0, 0.0):
-            raise ComplexArgError("Z ARG")
-        return self.cplx_z, self.cplx_t
+        return (
+            (float(stack.T), float(stack.Z)),
+            (float(stack.Y), float(stack.X)),
+        )
 
     def _emit_complex_to_stack(self, z):
-        """Escribe el complejo z=(real, imag) en la pila: Y=real, X=imag."""
+        """Escribe un resultado unario en Y=real, X=imag."""
         re, im = z
         self.cplx_z = (re, im)
         self.w.stack.lastx = self.w.stack.X
@@ -97,6 +98,19 @@ class PyMATH(PyModule):
         self.w.typing = False
         self.w.refresh()
 
+    def _emit_binary_complex_to_stack(self, z):
+        """Escribe el resultado binario y consume los dos complejos de la pila."""
+        re, im = z
+        stack = self.w.stack
+        stack.lastx = stack.X
+        stack.T = 0.0
+        stack.Z = 0.0
+        stack.Y = re
+        stack.X = im
+        self.cplx_z = (re, im)
+        self.w.entry = ""
+        self.w.typing = False
+        self.w.refresh()
 
     def _error_z_arg(self):
         """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
@@ -120,7 +134,7 @@ class PyMATH(PyModule):
             self._emit_complex_to_stack((float("nan"), float("nan")))
 
     def dispatch_binary_complex(self, name, fn):
-        """Punto de entrada para operaciones complejas binarias (flag 9)."""
+        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi."""
         try:
             z, t = self._require_two_complex()
             zc = complex(z[0], z[1])
@@ -128,12 +142,14 @@ class PyMATH(PyModule):
             result = fn(zc, tc)
             if not isinstance(result, complex):
                 result = complex(result)
-            self._emit_complex_to_stack((result.real, result.imag))
+            self._emit_binary_complex_to_stack((result.real, result.imag))
+            print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")  # ← AÑADE ESTA LÍNEA
         except ComplexArgError:
             self._error_z_arg()
         except (ValueError, ZeroDivisionError) as e:
             print(f"{name}: {e} → nan")
-            self._emit_complex_to_stack((float("nan"), float("nan")))
+            self._emit_binary_complex_to_stack((float("nan"), float("nan")))
+
     def functions(self):
         return {
             "MATRIZ":   self.matriz,
@@ -1267,62 +1283,22 @@ class PyMATH(PyModule):
         print(f"CVIEW: Y = {re}, X = {im}")
         self.w.refresh()
 
+
     def cadd(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex("C+", lambda z, t: z + t)
-            return
-        zr, zi = self.cplx_z
-        tr, ti = self.cplx_t
-        self.cplx_z = (zr + tr, zi + ti)
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
+        """Suma dos complejos de la pila RPN: (T+Zi) + (Y+Xi)."""
+        self.dispatch_binary_complex("C+", lambda z, t: z + t)
 
     def csub(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex("C-", lambda z, t: z - t)
-            return
-        zr, zi = self.cplx_z
-        tr, ti = self.cplx_t
-        self.cplx_z = (zr - tr, zi - ti)
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
+        """Resta dos complejos de la pila RPN: (T+Zi) - (Y+Xi)."""
+        self.dispatch_binary_complex("C-", lambda z, t: z - t)
 
     def cmul(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex("C*", lambda z, t: z * t)
-            return
-        zr, zi = self.cplx_z
-        tr, ti = self.cplx_t
-        self.cplx_z = (zr * tr - zi * ti, zr * ti + zi * tr)
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
+        """Multiplica dos complejos de la pila RPN: (T+Zi) * (Y+Xi)."""
+        self.dispatch_binary_complex("C*", lambda z, t: z * t)
 
     def cdiv(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex("C/", lambda z, t: z / t)
-            return
-        zr, zi = self.cplx_z
-        tr, ti = self.cplx_t
-        denom = tr * tr + ti * ti
-        if denom == 0:
-            print("C/: división por cero → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._start_output(
-                labels=["RE", "IM"],
-                values=[self.cplx_z[0], self.cplx_z[1]],
-            )
-            return
-        self.cplx_z = ((zr * tr + zi * ti) / denom, (zi * tr - zr * ti) / denom)
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
+        """Divide dos complejos de la pila RPN: (T+Zi) / (Y+Xi)."""
+        self.dispatch_binary_complex("C/", lambda z, t: z / t)
 
     def cinv(self):
         if self._complex_mode():

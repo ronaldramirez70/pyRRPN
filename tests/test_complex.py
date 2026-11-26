@@ -41,32 +41,47 @@ class TestComplex(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, 4.0)   # im
 
     def test_cadd(self):
-        self.pymath.cplx_z = (1.0, 2.0)
-        self.pymath.cplx_t = (3.0, 4.0)
+        # Preparar la pila RPN: T=3, Z=4 (primer complejo), Y=1, X=2 (segundo complejo)
+        self.w.stack.T = 3.0
+        self.w.stack.Z = 4.0
+        self.w.stack.Y = 1.0
+        self.w.stack.X = 2.0
         self.pymath.cadd()
-        self.assertEqual(self.pymath.cplx_z, (4.0, 6.0))
+        # Resultado esperado: (3+4i) + (1+2i) = 4+6i en Y, X
+        self.assertEqual(self.w.stack.Y, 4.0)
+        self.assertEqual(self.w.stack.X, 6.0)
+        self.assertEqual(self.w.stack.T, 0.0)
+        self.assertEqual(self.w.stack.Z, 0.0)
 
     def test_csub(self):
-        self.pymath.cplx_z = (3.0, 4.0)
-        self.pymath.cplx_t = (1.0, 2.0)
+        self.w.stack.T = 3.0
+        self.w.stack.Z = 4.0
+        self.w.stack.Y = 1.0
+        self.w.stack.X = 2.0
         self.pymath.csub()
-        self.assertEqual(self.pymath.cplx_z, (2.0, 2.0))
+        # (3+4i) - (1+2i) = 2+2i
+        self.assertEqual(self.w.stack.Y, 2.0)
+        self.assertEqual(self.w.stack.X, 2.0)
 
     def test_cmul(self):
-        # (1+2i)(3+4i) = 3 + 4i + 6i + 8i² = 3 + 10i - 8 = -5 + 10i
-        self.pymath.cplx_z = (1.0, 2.0)
-        self.pymath.cplx_t = (3.0, 4.0)
+        self.w.stack.T = 3.0
+        self.w.stack.Z = 4.0
+        self.w.stack.Y = 1.0
+        self.w.stack.X = 2.0
         self.pymath.cmul()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], -5.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 10.0)
+        # (3+4i) * (1+2i) = (3-8) + (6+4)i = -5+10i
+        self.assertEqual(self.w.stack.Y, -5.0)
+        self.assertEqual(self.w.stack.X, 10.0)
 
     def test_cdiv(self):
-        # (1+2i) / (3+4i) = (1+2i)(3-4i)/25 = (3 - 4i + 6i - 8i²)/25 = (3 + 2i + 8)/25 = 11/25 + 2i/25
-        self.pymath.cplx_z = (1.0, 2.0)
-        self.pymath.cplx_t = (3.0, 4.0)
+        self.w.stack.T = 3.0
+        self.w.stack.Z = 4.0
+        self.w.stack.Y = 2.0
+        self.w.stack.X = 1.0
         self.pymath.cdiv()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 11.0/25.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 2.0/25.0)
+        # (3+4i) / (2+1i) = (3*2+4*1)/5 + (4*2-3*1)/5 i = 10/5 + 5/5 i = 2+1i
+        self.assertAlmostEqual(self.w.stack.Y, 2.0)
+        self.assertAlmostEqual(self.w.stack.X, 1.0)
 
     def test_cdiv_division_por_cero(self):
         self.pymath.cplx_z = (1.0, 2.0)

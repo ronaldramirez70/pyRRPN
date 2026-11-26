@@ -107,23 +107,115 @@ class TestComplexMode(unittest.TestCase):
         self.assertEqual(self.w.stack.Y, before_y)
 
 
-     # ---------- binarias con flag ----------
+    # ---------- binarias con flag ----------
+
+    def _set_binary_operands(self, first, second):
+        """Carga A=T+Zi y B=Y+Xi como cuatro valores de la pila."""
+        self.w.stack.T = float(first[0])
+        self.w.stack.Z = float(first[1])
+        self.w.stack.Y = float(second[0])
+        self.w.stack.X = float(second[1])
 
     def test_cadd_flag_on(self):
         self.w.flags_numeric[9] = True
-        self.m.cplx_z = (1.0, 2.0)
-        self.m.cplx_t = (3.0, 4.0)
+        self._set_binary_operands((1.0, 2.0), (3.0, 4.0))
         self.m.cadd()
-        self.assertEqual(self.w.stack.Y, 4.0)   # real
-        self.assertEqual(self.w.stack.X, 6.0)   # imag
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
+        self.assertEqual(self.m.cplx_z, (4.0, 6.0))
+
+
 
     def test_cadd_flag_off(self):
+        # Incluso con el flag 9 desactivado, debe usar la pila RPN (Ruta A)
         self.w.flags_numeric[9] = False
-        self.m.cplx_z = (1.0, 2.0)
-        self.m.cplx_t = (3.0, 4.0)
+        self._set_binary_operands((1.0, 2.0), (3.0, 4.0))
+
         self.m.cadd()
-        self.assertIsNotNone(self.m.output_state)
-        self.assertEqual(self.m.output_state["labels"], ["RE", "IM"])
+
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
+        self.assertEqual(self.m.cplx_z, (4.0, 6.0))
+
+    def test_csub_flag_on_respects_rpn_order(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        self.m.csub()
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+
+    def test_cmul_flag_on(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        self.m.cmul()
+        self.assertAlmostEqual(self.w.stack.Y, -9.0)
+        self.assertAlmostEqual(self.w.stack.X, 38.0)
+
+    def test_cdiv_flag_on_respects_rpn_order(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        self.m.cdiv()
+        self.assertAlmostEqual(self.w.stack.Y, 39.0 / 61.0)
+        self.assertAlmostEqual(self.w.stack.X, 2.0 / 61.0)
+
+    def test_cdiv_flag_on_zero_divisor(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((1.0, 2.0), (0.0, 0.0))
+        self.m.cdiv()
+        self.assertTrue(math.isnan(self.w.stack.Y))
+        self.assertTrue(math.isnan(self.w.stack.X))
+
+    def test_binary_complex_zero_operands_are_valid(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((0.0, 0.0), (0.0, 0.0))
+        self.m.cadd()
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (0.0, 0.0))
+
+    def test_binary_result_consumes_operands(self):
+        self.w.flags_numeric[9] = True
+        self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
+        self.m.csub()
+        self.assertEqual(self.w.stack.T, 0.0)
+        self.assertEqual(self.w.stack.Z, 0.0)
+        self.assertEqual(self.w.stack.lastx, 6.0)
+        self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
+
+    def test_binary_command_through_xeq_registry(self):
+        self.w.flags_numeric[9] = True
+        for value in (3.0, 4.0, 5.0, 6.0):
+            self.w.stack.push(value)
+        self.w.entry = "C-"
+        self.w.typing = False
+        self.w.execute_xeq()
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+        self.assertEqual((self.w.stack.T, self.w.stack.Z), (0.0, 0.0))
+
+    def test_csub_flag_on_through_real_keyboard_xeq(self):
+        # Ejecuta C- mediante la secuencia real de teclas HP-41.
+        self.w.flags_numeric[9] = True
+
+        digit_keys = {
+            "3": "tecla74",
+            "4": "tecla62",
+            "5": "tecla63",
+            "6": "tecla64",
+        }
+        for digit in ("3", "4", "5", "6"):
+            self.w.press_key(digit_keys[digit])
+            self.w.press_key("tecla41")
+
+        # XEQ C-: XEQ, ALPHA, C, SHIFT, alpha-shift "-", ALPHA.
+        self.w.press_key("tecla32")
+        self.w.press_key("teclaalpha")
+        self.w.press_key("tecla13")
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla51")
+        self.w.press_key("teclaalpha")
+
+        self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
+        self.assertEqual((self.w.stack.T, self.w.stack.Z), (0.0, 0.0))
+        self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
+        self.assertFalse(self.w.flag_alpha)
+
+
+
 
     # ---------- deuda v1.10.x: zn sin flag ----------
 
@@ -163,7 +255,7 @@ class TestComplexMode(unittest.TestCase):
         self.w.toggle_complex_mode(save=False)
         self.assertFalse(self.w.flags_numeric[9])
         self.assertNotIn("Z", self.w.annunciators.text())
-        
+
     def test_cz_small_keys_count(self):
         from gui.hp41_window import HP41Preview
         self.assertEqual(len(HP41Preview.SMALL_KEYS), 5)
