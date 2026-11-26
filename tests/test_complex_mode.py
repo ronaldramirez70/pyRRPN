@@ -71,22 +71,19 @@ class TestComplexMode(unittest.TestCase):
 
     # ---------- unarias con flag ----------
 
-    def test_sinz_flag_on(self):
-        self.w.flags_numeric[9] = True
-        self.w.stack.Y = 0.0    # real
-        self.w.stack.X = 2.0    # imag → z = 2i
-        self.m.sinz()
-        # sin(2i) = i·sinh(2) → real 0, imag sinh(2)
-        self.assertAlmostEqual(self.w.stack.Y, 0.0, places=6)
-        self.assertAlmostEqual(self.w.stack.X, math.sinh(2.0), places=6)
+    
 
     def test_sinz_flag_off(self):
+        # SINZ ahora siempre usa la pila, no depende del flag
         self.w.flags_numeric[9] = False
-        self.m.cplx_z = (0.0, math.pi / 2)
+        # sin(π/2 * i) = i·sinh(π/2)
+        # Convención HP-41C: Y=imag=π/2, X=real=0.0
+        self.w.stack.Y = math.pi / 2
+        self.w.stack.X = 0.0
         self.m.sinz()
-        # flag off → _start_output (RE/IM)
-        self.assertIsNotNone(self.m.output_state)
-        self.assertEqual(self.m.output_state["labels"], ["RE", "IM"])
+        # Resultado en pila: Y=real=0.0, X=imag=sinh(π/2)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0, places=6)
+        self.assertAlmostEqual(self.w.stack.X, math.sinh(math.pi / 2), places=6)
 
     # ---------- ERROR Z ARG ----------
 
@@ -252,13 +249,29 @@ class TestComplexMode(unittest.TestCase):
 
     # ---------- deuda v1.10.x: zn sin flag ----------
 
+    def test_sinz_flag_on(self):
+        self.w.flags_numeric[9] = True
+        # sin(2i) = i·sinh(2) → real 0, imag sinh(2)
+        # Convención HP-41C: Y=imag=2.0, X=real=0.0
+        self.w.stack.Y = 2.0
+        self.w.stack.X = 0.0
+        self.m.sinz()
+        # Resultado en pila: Y=real=0.0, X=imag=sinh(2)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0, places=6)
+        self.assertAlmostEqual(self.w.stack.X, math.sinh(2.0), places=6)
+
     def test_zn_sin_flag(self):
-        self.w.flags_numeric[9] = True   # aunque esté on, zn NO debe usar dispatch
-        self.m.cplx_z = (0.0, 0.0)       # z=0
-        self.w.stack.X = 2               # n=2
+        # ZN ahora siempre usa la pila, no depende del flag
+        self.w.flags_numeric[9] = True
+        # 0^2 = 0
+        # Convención HP-41C: Z=imag=0.0, Y=real=0.0, X=n=2
+        self.w.stack.Z = 0.0
+        self.w.stack.Y = 0.0
+        self.w.stack.X = 2
         self.m.zn()
-        # zn con z=0 y n>0 → cplx_z=(0,0) vía _emit_complex (no dispatch)
-        self.assertIsNotNone(self.m.output_state)
+        # Resultado en pila: Y=real=0.0, X=imag=0.0
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
 
     # ---------- persistencia ----------
 

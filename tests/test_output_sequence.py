@@ -4,6 +4,9 @@
 # =========================================================
 
 import unittest
+import math
+
+import cmath  # ← AÑADE ESTA LÍNEAimport cmath  # ← AÑADE ESTA LÍNEA
 
 from core.modules.math_module import PyMATH
 
@@ -296,84 +299,133 @@ class TestComplejosAvanzadosOutput(unittest.TestCase):
 
     def test_ez_emite_output(self):
         m = make_math()
-        m.cplx_z = (0.0, 0.0)
+        # e^0 = 1
+        # Convención HP-41C: Y=imag=0.0, X=real=0.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 0.0
         m.ez()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 1.0, places=6)
+        # Resultado en pila: Y=real=1.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 1.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_lnz_emite_output(self):
         m = make_math()
-        m.cplx_z = (1.0, 0.0)
+        # ln(1) = 0
+        # Convención HP-41C: Y=imag=0.0, X=real=1.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 1.0
         m.lnz()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 0.0, places=6)
+        # Resultado en pila: Y=real=0.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 0.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_sinz_emite_output(self):
         m = make_math()
-        m.cplx_z = (0.0, 0.0)
+        # sin(0) = 0
+        # Convención HP-41C: Y=imag=0.0, X=real=0.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 0.0
         m.sinz()
-        self._assert_output_re_im(m)
+        # Resultado en pila: Y=real=0.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 0.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_cosz_emite_output(self):
         m = make_math()
-        m.cplx_z = (0.0, 0.0)
+        # cos(0) = 1
+        # Convención HP-41C: Y=imag=0.0, X=real=0.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 0.0
         m.cosz()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 1.0, places=6)
+        # Resultado en pila: Y=real=1.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 1.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_tanz_emite_output(self):
         m = make_math()
-        m.cplx_z = (0.0, 0.0)
+        # tan(0) = 0
+        # Convención HP-41C: Y=imag=0.0, X=real=0.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 0.0
         m.tanz()
-        self._assert_output_re_im(m)
-
-    def test_zn_emite_output(self):
-        m = make_math()
-        m.cplx_z = (2.0, 0.0)
-        m.w.stack.X = 3.0
-        m.zn()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 8.0, places=6)
+        # Resultado en pila: Y=real=0.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 0.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_z1n_emite_output(self):
         m = make_math()
-        m.cplx_z = (8.0, 0.0)
+        # ∛8 = 2
+        # Convención HP-41C: Z=imag=0.0, Y=real=8.0, X=n=3.0
+        m.w.stack.Z = 0.0
+        m.w.stack.Y = 8.0
         m.w.stack.X = 3.0
         m.z1n()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 2.0, places=6)
+        # Resultado en pila: Y=real=2.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 2.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
+
+    def test_zn_emite_output(self):
+        m = make_math()
+        # 2^3 = 8
+        # Convención HP-41C: Z=imag=0.0, Y=real=2.0, X=n=3.0
+        m.w.stack.Z = 0.0
+        m.w.stack.Y = 2.0
+        m.w.stack.X = 3.0
+        m.zn()
+        # Resultado en pila: Y=real=8.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 8.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_az_emite_output(self):
         m = make_math()
-        m.w.stack.Y = 2.0
-        m.cplx_z = (3.0, 0.0)
+        # 2^3 = 8
+        # Convención HP-41C: Z=imag=0.0, Y=real=3.0, X=base=2.0
+        m.w.stack.Z = 0.0
+        m.w.stack.Y = 3.0
+        m.w.stack.X = 2.0
         m.az()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 8.0, places=6)
+        # Resultado en pila: Y=real=8.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 8.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_logz_emite_output(self):
         m = make_math()
-        m.w.stack.Y = 10.0
-        m.cplx_z = (100.0, 0.0)
+        # log_10(100) = 2
+        # Convención HP-41C: Z=imag=0.0, Y=real=100.0, X=base=10.0
+        m.w.stack.Z = 0.0
+        m.w.stack.Y = 100.0
+        m.w.stack.X = 10.0
         m.logz()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 2.0, places=6)
+        # Resultado en pila: Y=real=2.0, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, 2.0, places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
     def test_zw_emite_output(self):
         m = make_math()
-        m.cplx_z = (2.0, 0.0)
-        m.cplx_t = (3.0, 0.0)
+        # (1+1i)^(1+1i)
+        # Convención HP-41C para binaria: T=imag1=1.0, Z=real1=1.0, Y=imag2=1.0, X=real2=1.0
+        m.w.stack.T = 1.0
+        m.w.stack.Z = 1.0
+        m.w.stack.Y = 1.0
+        m.w.stack.X = 1.0
         m.zw()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 8.0, places=6)
+        expected = cmath.exp(complex(1, 1) * cmath.log(complex(1, 1)))
+        # Resultado en pila: Y=real, X=imag
+        self.assertAlmostEqual(m.w.stack.Y, expected.real, places=6)
+        self.assertAlmostEqual(m.w.stack.X, expected.imag, places=6)
 
     def test_z1w_emite_output(self):
         m = make_math()
-        m.cplx_z = (8.0, 0.0)
-        m.cplx_t = (3.0, 0.0)
+        # 2^(1/2) = √2
+        # Convención HP-41C para binaria: T=imag1=0.0, Z=real1=2.0, Y=imag2=0.0, X=real2=2.0
+        m.w.stack.T = 0.0
+        m.w.stack.Z = 2.0
+        m.w.stack.Y = 0.0
+        m.w.stack.X = 2.0
         m.z1w()
-        self._assert_output_re_im(m)
-        self.assertAlmostEqual(m.output_state["values"][0], 2.0, places=6)
+        # Resultado en pila: Y=real=√2, X=imag=0.0
+        self.assertAlmostEqual(m.w.stack.Y, math.sqrt(2.0), places=6)
+        self.assertAlmostEqual(m.w.stack.X, 0.0, places=6)
 
 
 if __name__ == "__main__":

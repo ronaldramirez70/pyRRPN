@@ -94,15 +94,21 @@ class TestComplex(unittest.TestCase):
 
     def test_cinv(self):
         # 1/(1+2i) = (1-2i)/5 = 0.2 - 0.4i
-        self.pymath.cplx_z = (1.0, 2.0)
+        # Convención HP-41C: Y=imag=2.0, X=real=1.0
+        self.w.stack.Y = 2.0
+        self.w.stack.X = 1.0
         self.pymath.cinv()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 0.2)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], -0.4)
+        # Resultado en pila: Y=real=0.2, X=imag=-0.4
+        self.assertAlmostEqual(self.w.stack.Y, 0.2)
+        self.assertAlmostEqual(self.w.stack.X, -0.4)
 
     def test_magz(self):
         # |3+4i| = 5
-        self.pymath.cplx_z = (3.0, 4.0)
+        # Convención HP-41C: Y=imag=4.0, X=real=3.0
+        self.w.stack.Y = 4.0
+        self.w.stack.X = 3.0
         self.pymath.magz()
+        # Resultado en X (magnitud es real)
         self.assertAlmostEqual(self.w.stack.X, 5.0)
 
 

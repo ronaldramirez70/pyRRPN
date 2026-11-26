@@ -30,34 +30,53 @@ class TestComplexFunctions(unittest.TestCase):
         self.w.close()
 
     def _set_z(self, re, im):
-        self.pymath.cplx_z = (re, im)
+            """Configura complejo en pila: Y=imag, X=real (convención HP-41C)"""
+            self.w.stack.Y = float(im)
+            self.w.stack.X = float(re)
 
     def _set_t(self, re, im):
         self.pymath.cplx_t = (re, im)
 
     # ---- ZN ----
 
+    
+
     def test_zn(self):
-        self._set_z(1.0, 1.0)
+        # (1+1i)^2 = 2i
+        # Convención HP-41C: Z=imag=1.0, Y=real=1.0, X=n=2.0
+        self.w.stack.Z = 1.0
+        self.w.stack.Y = 1.0
         self.w.stack.X = 2.0
         self.pymath.zn()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 0.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 2.0)
+        # Resultado en pila: Y=real=0.0, X=imag=2.0
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 2.0)
 
     def test_zn_zero(self):
-        self._set_z(0.0, 0.0)
+        # 0^5 = 0
+        # Convención HP-41C: Z=imag=0.0, Y=real=0.0, X=n=5.0
+        self.w.stack.Z = 0.0
+        self.w.stack.Y = 0.0
         self.w.stack.X = 5.0
         self.pymath.zn()
-        self.assertEqual(self.pymath.cplx_z, (0.0, 0.0))
+        # Resultado en pila: Y=real=0.0, X=imag=0.0
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
 
     # ---- Z1/N ----
 
+
+
     def test_z1n_cubica_de_8(self):
-        self._set_z(8.0, 0.0)
+        # ∛8 = 2
+        # Convención HP-41C: Z=imag=0.0, Y=real=8.0, X=n=3.0
+        self.w.stack.Z = 0.0
+        self.w.stack.Y = 8.0
         self.w.stack.X = 3.0
         self.pymath.z1n()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 2.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+        # Resultado en pila: Y=real=2.0, X=imag=0.0
+        self.assertAlmostEqual(self.w.stack.Y, 2.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
 
     # ---- EZ ----
 
@@ -77,40 +96,64 @@ class TestComplexFunctions(unittest.TestCase):
 
     # ---- AZ ----
 
+
     def test_az(self):
-        self._set_z(3.0, 0.0)
-        self.w.stack.Y = 2.0
-        self.pymath.az()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 8.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+            # 2^3 = 8
+            # Convención HP-41C: Z=imag=0.0, Y=real=3.0, X=base=2.0
+            self.w.stack.Z = 0.0
+            self.w.stack.Y = 3.0
+            self.w.stack.X = 2.0
+            self.pymath.az()
+            # Resultado en pila: Y=real=8.0, X=imag=0.0
+            self.assertAlmostEqual(self.w.stack.Y, 8.0)
+            self.assertAlmostEqual(self.w.stack.X, 0.0)
 
     # ---- LOGZ ----
 
     def test_logz(self):
-        self._set_z(100.0, 0.0)
-        self.w.stack.Y = 10.0
+        # log_10(100) = 2
+        # Convención HP-41C: Z=imag=0.0, Y=real=100.0, X=base=10.0
+        self.w.stack.Z = 0.0
+        self.w.stack.Y = 100.0
+        self.w.stack.X = 10.0
         self.pymath.logz()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 2.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+        # Resultado en pila: Y=real=2.0, X=imag=0.0
+        self.assertAlmostEqual(self.w.stack.Y, 2.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
 
+    
     # ---- ZW ----
 
     def test_zw(self):
-        self._set_z(1.0, 1.0)
-        self._set_t(1.0, 1.0)
-        self.pymath.zw()
-        expected = cmath.exp(complex(1, 1) * cmath.log(complex(1, 1)))
-        self.assertAlmostEqual(self.pymath.cplx_z[0], expected.real)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], expected.imag)
+            # (1+1i)^(1+1i)
+            # Convención HP-41C para binaria: T=imag1=1.0, Z=real1=1.0, Y=imag2=1.0, X=real2=1.0
+            self.w.stack.T = 1.0
+            self.w.stack.Z = 1.0
+            self.w.stack.Y = 1.0
+            self.w.stack.X = 1.0
+            self.pymath.zw()
+            expected = cmath.exp(complex(1, 1) * cmath.log(complex(1, 1)))
+            # Resultado en pila: Y=real, X=imag
+            self.assertAlmostEqual(self.w.stack.Y, expected.real)
+            self.assertAlmostEqual(self.w.stack.X, expected.imag)
 
+   
     # ---- Z1/W ----
 
+
     def test_z1w(self):
-        self._set_z(2.0, 0.0)
-        self._set_t(2.0, 0.0)
-        self.pymath.z1w()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], math.sqrt(2.0))
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+            # 2^(1/2) = √2
+            # Convención HP-41C para binaria: T=imag1=0.0, Z=real1=2.0, Y=imag2=0.0, X=real2=2.0
+            self.w.stack.T = 0.0
+            self.w.stack.Z = 2.0
+            self.w.stack.Y = 0.0
+            self.w.stack.X = 2.0
+            self.pymath.z1w()
+            # Resultado en pila: Y=real=√2, X=imag=0.0
+            self.assertAlmostEqual(self.w.stack.Y, math.sqrt(2.0))
+            self.assertAlmostEqual(self.w.stack.X, 0.0)
+
+
 
     # ---- SINZ ----
 

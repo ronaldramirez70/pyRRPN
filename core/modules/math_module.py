@@ -68,24 +68,26 @@ class PyMATH(PyModule):
             return False
         return not math.isnan(f)
 
+##    def _require_z_args(self):
+##        """Valida Y=real, X=imag para una operación unaria compleja."""
+##        x = self.w.stack.X
+##        y = self.w.stack.Y
+##        if not self._is_number(y) or not self._is_number(x):
+##            raise ComplexArgError("Z ARG")
+##        return float(y), float(x)
+
     def _require_z_args(self):
-        """Valida Y=real, X=imag para una operación unaria compleja."""
-        x = self.w.stack.X
-        y = self.w.stack.Y
+        """Valida Y=imag, X=real para una operación unaria compleja (convención HP-41C).
+        Secuencia de entrada: y ENTER x
+        Retorna: (real, imag)
+        """
+        x = self.w.stack.X  # real
+        y = self.w.stack.Y  # imaginaria
         if not self._is_number(y) or not self._is_number(x):
             raise ComplexArgError("Z ARG")
-        return float(y), float(x)
+        return float(x), float(y)
 
-##    def _require_two_complex(self):
-##        """Lee dos complejos de la pila RPN: A=T+Zi y B=Y+Xi."""
-##        stack = self.w.stack
-##        values = (stack.T, stack.Z, stack.Y, stack.X)
-##        if not all(self._is_number(value) for value in values):
-##            raise ComplexArgError("Z ARG")
-##        return (
-##            (float(stack.T), float(stack.Z)),
-##            (float(stack.Y), float(stack.X)),
-##        )
+
 
     def _require_two_complex(self):
         """Lee dos complejos de la pila RPN siguiendo convención HP-41C.
@@ -1315,35 +1317,53 @@ class PyMATH(PyModule):
         """Divide dos complejos de la pila RPN: (T+Zi) / (Y+Xi)."""
         self.dispatch_binary_complex("C/", lambda z, t: z / t)
 
+##    def cinv(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("CINV", lambda z: 1 / z)
+##            return
+##        zr, zi = self.cplx_z
+##        denom = zr * zr + zi * zi
+##        if denom == 0:
+##            print("CINV: división por cero → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._start_output(
+##                labels=["RE", "IM"],
+##                values=[self.cplx_z[0], self.cplx_z[1]],
+##            )
+##            return
+##        self.cplx_z = (zr / denom, -zi / denom)
+##        self._start_output(
+##            labels=["RE", "IM"],
+##            values=[self.cplx_z[0], self.cplx_z[1]],
+##        )
+##
+##    def magz(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("MAGZ", abs)
+##            return
+##        zr, zi = self.cplx_z
+##        self.w.stack.X = math.sqrt(zr * zr + zi * zi)
+##        print(f"MAGZ: |z| = {self.w.stack.X}")
+##        self.w.refresh()
+
     def cinv(self):
-        if self._complex_mode():
-            self.dispatch_complex("CINV", lambda z: 1 / z)
-            return
-        zr, zi = self.cplx_z
-        denom = zr * zr + zi * zi
-        if denom == 0:
-            print("CINV: división por cero → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._start_output(
-                labels=["RE", "IM"],
-                values=[self.cplx_z[0], self.cplx_z[1]],
-            )
-            return
-        self.cplx_z = (zr / denom, -zi / denom)
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
+        """Inverso multiplicativo: 1/z. Lee complejo de Y=imag, X=real."""
+        self.dispatch_complex("CINV", lambda z: 1 / z)
 
     def magz(self):
-        if self._complex_mode():
-            self.dispatch_complex("MAGZ", abs)
-            return
-        zr, zi = self.cplx_z
-        self.w.stack.X = math.sqrt(zr * zr + zi * zi)
-        print(f"MAGZ: |z| = {self.w.stack.X}")
-        self.w.refresh()
-
+        """Magnitud (módulo): |z|. Lee complejo de Y=imag, X=real. Devuelve real en X."""
+        try:
+            re, im = self._require_z_args()
+            z = complex(re, im)
+            result = abs(z)
+            # MAGZ devuelve un real, no un complejo
+            self.w.stack.lastx = self.w.stack.X
+            self.w.stack.X = result
+            self.w.entry = ""
+            self.w.typing = False
+            self.w.refresh()
+        except ComplexArgError:
+            self._error_z_arg()
     # =====================================================
     # HELPERS COMPLEJOS
     # =====================================================
@@ -1374,153 +1394,302 @@ class PyMATH(PyModule):
     # FASE 10c: COMPLEJOS AVANZADOS
     # =====================================================
 
+##    def zn(self):
+##        n = int(self.w.stack.X)
+##        z = self._complex(self.cplx_z)
+##        if z == 0:
+##            if n > 0:
+##                self.cplx_z = (0.0, 0.0)
+##            elif n == 0:
+##                self.cplx_z = (1.0, 0.0)
+##            else:
+##                self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("ZN", self.cplx_z)
+##            return
+##        try:
+##            self.cplx_z = self._from_complex(cmath.exp(n * cmath.log(z)))
+##        except Exception as e:
+##            print(f"ZN: {e}")
+##            self.cplx_z = (float("nan"), float("nan"))
+##        self._emit_complex("ZN", self.cplx_z)
+
     def zn(self):
+        """Potencia compleja: z^n. Lee complejo de Z=imag, Y=real y n de X."""
         n = int(self.w.stack.X)
-        z = self._complex(self.cplx_z)
+        # Leer complejo de la pila: Z=imag, Y=real
+        y = self.w.stack.Y  # real
+        z_imag = self.w.stack.Z  # imaginaria
+        if not self._is_number(y) or not self._is_number(z_imag):
+            self._error_z_arg()
+            return
+        z = complex(float(y), float(z_imag))
+        
         if z == 0:
             if n > 0:
-                self.cplx_z = (0.0, 0.0)
+                result = (0.0, 0.0)
             elif n == 0:
-                self.cplx_z = (1.0, 0.0)
+                result = (1.0, 0.0)
             else:
-                self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("ZN", self.cplx_z)
-            return
-        try:
-            self.cplx_z = self._from_complex(cmath.exp(n * cmath.log(z)))
-        except Exception as e:
-            print(f"ZN: {e}")
-            self.cplx_z = (float("nan"), float("nan"))
-        self._emit_complex("ZN", self.cplx_z)
+                result = (float("nan"), float("nan"))
+        else:
+            try:
+                result_complex = cmath.exp(n * cmath.log(z))
+                result = (result_complex.real, result_complex.imag)
+            except Exception as e:
+                print(f"ZN: {e}")
+                result = (float("nan"), float("nan"))
+        
+        self._emit_complex_to_stack(result)
+
+##    def z1n(self):
+##        n = int(self.w.stack.X)
+##        if n <= 0:
+##            print("Z1/N: n debe ser positivo")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("Z1/N", self.cplx_z)
+##            return
+##        z = self._complex(self.cplx_z)
+##        r = abs(z)
+##        theta = cmath.phase(z)
+##        roots = []
+##        for k in range(n):
+##            root = r ** (1.0 / n) * cmath.exp(1j * (theta + 2 * math.pi * k) / n)
+##            roots.append(root)
+##        self.cplx_z = self._from_complex(roots[0])
+##        self._print_complex("Z1/N (raíz 1)", self.cplx_z)
+##        for i, root in enumerate(roots[1:], start=2):
+##            sign = "+" if root.imag >= 0 else "-"
+##            print(f"  raíz {i}: {root.real} {sign} {abs(root.imag)}i")
+##        self._start_output(
+##            labels=["RE", "IM"],
+##            values=[self.cplx_z[0], self.cplx_z[1]],
+##        )
+##
+##    def ez(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("EZ", cmath.exp)
+##            return
+##        z = self._complex(self.cplx_z)
+##        self.cplx_z = self._from_complex(cmath.exp(z))
+##        self._emit_complex("EZ", self.cplx_z)
+##
+##    def lnz(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("LNZ", cmath.log)
+##            return
+##        z = self._complex(self.cplx_z)
+##        if z == 0:
+##            print("LNZ: log(0) indefinido → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("LNZ", self.cplx_z)
+##            return
+##        self.cplx_z = self._from_complex(cmath.log(z))
+##        self._emit_complex("LNZ", self.cplx_z)
+##
+##    def az(self):
+##        a = self.w.stack.Y
+##        if a <= 0:
+##            print(f"AZ: base {a} <= 0, no permitida → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("AZ", self.cplx_z)
+##            return
+##        z = self._complex(self.cplx_z)
+##        self.cplx_z = self._from_complex(cmath.exp(z * cmath.log(a)))
+##        self._emit_complex("AZ", self.cplx_z)
+##
+##    def logz(self):
+##        a = self.w.stack.Y
+##        if a <= 0 or a == 1:
+##            print(f"LOGZ: base {a} inválida (a > 0, a ≠ 1) → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("LOGZ", self.cplx_z)
+##            return
+##        z = self._complex(self.cplx_z)
+##        if z == 0:
+##            print("LOGZ: z = 0 → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("LOGZ", self.cplx_z)
+##            return
+##        self.cplx_z = self._from_complex(cmath.log(z) / cmath.log(a))
+##        self._emit_complex("LOGZ", self.cplx_z)
+##
+##    def zw(self):
+##        if self._complex_mode():
+##            self.dispatch_binary_complex(
+##                "ZW",
+##                lambda z, w: cmath.exp(w * cmath.log(z)) if z != 0 else complex(0, 0),
+##            )
+##            return
+##        z = self._complex(self.cplx_z)
+##        w = self._complex(self.cplx_t)
+##        if z == 0:
+##            if w.imag == 0 and w.real > 0:
+##                self.cplx_z = (0.0, 0.0)
+##            else:
+##                self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("ZW", self.cplx_z)
+##            return
+##        self.cplx_z = self._from_complex(cmath.exp(w * cmath.log(z)))
+##        self._emit_complex("ZW", self.cplx_z)
+##
+##    def z1w(self):
+##        if self._complex_mode():
+##            self.dispatch_binary_complex("Z1/W", lambda z, w: cmath.exp(cmath.log(z) / w))
+##            return
+##        z = self._complex(self.cplx_z)
+##        w = self._complex(self.cplx_t)
+##        if z == 0 or w == 0:
+##            print("Z1/W: z = 0 o w = 0 → nan")
+##            self.cplx_z = (float("nan"), float("nan"))
+##            self._emit_complex("Z1/W", self.cplx_z)
+##            return
+##        self.cplx_z = self._from_complex(cmath.exp(cmath.log(z) / w))
+##        self._emit_complex("Z1/W", self.cplx_z)
+##
+##    def sinz(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("SINZ", cmath.sin)
+##            return
+##        z = self._complex(self.cplx_z)
+##        self.cplx_z = self._from_complex(cmath.sin(z))
+##        self._emit_complex("SINZ", self.cplx_z)
+##
+##    def cosz(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("COSZ", cmath.cos)
+##            return
+##        z = self._complex(self.cplx_z)
+##        self.cplx_z = self._from_complex(cmath.cos(z))
+##        self._emit_complex("COSZ", self.cplx_z)
+##
+##    def tanz(self):
+##        if self._complex_mode():
+##            self.dispatch_complex("TANZ", cmath.tan)
+##            return
+##        z = self._complex(self.cplx_z)
+##        self.cplx_z = self._from_complex(cmath.tan(z))
+##        self._emit_complex("TANZ", self.cplx_z)
 
     def z1n(self):
+        """Raíz n-ésima: z^(1/n). Lee complejo de Z=imag, Y=real y n de X."""
         n = int(self.w.stack.X)
         if n <= 0:
             print("Z1/N: n debe ser positivo")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("Z1/N", self.cplx_z)
+            self._emit_complex_to_stack((float("nan"), float("nan")))
             return
-        z = self._complex(self.cplx_z)
+        # Leer complejo de la pila: Z=imag, Y=real
+        y = self.w.stack.Y  # real
+        z_imag = self.w.stack.Z  # imaginaria
+        if not self._is_number(y) or not self._is_number(z_imag):
+            self._error_z_arg()
+            return
+        z = complex(float(y), float(z_imag))
+        
         r = abs(z)
         theta = cmath.phase(z)
         roots = []
         for k in range(n):
             root = r ** (1.0 / n) * cmath.exp(1j * (theta + 2 * math.pi * k) / n)
             roots.append(root)
-        self.cplx_z = self._from_complex(roots[0])
-        self._print_complex("Z1/N (raíz 1)", self.cplx_z)
+        
+        result = roots[0]
+        self._emit_complex_to_stack((result.real, result.imag))
+        self._print_complex("Z1/N (raíz 1)", (result.real, result.imag))
         for i, root in enumerate(roots[1:], start=2):
             sign = "+" if root.imag >= 0 else "-"
             print(f"  raíz {i}: {root.real} {sign} {abs(root.imag)}i")
-        self._start_output(
-            labels=["RE", "IM"],
-            values=[self.cplx_z[0], self.cplx_z[1]],
-        )
 
     def ez(self):
-        if self._complex_mode():
-            self.dispatch_complex("EZ", cmath.exp)
-            return
-        z = self._complex(self.cplx_z)
-        self.cplx_z = self._from_complex(cmath.exp(z))
-        self._emit_complex("EZ", self.cplx_z)
+        """Exponencial compleja: e^z. Lee complejo de Y=imag, X=real."""
+        self.dispatch_complex("EZ", cmath.exp)
 
     def lnz(self):
-        if self._complex_mode():
-            self.dispatch_complex("LNZ", cmath.log)
-            return
-        z = self._complex(self.cplx_z)
-        if z == 0:
-            print("LNZ: log(0) indefinido → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("LNZ", self.cplx_z)
-            return
-        self.cplx_z = self._from_complex(cmath.log(z))
-        self._emit_complex("LNZ", self.cplx_z)
+        """Logaritmo natural complejo: ln(z). Lee complejo de Y=imag, X=real."""
+        def safe_log(z):
+            if z == 0:
+                raise ValueError("log(0) indefinido")
+            return cmath.log(z)
+        self.dispatch_complex("LNZ", safe_log)
 
     def az(self):
-        a = self.w.stack.Y
+        """Potencia con base real: a^z. Lee complejo de Z=imag, Y=real y base a de X."""
+        a = self.w.stack.X  # base real
         if a <= 0:
             print(f"AZ: base {a} <= 0, no permitida → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("AZ", self.cplx_z)
+            self._emit_complex_to_stack((float("nan"), float("nan")))
             return
-        z = self._complex(self.cplx_z)
-        self.cplx_z = self._from_complex(cmath.exp(z * cmath.log(a)))
-        self._emit_complex("AZ", self.cplx_z)
+        # Leer complejo de la pila: Z=imag, Y=real
+        y = self.w.stack.Y  # real
+        z_imag = self.w.stack.Z  # imaginaria
+        if not self._is_number(y) or not self._is_number(z_imag):
+            self._error_z_arg()
+            return
+        z = complex(float(y), float(z_imag))
+        
+        try:
+            result = cmath.exp(z * cmath.log(a))
+            self._emit_complex_to_stack((result.real, result.imag))
+        except Exception as e:
+            print(f"AZ: {e}")
+            self._emit_complex_to_stack((float("nan"), float("nan")))
 
     def logz(self):
-        a = self.w.stack.Y
+        """Logaritmo en base a: log_a(z). Lee complejo de Z=imag, Y=real y base a de X."""
+        a = self.w.stack.X  # base real
         if a <= 0 or a == 1:
             print(f"LOGZ: base {a} inválida (a > 0, a ≠ 1) → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("LOGZ", self.cplx_z)
+            self._emit_complex_to_stack((float("nan"), float("nan")))
             return
-        z = self._complex(self.cplx_z)
+        # Leer complejo de la pila: Z=imag, Y=real
+        y = self.w.stack.Y  # real
+        z_imag = self.w.stack.Z  # imaginaria
+        if not self._is_number(y) or not self._is_number(z_imag):
+            self._error_z_arg()
+            return
+        z = complex(float(y), float(z_imag))
+        
         if z == 0:
             print("LOGZ: z = 0 → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("LOGZ", self.cplx_z)
+            self._emit_complex_to_stack((float("nan"), float("nan")))
             return
-        self.cplx_z = self._from_complex(cmath.log(z) / cmath.log(a))
-        self._emit_complex("LOGZ", self.cplx_z)
+        
+        try:
+            result = cmath.log(z) / cmath.log(a)
+            self._emit_complex_to_stack((result.real, result.imag))
+        except Exception as e:
+            print(f"LOGZ: {e}")
+            self._emit_complex_to_stack((float("nan"), float("nan")))
 
     def zw(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex(
-                "ZW",
-                lambda z, w: cmath.exp(w * cmath.log(z)) if z != 0 else complex(0, 0),
-            )
-            return
-        z = self._complex(self.cplx_z)
-        w = self._complex(self.cplx_t)
-        if z == 0:
-            if w.imag == 0 and w.real > 0:
-                self.cplx_z = (0.0, 0.0)
-            else:
-                self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("ZW", self.cplx_z)
-            return
-        self.cplx_z = self._from_complex(cmath.exp(w * cmath.log(z)))
-        self._emit_complex("ZW", self.cplx_z)
+        """Potencia compleja: z^w. Usa pila RPN pura."""
+        def safe_zw(z, w):
+            if z == 0:
+                if w.imag == 0 and w.real > 0:
+                    return complex(0, 0)
+                else:
+                    return complex(float("nan"), float("nan"))
+            return cmath.exp(w * cmath.log(z))
+        self.dispatch_binary_complex("ZW", safe_zw)
 
     def z1w(self):
-        if self._complex_mode():
-            self.dispatch_binary_complex("Z1/W", lambda z, w: cmath.exp(cmath.log(z) / w))
-            return
-        z = self._complex(self.cplx_z)
-        w = self._complex(self.cplx_t)
-        if z == 0 or w == 0:
-            print("Z1/W: z = 0 o w = 0 → nan")
-            self.cplx_z = (float("nan"), float("nan"))
-            self._emit_complex("Z1/W", self.cplx_z)
-            return
-        self.cplx_z = self._from_complex(cmath.exp(cmath.log(z) / w))
-        self._emit_complex("Z1/W", self.cplx_z)
+        """Raíz compleja: z^(1/w). Usa pila RPN pura."""
+        def safe_z1w(z, w):
+            if z == 0 or w == 0:
+                raise ValueError("z = 0 o w = 0")
+            return cmath.exp(cmath.log(z) / w)
+        self.dispatch_binary_complex("Z1/W", safe_z1w)
 
     def sinz(self):
-        if self._complex_mode():
-            self.dispatch_complex("SINZ", cmath.sin)
-            return
-        z = self._complex(self.cplx_z)
-        self.cplx_z = self._from_complex(cmath.sin(z))
-        self._emit_complex("SINZ", self.cplx_z)
+        """Seno complejo: sin(z). Lee complejo de Y=imag, X=real."""
+        self.dispatch_complex("SINZ", cmath.sin)
 
     def cosz(self):
-        if self._complex_mode():
-            self.dispatch_complex("COSZ", cmath.cos)
-            return
-        z = self._complex(self.cplx_z)
-        self.cplx_z = self._from_complex(cmath.cos(z))
-        self._emit_complex("COSZ", self.cplx_z)
+        """Coseno complejo: cos(z). Lee complejo de Y=imag, X=real."""
+        self.dispatch_complex("COSZ", cmath.cos)
 
     def tanz(self):
-        if self._complex_mode():
-            self.dispatch_complex("TANZ", cmath.tan)
-            return
-        z = self._complex(self.cplx_z)
-        self.cplx_z = self._from_complex(cmath.tan(z))
-        self._emit_complex("TANZ", self.cplx_z)
+        """Tangente compleja: tan(z). Lee complejo de Y=imag, X=real."""
+        self.dispatch_complex("TANZ", cmath.tan)
 
     # =====================================================
     # FASE 10d: TRIÁNGULOS
