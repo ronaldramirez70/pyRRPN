@@ -181,9 +181,11 @@ class TestEndToEnd(unittest.TestCase):
         self.win.press_key("tecla31")    # ?
         self.win.press_key("tecla61")    # SHIFT (para obtener el +)
         self.win.press_key("teclaalpha") # ALPHA (salir)
-        # El resultado (3+4i) debe estar en la pila: Y=3 (real), X=4 (imaginaria)
-        self.assertAlmostEqual(self.win.stack.Y, 3, places=6)
-        self.assertAlmostEqual(self.win.stack.X, 4, places=6)
+
+        # Resultado (3+4i): X=3 (real), Y=4 (imaginaria)
+        self.assertAlmostEqual(self.win.stack.X, 3, places=6)
+        self.assertAlmostEqual(self.win.stack.Y, 4, places=6)
+
         # Y también en cplx_z
         self.assertAlmostEqual(pymath.cplx_z[0], 3, places=6)
         self.assertAlmostEqual(pymath.cplx_z[1], 4, places=6)

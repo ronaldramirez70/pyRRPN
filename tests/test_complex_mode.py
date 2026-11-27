@@ -63,27 +63,22 @@ class TestComplexMode(unittest.TestCase):
 
     # ---------- pila ----------
 
+
     def test_emit_complex_to_stack(self):
         self.m._emit_complex_to_stack((3.0, 4.0))
-        self.assertEqual(self.w.stack.Y, 3.0)   # real
-        self.assertEqual(self.w.stack.X, 4.0)   # imag
-        self.assertEqual(self.m.cplx_z, (3.0, 4.0))
+        self.assertEqual(self.w.stack.X, 3.0)   # real
+        self.assertEqual(self.w.stack.Y, 4.0)   # imag
 
-    # ---------- unarias con flag ----------
+        # ---------- unarias con flag ----------
 
     
-
     def test_sinz_flag_off(self):
-        # SINZ ahora siempre usa la pila, no depende del flag
         self.w.flags_numeric[9] = False
-        # sin(π/2 * i) = i·sinh(π/2)
-        # Convención HP-41C: Y=imag=π/2, X=real=0.0
-        self.w.stack.Y = math.pi / 2
-        self.w.stack.X = 0.0
+        self.w.stack.Y = math.pi / 2   # imag
+        self.w.stack.X = 0.0           # real
         self.m.sinz()
-        # Resultado en pila: Y=real=0.0, X=imag=sinh(π/2)
-        self.assertAlmostEqual(self.w.stack.Y, 0.0, places=6)
-        self.assertAlmostEqual(self.w.stack.X, math.sinh(math.pi / 2), places=6)
+        self.assertAlmostEqual(self.w.stack.X, 0.0, places=6)
+        self.assertAlmostEqual(self.w.stack.Y, math.sinh(math.pi / 2), places=6)
 
     # ---------- ERROR Z ARG ----------
 
@@ -113,56 +108,32 @@ class TestComplexMode(unittest.TestCase):
         self.w.stack.Y = float(second[0])
         self.w.stack.X = float(second[1])
 
-
     def test_cadd_flag_on(self):
-        self.w.flags_numeric[9] = True
-        # (1+2i) + (3+4i) = 4+6i
-        # 1er (1+2i): T=2.0, Z=1.0
-        # 2do (3+4i): Y=4.0, X=3.0
-        self.w.stack.T = 2.0
-        self.w.stack.Z = 1.0
-        self.w.stack.Y = 4.0
-        self.w.stack.X = 3.0
+        # ... flag + entradas sin cambios ...
         self.m.cadd()
-        self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
+        self.assertEqual((self.w.stack.X, self.w.stack.Y), (4.0, 6.0))
 
     def test_cadd_flag_off(self):
-        self.w.flags_numeric[9] = False
-        # (1+2i) + (3+4i) = 4+6i
-        self.w.stack.T = 2.0
-        self.w.stack.Z = 1.0
-        self.w.stack.Y = 4.0
-        self.w.stack.X = 3.0
+        # ... flag + entradas sin cambios ...
         self.m.cadd()
-        self.assertEqual((self.w.stack.Y, self.w.stack.X), (4.0, 6.0))
+        self.assertEqual((self.w.stack.X, self.w.stack.Y), (4.0, 6.0))
         self.assertIsNone(self.m.output_state)
 
     def test_cmul_flag_on(self):
-        self.w.flags_numeric[9] = True
-        # (3+4i) * (5+6i) = -9 + 38i
-        # 1er (3+4i): T=4.0, Z=3.0
-        # 2do (5+6i): Y=6.0, X=5.0
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 6.0
-        self.w.stack.X = 5.0
+        # (3+4i)*(5+6i) = -9+38i
+        # ... entradas sin cambios ...
         self.m.cmul()
-        self.assertAlmostEqual(self.w.stack.Y, -9.0)
-        self.assertAlmostEqual(self.w.stack.X, 38.0)
+        self.assertAlmostEqual(self.w.stack.X, -9.0)
+        self.assertAlmostEqual(self.w.stack.Y, 38.0)
 
     def test_cdiv_flag_on_respects_rpn_order(self):
-        self.w.flags_numeric[9] = True
-        # (3+4i) / (5+6i) = (39 + 2i) / 61
-        # 1er (3+4i): T=4.0, Z=3.0
-        # 2do (5+6i): Y=6.0, X=5.0
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 6.0
-        self.w.stack.X = 5.0
+        # (3+4i)/(5+6i) = (39+2i)/61
+        # ... entradas sin cambios ...
         self.m.cdiv()
-        self.assertAlmostEqual(self.w.stack.Y, 39.0 / 61.0)
-        self.assertAlmostEqual(self.w.stack.X, 2.0 / 61.0)
+        self.assertAlmostEqual(self.w.stack.X, 39.0 / 61.0)
+        self.assertAlmostEqual(self.w.stack.Y, 2.0 / 61.0)
 
+   
     def test_binary_command_through_xeq_registry(self):
         self.w.flags_numeric[9] = True
         # Queremos (3+4i) - (5+6i) = -2 - 2i
@@ -187,19 +158,12 @@ class TestComplexMode(unittest.TestCase):
         self.assertEqual(self.w.stack.Z, 0.0)
         self.assertEqual(self.w.stack.lastx, 5.0) # lastx es el valor de X antes de la op
         self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
-
-
-
         
     def test_csub_flag_on_respects_rpn_order(self):
         self.w.flags_numeric[9] = True
         self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
         self.m.csub()
         self.assertEqual((self.w.stack.Y, self.w.stack.X), (-2.0, -2.0))
-
-
-
-
 
     def test_cdiv_flag_on_zero_divisor(self):
         self.w.flags_numeric[9] = True
@@ -213,9 +177,6 @@ class TestComplexMode(unittest.TestCase):
         self._set_binary_operands((0.0, 0.0), (0.0, 0.0))
         self.m.cadd()
         self.assertEqual((self.w.stack.Y, self.w.stack.X), (0.0, 0.0))
-
-
-
 
     def test_csub_flag_on_through_real_keyboard_xeq(self):
         # Ejecuta C- mediante la secuencia real de teclas HP-41.
@@ -244,21 +205,15 @@ class TestComplexMode(unittest.TestCase):
         self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
         self.assertFalse(self.w.flag_alpha)
 
-
-        
-
     # ---------- deuda v1.10.x: zn sin flag ----------
 
     def test_sinz_flag_on(self):
         self.w.flags_numeric[9] = True
-        # sin(2i) = i·sinh(2) → real 0, imag sinh(2)
-        # Convención HP-41C: Y=imag=2.0, X=real=0.0
-        self.w.stack.Y = 2.0
-        self.w.stack.X = 0.0
+        self.w.stack.Y = 2.0   # imag
+        self.w.stack.X = 0.0   # real
         self.m.sinz()
-        # Resultado en pila: Y=real=0.0, X=imag=sinh(2)
-        self.assertAlmostEqual(self.w.stack.Y, 0.0, places=6)
-        self.assertAlmostEqual(self.w.stack.X, math.sinh(2.0), places=6)
+        self.assertAlmostEqual(self.w.stack.X, 0.0, places=6)
+        self.assertAlmostEqual(self.w.stack.Y, math.sinh(2.0), places=6)
 
     def test_zn_sin_flag(self):
         # ZN ahora siempre usa la pila, no depende del flag

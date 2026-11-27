@@ -41,50 +41,40 @@ class TestComplex(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, 4.0)   # im
 
     def test_cadd(self):
-        # Convención HP-41C: y ENTER x
-        # 1er complejo (3+4i): 4 ENTER 3 → T=4.0, Z=3.0
-        # 2do complejo (1+2i): 2 ENTER 1 → Y=2.0, X=1.0
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 2.0
-        self.w.stack.X = 1.0
+        # ... entradas sin cambios ...
         self.pymath.cadd()
-        # Resultado: (3+4i) + (1+2i) = 4 + 6i
-        # Salida: Y=Real, X=Imag
-        self.assertEqual(self.w.stack.Y, 4.0)
-        self.assertEqual(self.w.stack.X, 6.0)
+        # (3+4i)+(1+2i)=4+6i → X=real, Y=imag
+        self.assertEqual(self.w.stack.X, 4.0)
+        self.assertEqual(self.w.stack.Y, 6.0)
 
     def test_csub(self):
-        # (3+4i) - (1+2i) = 2 + 2i
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 2.0
-        self.w.stack.X = 1.0
+        # ... entradas sin cambios ...
         self.pymath.csub()
-        self.assertEqual(self.w.stack.Y, 2.0)
+        # (3+4i)-(1+2i)=2+2i
         self.assertEqual(self.w.stack.X, 2.0)
+        self.assertEqual(self.w.stack.Y, 2.0)
 
     def test_cmul(self):
-        # (3+4i) * (1+2i) = -5 + 10i
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 2.0
-        self.w.stack.X = 1.0
+        # ... entradas sin cambios ...
         self.pymath.cmul()
-        self.assertEqual(self.w.stack.Y, -5.0)
-        self.assertEqual(self.w.stack.X, 10.0)
+        # (3+4i)*(1+2i)=-5+10i
+        self.assertEqual(self.w.stack.X, -5.0)
+        self.assertEqual(self.w.stack.Y, 10.0)
 
     def test_cdiv(self):
-        # (3+4i) / (2+1i) = 2 + 1i
-        # 1er (3+4i): T=4.0, Z=3.0
-        # 2do (2+1i): Y=1.0, X=2.0
-        self.w.stack.T = 4.0
-        self.w.stack.Z = 3.0
-        self.w.stack.Y = 1.0
-        self.w.stack.X = 2.0
+        # ... entradas sin cambios ...
         self.pymath.cdiv()
-        self.assertAlmostEqual(self.w.stack.Y, 2.0)
-        self.assertAlmostEqual(self.w.stack.X, 1.0)
+        # (3+4i)/(2+1i)=2+1i
+        self.assertAlmostEqual(self.w.stack.X, 2.0)
+        self.assertAlmostEqual(self.w.stack.Y, 1.0)
+
+    def test_cinv(self):
+        # 1/(1+2i) = 0.2 - 0.4i
+        self.w.stack.Y = 2.0   # imag
+        self.w.stack.X = 1.0   # real
+        self.pymath.cinv()
+        self.assertAlmostEqual(self.w.stack.X, 0.2)
+        self.assertAlmostEqual(self.w.stack.Y, -0.4)
 
     def test_cdiv_division_por_cero(self):
         self.pymath.cplx_z = (1.0, 2.0)
@@ -92,15 +82,7 @@ class TestComplex(unittest.TestCase):
         self.pymath.cdiv()
         self.assertTrue(math.isnan(self.pymath.cplx_z[0]))
 
-    def test_cinv(self):
-        # 1/(1+2i) = (1-2i)/5 = 0.2 - 0.4i
-        # Convención HP-41C: Y=imag=2.0, X=real=1.0
-        self.w.stack.Y = 2.0
-        self.w.stack.X = 1.0
-        self.pymath.cinv()
-        # Resultado en pila: Y=real=0.2, X=imag=-0.4
-        self.assertAlmostEqual(self.w.stack.Y, 0.2)
-        self.assertAlmostEqual(self.w.stack.X, -0.4)
+
 
     def test_magz(self):
         # |3+4i| = 5

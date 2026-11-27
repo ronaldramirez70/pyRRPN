@@ -39,44 +39,36 @@ class TestComplexFunctions(unittest.TestCase):
 
     # ---- ZN ----
 
-    
-
     def test_zn(self):
         # (1+1i)^2 = 2i
-        # Convención HP-41C: Z=imag=1.0, Y=real=1.0, X=n=2.0
         self.w.stack.Z = 1.0
         self.w.stack.Y = 1.0
         self.w.stack.X = 2.0
         self.pymath.zn()
-        # Resultado en pila: Y=real=0.0, X=imag=2.0
-        self.assertAlmostEqual(self.w.stack.Y, 0.0)
-        self.assertAlmostEqual(self.w.stack.X, 2.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)   # real
+        self.assertAlmostEqual(self.w.stack.Y, 2.0)   # imag
 
     def test_zn_zero(self):
-        # 0^5 = 0
-        # Convención HP-41C: Z=imag=0.0, Y=real=0.0, X=n=5.0
         self.w.stack.Z = 0.0
         self.w.stack.Y = 0.0
         self.w.stack.X = 5.0
         self.pymath.zn()
-        # Resultado en pila: Y=real=0.0, X=imag=0.0
-        self.assertAlmostEqual(self.w.stack.Y, 0.0)
         self.assertAlmostEqual(self.w.stack.X, 0.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+
+    
 
     # ---- Z1/N ----
 
-
-
     def test_z1n_cubica_de_8(self):
-        # ∛8 = 2
-        # Convención HP-41C: Z=imag=0.0, Y=real=8.0, X=n=3.0
         self.w.stack.Z = 0.0
         self.w.stack.Y = 8.0
         self.w.stack.X = 3.0
         self.pymath.z1n()
-        # Resultado en pila: Y=real=2.0, X=imag=0.0
-        self.assertAlmostEqual(self.w.stack.Y, 2.0)
-        self.assertAlmostEqual(self.w.stack.X, 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 2.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+
+    
 
     # ---- EZ ----
 
@@ -98,15 +90,15 @@ class TestComplexFunctions(unittest.TestCase):
 
 
     def test_az(self):
-            # 2^3 = 8
-            # Convención HP-41C: Z=imag=0.0, Y=real=3.0, X=base=2.0
-            self.w.stack.Z = 0.0
-            self.w.stack.Y = 3.0
-            self.w.stack.X = 2.0
-            self.pymath.az()
-            # Resultado en pila: Y=real=8.0, X=imag=0.0
-            self.assertAlmostEqual(self.w.stack.Y, 8.0)
-            self.assertAlmostEqual(self.w.stack.X, 0.0)
+        # 2^(3+0i) = 8
+        self.w.stack.Z = 0.0
+        self.w.stack.Y = 3.0
+        self.w.stack.X = 2.0
+        self.pymath.az()
+        self.assertAlmostEqual(self.w.stack.X, 8.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
+
+    
 
     # ---- LOGZ ----
 
@@ -125,33 +117,27 @@ class TestComplexFunctions(unittest.TestCase):
     # ---- ZW ----
 
     def test_zw(self):
-            # (1+1i)^(1+1i)
-            # Convención HP-41C para binaria: T=imag1=1.0, Z=real1=1.0, Y=imag2=1.0, X=real2=1.0
-            self.w.stack.T = 1.0
-            self.w.stack.Z = 1.0
-            self.w.stack.Y = 1.0
-            self.w.stack.X = 1.0
-            self.pymath.zw()
-            expected = cmath.exp(complex(1, 1) * cmath.log(complex(1, 1)))
-            # Resultado en pila: Y=real, X=imag
-            self.assertAlmostEqual(self.w.stack.Y, expected.real)
-            self.assertAlmostEqual(self.w.stack.X, expected.imag)
+        # (1+1i)^(1+1i)
+        self.w.stack.T = 1.0
+        self.w.stack.Z = 1.0
+        self.w.stack.Y = 1.0
+        self.w.stack.X = 1.0
+        self.pymath.zw()
+        expected = cmath.exp(complex(1, 1) * cmath.log(complex(1, 1)))
+        self.assertAlmostEqual(self.w.stack.X, expected.real)
+        self.assertAlmostEqual(self.w.stack.Y, expected.imag)
 
-   
     # ---- Z1/W ----
 
-
     def test_z1w(self):
-            # 2^(1/2) = √2
-            # Convención HP-41C para binaria: T=imag1=0.0, Z=real1=2.0, Y=imag2=0.0, X=real2=2.0
-            self.w.stack.T = 0.0
-            self.w.stack.Z = 2.0
-            self.w.stack.Y = 0.0
-            self.w.stack.X = 2.0
-            self.pymath.z1w()
-            # Resultado en pila: Y=real=√2, X=imag=0.0
-            self.assertAlmostEqual(self.w.stack.Y, math.sqrt(2.0))
-            self.assertAlmostEqual(self.w.stack.X, 0.0)
+        # 2^(1/2) = √2
+        self.w.stack.T = 0.0
+        self.w.stack.Z = 2.0
+        self.w.stack.Y = 0.0
+        self.w.stack.X = 2.0
+        self.pymath.z1w()
+        self.assertAlmostEqual(self.w.stack.X, math.sqrt(2.0))
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
 
 

@@ -68,14 +68,6 @@ class PyMATH(PyModule):
             return False
         return not math.isnan(f)
 
-##    def _require_z_args(self):
-##        """Valida Y=real, X=imag para una operación unaria compleja."""
-##        x = self.w.stack.X
-##        y = self.w.stack.Y
-##        if not self._is_number(y) or not self._is_number(x):
-##            raise ComplexArgError("Z ARG")
-##        return float(y), float(x)
-
     def _require_z_args(self):
         """Valida Y=imag, X=real para una operación unaria compleja (convención HP-41C).
         Secuencia de entrada: y ENTER x
@@ -104,13 +96,15 @@ class PyMATH(PyModule):
             (float(stack.X), float(stack.Y)), # 2do complejo: X es Real, Y es Imag
         )
 
+
+
     def _emit_complex_to_stack(self, z):
         """Escribe un resultado unario en Y=real, X=imag."""
         re, im = z
         self.cplx_z = (re, im)
         self.w.stack.lastx = self.w.stack.X
-        self.w.stack.Y = re
-        self.w.stack.X = im
+        self.w.stack.Y = re  # Y = real
+        self.w.stack.X = im  # X = imag
         self.w.entry = ""
         self.w.typing = False
         self.w.refresh()
@@ -122,8 +116,8 @@ class PyMATH(PyModule):
         stack.lastx = stack.X
         stack.T = 0.0
         stack.Z = 0.0
-        stack.Y = re
-        stack.X = im
+        stack.Y = re  # Y = real
+        stack.X = im  # X = imag
         self.cplx_z = (re, im)
         self.w.entry = ""
         self.w.typing = False
