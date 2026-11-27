@@ -158,9 +158,11 @@ class TestEndToEnd(unittest.TestCase):
         self.assertAlmostEqual(win.stack.X, 0, places=6)
 
         # 7. Complejos: CIN (3,4)
+        # Convención HP-41C: y ENTER x (imaginaria primero, luego real)
+        # Para obtener (3+4i): 4 ENTER 3
         self.clear_display()
-        self.type_and_enter(3)
-        self.type_and_enter(4)
+        self.type_and_enter(4)  # Y = 4 (imaginaria)
+        self.type_and_enter(3)  # X = 3 (real)
         self.xeq("CIN")
         self.assertEqual(pymath.cplx_z, (3, 4))
 

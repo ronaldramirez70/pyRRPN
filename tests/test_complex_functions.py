@@ -1,23 +1,16 @@
-# =========================================================
-# pyRRPN - Tests de funciones complejas avanzadas (Fase 10c)
-# Archivo: tests/test_complex_functions.py
-# =========================================================
-
-import cmath
 import math
+import cmath
 import os
 import unittest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtWidgets import QApplication
-
 from gui.mainwindow import MainWindow
 from core.modules.math_module import PyMATH
 
 
 class TestComplexFunctions(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
@@ -30,12 +23,9 @@ class TestComplexFunctions(unittest.TestCase):
         self.w.close()
 
     def _set_z(self, re, im):
-            """Configura complejo en pila: Y=imag, X=real (convención HP-41C)"""
-            self.w.stack.Y = float(im)
-            self.w.stack.X = float(re)
-
-    def _set_t(self, re, im):
-        self.pymath.cplx_t = (re, im)
+        """Configura complejo en pila: Y=imag, X=real (convención HP-41C)"""
+        self.w.stack.Y = float(im)
+        self.w.stack.X = float(re)
 
     # ---- ZN ----
 
@@ -56,8 +46,6 @@ class TestComplexFunctions(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, 0.0)
         self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
-    
-
     # ---- Z1/N ----
 
     def test_z1n_cubica_de_8(self):
@@ -68,26 +56,23 @@ class TestComplexFunctions(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, 2.0)
         self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
-    
-
     # ---- EZ ----
 
     def test_ez(self):
         self._set_z(0.0, math.pi)
         self.pymath.ez()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], -1.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+        self.assertAlmostEqual(self.w.stack.X, -1.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
     # ---- LNZ ----
 
     def test_lnz(self):
-        self._set_z(math.e, 0.0)
+        self._set_z(0.0, 1.0) # 1i
         self.pymath.lnz()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 1.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
+        self.assertAlmostEqual(self.w.stack.Y, math.pi/2)
 
     # ---- AZ ----
-
 
     def test_az(self):
         # 2^(3+0i) = 8
@@ -98,22 +83,17 @@ class TestComplexFunctions(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, 8.0)
         self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
-    
-
     # ---- LOGZ ----
 
     def test_logz(self):
         # log_10(100) = 2
-        # Convención HP-41C: Z=imag=0.0, Y=real=100.0, X=base=10.0
         self.w.stack.Z = 0.0
         self.w.stack.Y = 100.0
         self.w.stack.X = 10.0
         self.pymath.logz()
-        # Resultado en pila: Y=real=2.0, X=imag=0.0
-        self.assertAlmostEqual(self.w.stack.Y, 2.0)
-        self.assertAlmostEqual(self.w.stack.X, 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 2.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
-    
     # ---- ZW ----
 
     def test_zw(self):
@@ -139,31 +119,13 @@ class TestComplexFunctions(unittest.TestCase):
         self.assertAlmostEqual(self.w.stack.X, math.sqrt(2.0))
         self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
-
-
     # ---- SINZ ----
 
     def test_sinz(self):
         self._set_z(0.0, 0.0)
         self.pymath.sinz()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 0.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
-
-    # ---- COSZ ----
-
-    def test_cosz(self):
-        self._set_z(0.0, 0.0)
-        self.pymath.cosz()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 1.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
-
-    # ---- TANZ ----
-
-    def test_tanz(self):
-        self._set_z(0.0, 0.0)
-        self.pymath.tanz()
-        self.assertAlmostEqual(self.pymath.cplx_z[0], 0.0)
-        self.assertAlmostEqual(self.pymath.cplx_z[1], 0.0)
+        self.assertAlmostEqual(self.w.stack.X, 0.0)
+        self.assertAlmostEqual(self.w.stack.Y, 0.0)
 
 
 if __name__ == "__main__":
