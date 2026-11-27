@@ -9,5 +9,5 @@
     "port": "COM3",
     "baud": 9600
   },
-  "gui": "bmp"
+  "gui": "hp41"
 }
