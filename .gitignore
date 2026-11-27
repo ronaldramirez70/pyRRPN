@@ -89,3 +89,8 @@ tests/test_simple.py
 *.bak2
 gui/hp41_window_v*.py
 !/docs/TRASPASO_*.txt
+apply_pymath_complex_rpn.py
+audit_pymath.ps1
+backup_pymath_complex_rpn.patch
+backup_pymath_complex_rpn/
+docs/comandos.txt
