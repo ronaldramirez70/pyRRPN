@@ -78,7 +78,7 @@ class PyMATH(PyModule):
 
     def _is_program_mode(self) -> bool:
         """v1.11.0: Detecta si la operación se ejecuta desde un programa (XROM).
-        
+
         Retorna True si vm_context.executing es True, False si es desde teclado.
         """
         vm_ctx = getattr(self.w, 'vm_context', None)
@@ -148,34 +148,19 @@ class PyMATH(PyModule):
         self.w.refresh()
 
 
-        
+
     def _error_z_arg(self):
         """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
         self.w._set_display("ERROR Z ARG")
         print("ERROR Z ARG: faltan argumentos (Y=real, X=imag)")
         # NO llamar refresh(): pisaría el display con el valor nan
 
-##    def dispatch_complex(self, name, fn):
-##        """Punto de entrada para operaciones complejas unarias (flag 9)."""
-##        try:
-##            re, im = self._require_z_args()
-##            z = complex(re, im)
-##            result = fn(z)
-##            if not isinstance(result, complex):
-##                result = complex(result)
-##            self._emit_complex_to_stack((result.real, result.imag))
-##        except ComplexArgError:
-##            self._error_z_arg()
-##        except (ValueError, ZeroDivisionError) as e:
-##            print(f"{name}: {e} → nan")
-##            self._emit_complex_to_stack((float("nan"), float("nan")))
-
     def dispatch_complex(self, name, fn):
-        """Punto de entrada para operaciones complejas unarias.
-        
+        """Operaciones complejas unarias (flag 9).
+
         Presentación:
-        - SIEMPRE actualiza el stack (X/Y)
-        - ADEMÁS, si es teclado + Flag 9 OFF, también escribe en U/V (registros)
+        - SIEMPRE actualiza la pila (I1)
+        - ADEMÁS, si es teclado + flag 9 OFF: muestra U/V (Math Pac)
         """
         try:
             re, im = self._require_z_args()
@@ -183,47 +168,26 @@ class PyMATH(PyModule):
             result = fn(z)
             if not isinstance(result, complex):
                 result = complex(result)
-            
-            # SIEMPRE actualizar el stack
+
+            # I1: SIEMPRE a la pila
             self._emit_complex_to_stack((result.real, result.imag))
-            
-            # ADEMÁS, si es teclado + Flag 9 OFF, escribir en U/V
-            if not self._is_program_mode() and not self._complex_mode():
-                self._emit_complex_to_uv((result.real, result.imag))
-                
+            # I4: presentación adicional si procede (último en tocar display)
+            self._present_uv(name, (result.real, result.imag))
+
         except ComplexArgError:
             self._error_z_arg()
         except (ValueError, ZeroDivisionError) as e:
             print(f"{name}: {e} → nan")
-            self._emit_complex_to_stack((float("nan"), float("nan")))
-            if not self._is_program_mode() and not self._complex_mode():
-                self._emit_complex_to_uv((float("nan"), float("nan")))
-
-
-
-##    def dispatch_binary_complex(self, name, fn):
-##        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi."""
-##        try:
-##            z, t = self._require_two_complex()
-##            zc = complex(z[0], z[1])
-##            tc = complex(t[0], t[1])
-##            result = fn(zc, tc)
-##            if not isinstance(result, complex):
-##                result = complex(result)
-##            self._emit_binary_complex_to_stack((result.real, result.imag))
-##            print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")  # ← AÑADE ESTA LÍNEA
-##        except ComplexArgError:
-##            self._error_z_arg()
-##        except (ValueError, ZeroDivisionError) as e:
-##            print(f"{name}: {e} → nan")
-##            self._emit_binary_complex_to_stack((float("nan"), float("nan")))
+            nan = (float("nan"), float("nan"))
+            self._emit_complex_to_stack(nan)
+            self._present_uv(name, nan)
 
     def dispatch_binary_complex(self, name, fn):
-        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi.
-        
+        """Operaciones binarias: A=T+Zi, B=Y+Xi.
+
         Presentación:
-        - SIEMPRE actualiza el stack (X/Y)
-        - ADEMÁS, si es teclado + Flag 9 OFF, también escribe en U/V (registros)
+        - SIEMPRE actualiza la pila (I1)
+        - ADEMÁS, si es teclado + flag 9 OFF: muestra U/V (Math Pac)
         """
         try:
             z, t = self._require_two_complex()
@@ -232,23 +196,20 @@ class PyMATH(PyModule):
             result = fn(zc, tc)
             if not isinstance(result, complex):
                 result = complex(result)
-            
-            # SIEMPRE actualizar el stack
+
+            # I1: SIEMPRE a la pila
             self._emit_binary_complex_to_stack((result.real, result.imag))
-            
-            # ADEMÁS, si es teclado + Flag 9 OFF, escribir en U/V
-            if not self._is_program_mode() and not self._complex_mode():
-                self._emit_binary_complex_to_uv((result.real, result.imag))
-            
             print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")
-            
+            # I4: presentación adicional si procede (último en tocar display)
+            self._present_uv(name, (result.real, result.imag))
+
         except ComplexArgError:
             self._error_z_arg()
         except (ValueError, ZeroDivisionError) as e:
             print(f"{name}: {e} → nan")
-            self._emit_binary_complex_to_stack((float("nan"), float("nan")))
-            if not self._is_program_mode() and not self._complex_mode():
-                self._emit_binary_complex_to_uv((float("nan"), float("nan")))
+            nan = (float("nan"), float("nan"))
+            self._emit_binary_complex_to_stack(nan)
+            self._present_uv(name, nan)
 
     def functions(self):
         return {
@@ -1379,8 +1340,6 @@ class PyMATH(PyModule):
         self.w.typing = False
         self.w.refresh()
 
-
-
     def cview(self):
         """Muestra el complejo interno en la pila.
         Convención HP-41C: X=real, Y=imag.
@@ -1413,19 +1372,28 @@ class PyMATH(PyModule):
         self.dispatch_complex("CINV", lambda z: 1 / z)
 
     def magz(self):
-        """Magnitud (módulo): |z|. Lee complejo de Y=imag, X=real. Devuelve real en X."""
+        """Magnitud (módulo): |z|. Devuelve real en X.
+
+        Presentación U/V: solo U (es un real, no un complejo).
+        """
         try:
             re, im = self._require_z_args()
             z = complex(re, im)
             result = abs(z)
-            # MAGZ devuelve un real, no un complejo
+            # I1: SIEMPRE a la pila
             self.w.stack.lastx = self.w.stack.X
             self.w.stack.X = result
             self.w.entry = ""
             self.w.typing = False
             self.w.refresh()
+            # Presentación U/V: solo U (I4: después del refresh)
+            if self._uv_mode():
+                self.w.registers[0] = result
+                self._print_complex("MAGZ", (result, 0.0))
+                self._start_output(labels=["U"], values=[result])
         except ComplexArgError:
             self._error_z_arg()
+
     # =====================================================
     # HELPERS COMPLEJOS
     # =====================================================
@@ -1452,23 +1420,9 @@ class PyMATH(PyModule):
             values=[z[0], z[1]],
         )
 
-    def _emit_complex_to_uv(self, z):
-        """Escribe un número complejo en los registros R00 (U=Real) y R01 (V=Imag).
-        
-        Args:
-            z: Tupla (real, imag) o objeto complex de Python.
-        """
-        if isinstance(z, complex):
-            re, im = z.real, z.imag
-        else:
-            re, im = float(z[0]), float(z[1])
-        
-        self.w.registers[0] = re  # R00 = U (Real)
-        self.w.registers[1] = im  # R01 = V (Imaginario)
-
     def _read_complex_from_uv(self):
         """Lee un número complejo desde los registros R00 (U=Real) y R01 (V=Imag).
-        
+
         Returns:
             tuple: (real, imag)
         """
@@ -1476,25 +1430,37 @@ class PyMATH(PyModule):
         im = float(self.w.registers.get(1, 0.0))
         return (re, im)
 
-    def _emit_binary_complex_to_uv(self, z):
-        """Escribe resultado de operación binaria en R00 (U=Real) y R01 (V=Imag).
-        
-        Args:
-            z: Tupla (real, imag) o objeto complex de Python.
-        """
+    def _uv_mode(self) -> bool:
+        """Contrato Math Pac: True ⇔ teclado (XEQ directo) y flag 9 OFF."""
+        return not self._is_program_mode() and not self._complex_mode()
+
+    def _emit_complex_to_uv(self, z):
+        """Escribe R00 (U=real) y R01 (V=imag). Devuelve (re, im)."""
         if isinstance(z, complex):
             re, im = z.real, z.imag
         else:
             re, im = float(z[0]), float(z[1])
-        
-        self.w.registers[0] = re  # R00 = U (Real)
-        self.w.registers[1] = im  # R01 = V (Imaginario)
-        
-    # =====================================================
-    # 
-    # =====================================================
+        self.w.registers[0] = re
+        self.w.registers[1] = im
+        return re, im
 
+    # Alias semántico (binarias). Misma mecánica.
+    def _emit_binary_complex_to_uv(self, z):
+        return self._emit_complex_to_uv(z)
 
+    def _present_uv(self, name, z):
+        """Presentación U/V estilo Math Pac.
+        Contrato:
+        - Solo se activa en teclado + flag 9 OFF (I2/I3)
+        - Debe llamarse DESPUÉS de emitir a la pila (I4)
+        - Es lo último que toca el display (I4)
+        """
+        if not self._uv_mode():
+            return
+        re, im = self._emit_complex_to_uv(z)
+        self.cplx_z = (re, im)
+        self._print_complex(name, (re, im))
+        self._start_output(labels=["U", "V"], values=[re, im])
 
     # =====================================================
     # FASE 10c: COMPLEJOS AVANZADOS
@@ -1510,7 +1476,7 @@ class PyMATH(PyModule):
             self._error_z_arg()
             return
         z = complex(float(y), float(z_imag))
-        
+
         if z == 0:
             if n > 0:
                 result = (0.0, 0.0)
@@ -1525,8 +1491,9 @@ class PyMATH(PyModule):
             except Exception as e:
                 print(f"ZN: {e}")
                 result = (float("nan"), float("nan"))
-        
+
         self._emit_complex_to_stack(result)
+        self._present_uv("ZN", result)
 
     def z1n(self):
         """Raíz n-ésima: z^(1/n). Lee complejo de Z=imag, Y=real y n de X."""
@@ -1542,16 +1509,17 @@ class PyMATH(PyModule):
             self._error_z_arg()
             return
         z = complex(float(y), float(z_imag))
-        
+
         r = abs(z)
         theta = cmath.phase(z)
         roots = []
         for k in range(n):
             root = r ** (1.0 / n) * cmath.exp(1j * (theta + 2 * math.pi * k) / n)
             roots.append(root)
-        
+
         result = roots[0]
         self._emit_complex_to_stack((result.real, result.imag))
+        self._present_uv("Z1/N", (result.real, result.imag))
         self._print_complex("Z1/N (raíz 1)", (result.real, result.imag))
         for i, root in enumerate(roots[1:], start=2):
             sign = "+" if root.imag >= 0 else "-"
@@ -1583,10 +1551,11 @@ class PyMATH(PyModule):
             self._error_z_arg()
             return
         z = complex(float(y), float(z_imag))
-        
+
         try:
             result = cmath.exp(z * cmath.log(a))
             self._emit_complex_to_stack((result.real, result.imag))
+            self._present_uv("AZ", (result.real, result.imag))
         except Exception as e:
             print(f"AZ: {e}")
             self._emit_complex_to_stack((float("nan"), float("nan")))
@@ -1605,15 +1574,16 @@ class PyMATH(PyModule):
             self._error_z_arg()
             return
         z = complex(float(y), float(z_imag))
-        
+
         if z == 0:
             print("LOGZ: z = 0 → nan")
             self._emit_complex_to_stack((float("nan"), float("nan")))
             return
-        
+
         try:
             result = cmath.log(z) / cmath.log(a)
             self._emit_complex_to_stack((result.real, result.imag))
+            self._present_uv("LOGZ", (result.real, result.imag))
         except Exception as e:
             print(f"LOGZ: {e}")
             self._emit_complex_to_stack((float("nan"), float("nan")))
@@ -2376,4 +2346,4 @@ class PyMATH(PyModule):
         center = (a + b) / 2.0
         return min(real_in_range, key=lambda r: abs(r - center))
 
-    
+

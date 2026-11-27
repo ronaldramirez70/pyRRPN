@@ -25,6 +25,9 @@ def make_win():
     get_app()
     from core.modules.math_module import PyMATH
     win = MainWindow(pymodules={"PyMATH": PyMATH})
+    # RESET TEST FLAGS: CLEAN STATE
+    for i in range(56):
+        win.flags_numeric[i] = False
     win.quiet = True
     return win
 
@@ -217,7 +220,7 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(pymath.matrices["M0"].get(1, 1), 4)
 
         # 11. MINV: inv M0 → OUTPUT con 4 valores
-        
+
         self.xeq("MINV")
         self.press("tecla84")   # ← activa OUTPUT
         self.assertAlmostEqual(self.output_val(pymath, 0), -2, places=6)

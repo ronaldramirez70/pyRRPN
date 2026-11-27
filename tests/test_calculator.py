@@ -43,6 +43,9 @@ class TestCalculator(unittest.TestCase):
 
     def setUp(self):
         self.w = MainWindow(pymodules={"PyMATH": PyMATH})
+        # RESET TEST FLAGS: CLEAN STATE
+        for i in range(56):
+            self.w.flags_numeric[i] = False
         # v1.4.7: FakeLabel con setText Y text (para tests de display)
         class FakeLabel:
             def __init__(self):
@@ -1085,7 +1088,7 @@ class TestCalculator(unittest.TestCase):
         self.assertEqual(self.w.entry, "")
         self.assertFalse(self.w.typing)
 
-    
+
     def test_format_number_hp41c_3_1416e_neg18(self):
         """FIX 4: 3.1416e-18 → ' 3.1416-18' (exp, FIX 4)."""
         result = self.w.format_number(3.1416e-18)
@@ -1137,7 +1140,7 @@ class TestCalculator(unittest.TestCase):
         self.w.press_key('tecla53')   # 8 (debe ignorarse)
         self.assertEqual(self.w.entry, "1e-68")
 
-   
+
 
     def test_format_number_sci_underflow(self):
         """FIX 4: 1e-150 → ' 0.0000-99' (underflow)."""
@@ -1246,7 +1249,7 @@ class TestCalculator(unittest.TestCase):
         self.w.press_key('tecla74')   # 3
         self.assertEqual(self.w.display.text(), "6.0222 23")
 
-    
+
 
     # =====================================================
     # v1.4.8 — CHS SOBRE EXPONENTE
@@ -1421,6 +1424,9 @@ class TestProgramGui(unittest.TestCase):
 
     def setUp(self):
         self.w = MainWindow(pymodules={"PyMATH": PyMATH})
+        # RESET TEST FLAGS: CLEAN STATE
+        for i in range(56):
+            self.w.flags_numeric[i] = False
         self.w.display = _FakeLabel()
         self.w.annunciators = _FakeLabel()
 

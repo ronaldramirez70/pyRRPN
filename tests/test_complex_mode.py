@@ -127,7 +127,11 @@ class TestComplexMode(unittest.TestCase):
         self._set_binary_operands((3.0, 4.0), (1.0, 2.0))
         self.m.cadd()
         self.assertEqual((self.w.stack.X, self.w.stack.Y), (4.0, 6.0))
-        self.assertIsNone(self.m.output_state)
+        self.assertEqual(self.m.output_state["labels"], ["U", "V"])
+        self.assertEqual(self.m.output_state["values"], [4.0, 6.0])
+        self.assertEqual(self.m._pending, "OUTPUT")
+        self.assertEqual(self.w.registers[0], 4.0)
+        self.assertEqual(self.w.registers[1], 6.0)
 
     def test_cmul_flag_on(self):
         self.w.flags_numeric[9] = True
@@ -166,7 +170,7 @@ class TestComplexMode(unittest.TestCase):
         self.assertEqual(self.w.stack.Z, 0.0)
         self.assertEqual(self.w.stack.lastx, 5.0)  # lastx es el valor de X antes de la op
         self.assertEqual(self.m.cplx_z, (-2.0, -2.0))
-        
+
     def test_csub_flag_on_respects_rpn_order(self):
         self.w.flags_numeric[9] = True
         self._set_binary_operands((3.0, 4.0), (5.0, 6.0))
@@ -256,7 +260,7 @@ class TestComplexMode(unittest.TestCase):
         self.w.toggle_complex_mode(save=False)
         self.assertFalse(self.w.flags_numeric[9])
         self.assertNotIn("Z", self.w.annunciators.text())
-        
+
     def test_cz_small_keys_count(self):
         from gui.hp41_window import HP41Preview
         self.assertEqual(len(HP41Preview.SMALL_KEYS), 5)

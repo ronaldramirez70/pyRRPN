@@ -59,7 +59,7 @@ class MainWindow(QMainWindow):
         # Fase 20.4: persistencia de flags 00-10
         self._flags_path = Path(__file__).resolve().parent.parent / "config" / "flags.json"
         self._load_flags()
-        
+
         self.registers = {}
         config = None
         # Fase 13.2: VM de programas (Sesión A — estado)
@@ -137,7 +137,7 @@ class MainWindow(QMainWindow):
         self.xeq_registry["CATALOG 1"] = self.catalog_programs
         self.xeq_registry["CATALOG 2"] = self.catalog_registers
         self.xeq_registry["CATALOG 3"] = self.catalog_flags
-        
+
         self.xeq_registry["PSE"] = self.xeq_pse
         self.xeq_registry["PROMPT"] = self.xeq_prompt
         self.xeq_registry["SAVE"] = self.xeq_save
@@ -189,7 +189,7 @@ class MainWindow(QMainWindow):
         self.xeq_registry["ASTO IND"] = self._handle_asto_ind_prgm
         self.xeq_registry["EXPORT"] = self.xeq_export_hp41
         self.xeq_registry["IMPORT"] = self.xeq_import_hp41
-        
+
         # Fase 22++++++: RCL/VIEW sobre registros de pila y LASTX
         self.xeq_registry["RCL X"] = lambda: self._rcl_register("X")
         self.xeq_registry["RCL Y"] = lambda: self._rcl_register("Y")
@@ -202,9 +202,9 @@ class MainWindow(QMainWindow):
         self.xeq_registry["VIEW T"] = lambda: self._view_register("T")
         self.xeq_registry["VIEW L"] = lambda: self._view_register("L")
 
-                
 
-        
+
+
 
         # =================================================
         # CARGA DE PUENTES (bridges)
@@ -251,7 +251,7 @@ class MainWindow(QMainWindow):
             binary_dispatch=self._binary_dispatch_vm,
             on_display=self._on_vm_display,
         )
-        
+
         # Crear la UI
         self.init_ui()
 
@@ -447,7 +447,36 @@ class MainWindow(QMainWindow):
     # BINARY OPERATIONS
     # =====================================================
 
+##    def op(self, s):
+##        self._ensure_not_typing()
+##        try:
+##            self.stack.binary_op(OPERATORS[s])
+##        except Exception as e:
+##            print("ERROR OP:", e)
+##        self.refresh()
+
+    # v1.11.0: Redireccionamiento de teclado complejo (Flag 9 ON)
+    COMPLEX_KEY_OPS = {
+        "+":   "C+",
+        "-":   "C-",
+        "*":   "C*",
+        "/":   "C/",
+    }
+
     def op(self, s):
+        # v1.11.0: Si Flag 9 ON, redirigir a operaciones complejas
+        if self.flags_numeric[9]:
+            cname = self.COMPLEX_KEY_OPS.get(s)
+            if cname is not None:
+                pymath = self.pymodules.get("PyMATH")
+                if pymath is not None:
+                    fn = pymath.functions().get(cname)
+                    if fn is not None:
+                        self._ensure_not_typing()  # Volcar entry a pila
+                        fn()
+                        return
+
+        # Código original sin cambios
         self._ensure_not_typing()
         try:
             self.stack.binary_op(OPERATORS[s])
@@ -459,6 +488,14 @@ class MainWindow(QMainWindow):
     # UNARY OPERATIONS
     # =====================================================
     def unary(self, s):
+        # v1.11.0: Si Flag 9 ON y es "inv", redirigir a CINV
+        if self.flags_numeric[9] and s == "inv":
+            pymath = self.pymodules.get("PyMATH")
+            if pymath is not None:
+                fn = pymath.functions().get("CINV")
+                if fn is not None:
+                    fn()
+                    return
         try:
             if self.typing:
                 try:
@@ -655,7 +692,7 @@ class MainWindow(QMainWindow):
         """XEQ CATALOG: pide número de catálogo (CAT _), como HP-41C."""
         self.set_pending("CATALOG")
 
-       
+
     # =========================================================
     # Fase 20.6 — visor secuencial de CATALOG
     # =========================================================
@@ -707,7 +744,7 @@ class MainWindow(QMainWindow):
     # =====================================================
     def rtn(self):
         """RTN fuera de programa: no-op (no hay subrutina que retornar).
-        
+
         En PRGM, el handler _handle_rtn_prgm ya graba Op.RTN.
         """
         if self.flag_prgm and self.program is not None:
@@ -716,10 +753,10 @@ class MainWindow(QMainWindow):
         else:
             self._log("RTN: no-op fuera de programa")
 
-    
 
-    
-            
+
+
+
     # =====================================================
     # FASE 20.1 — CATALOG 1: PROGRAMAS
     # =====================================================
@@ -801,7 +838,7 @@ class MainWindow(QMainWindow):
         items = [f"{i:02d}" for i in range(56) if self.flags_numeric.get(i, False)]
         self._catalog_print_all("Flags activos", items)
         self._start_catalog("Flags activos", items)
-        
+
     # =====================================================
     # FASE 20.4 — PERSISTENCIA DE FLAGS 00-10
     # =====================================================
@@ -858,7 +895,7 @@ class MainWindow(QMainWindow):
 
     def _append_if_prgm(self, op: Op, arg=None) -> bool:
         """Si estamos en PRGM, graba la instrucción y devuelve True.
-        
+
         Si no estamos en PRGM, no hace nada y devuelve False.
         """
         if not self._is_prgm():
@@ -924,7 +961,7 @@ class MainWindow(QMainWindow):
 
     def _stats_add(self):
         """Σ+: consume X e Y, los acumula en el bloque Σ.
-        
+
         Convención HP-41C: Y es x (independiente), X es y (dependiente).
         """
         x = self.stack.Y
@@ -939,7 +976,7 @@ class MainWindow(QMainWindow):
 
     def _stats_sub(self):
         """Σ−: consume X e Y, los desacumula (corrección).
-        
+
         Convención HP-41C: Y es x (independiente), X es y (dependiente).
         """
         x = self.stack.Y
@@ -988,7 +1025,7 @@ class MainWindow(QMainWindow):
     def _stats_sreg(self):
         """SREG n: pending de 2 dígitos (base del bloque Σ)."""
         self.set_pending("SREG")
-        
+
     # =====================================================
     # NOT IMPLEMENTED
     # =====================================================
@@ -1099,9 +1136,6 @@ class MainWindow(QMainWindow):
         # --- Ejecutar VM ---------------------------------------------------
         self._sync_vm_context_in()
         result = self.program.run(self.vm_context)
-        
-        
-
         # Persistir alpha_buffer que devolvió la VM
         self._sync_vm_context_out()
 
@@ -1210,11 +1244,11 @@ class MainWindow(QMainWindow):
     def _sync_vm_context_out(self):
         """VM → GUI: sincroniza alpha_buffer después de run()."""
         self.alpha_buffer = self.vm_context.alpha_buffer
-        
+
     def _on_vm_display(self, msg: str):
         self._set_display(msg)
         self._push_vfd(msg)
-        
+
     def _set_display(self, text: str):
         """Setea el display y lo manda a la VFD (si hay)."""
         self.display.setText(text)
@@ -1657,7 +1691,7 @@ class MainWindow(QMainWindow):
         else:
             self.refresh()
 
-                
+
     def _handle_isg_prgm(self):
         """ISG en PRGM (shift de tecla42). Graba Op.ISG."""
         if not self.flag_shift:
@@ -1699,11 +1733,11 @@ class MainWindow(QMainWindow):
     def _handle_asto_ind_prgm(self):
         """ASTO IND nn en PRGM: graba Op.ASTO_IND 'nn'."""
         self.set_pending("ASTO IND")
-        
+
     def xeq_fc_question(self):
         """XEQ FC? nn: verifica flag limpio. Usa pending de 2 dígitos."""
         self.set_pending("FC?")
-    
+
 
     # =====================================================
     # FASE 14.2 — PERSISTENCIA (SAVE / LOAD)
@@ -1784,7 +1818,7 @@ class MainWindow(QMainWindow):
         else:
             self._set_display(f"{op} " + "_ " * self.pending_required)
 
- 
+
     def execute_pending(self, op, digit):
         if op == "STO":
             if self.flag_prgm and self.program is not None:
@@ -1810,7 +1844,7 @@ class MainWindow(QMainWindow):
                 # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
-                    
+
         elif op == "CF":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.FLAG, f"CF:{digit:02d}"))
@@ -1822,7 +1856,7 @@ class MainWindow(QMainWindow):
                     # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
-                    
+
         elif op == "FS?":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.FLAG, f"FS?:{digit:02d}"))
@@ -1950,8 +1984,8 @@ class MainWindow(QMainWindow):
             self._set_display(f"SREG {digit:02d}")
             self._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
         self._log(f"EXECUTE_PENDING({op}, {digit})")
-        
-        
+
+
     # =====================================================
     # XEQ
     # =====================================================
@@ -1993,7 +2027,7 @@ class MainWindow(QMainWindow):
                 self._sync_vm_context_out()
                 self._show_program_result(result)
                 return
-            
+
             elif label in self.xeq_registry:
                 print(f"XEQ {label}")
                 self.xeq_registry[label]()
@@ -2008,7 +2042,7 @@ class MainWindow(QMainWindow):
         any_pending = any(mod.is_pending() for mod in self.pymodules.values())
         if self.pending is None and not any_pending:
             self.refresh()
-            
+
     # =====================================================
     # LASTX / EEX / PI / POWER
     # =====================================================
@@ -2035,20 +2069,20 @@ class MainWindow(QMainWindow):
         self._log(f"EEX llamado, entry={self.entry}")
         if not self.typing:
             self.entry = "1"
-        
+
         if "e" in self.entry.lower():
             # Ya hay exponente, no hacer nada
             return
-        
+
         # v1.4.12: si el entry es entero (sin punto) y ya tiene >= 8 dígitos,
         # NO aceptar EEX (HP-41C: no hay lugar para el exponente)
         tiene_punto = "." in self.entry
         ndigits = sum(c.isdigit() for c in self.entry)
-        
+
         if not tiene_punto and ndigits >= 8:
             self._log(f"eex(): entrada entera con {ndigits} dígitos, EEX bloqueado")
             return   # no se agrega 'e', el entry queda igual
-        
+
         # v1.4.12: si tiene punto, truncar mantisa a 8 dígitos significativos
         if tiene_punto:
             digits_seen = 0
@@ -2062,7 +2096,7 @@ class MainWindow(QMainWindow):
             if truncated != self.entry:
                 self._log(f"eex: mantisa truncada de '{self.entry}' a '{truncated}'")
                 self.entry = truncated
-        
+
         self.entry += "e"
         self.typing = True
         mant = self.entry.split("e")[0]
@@ -2146,12 +2180,6 @@ class MainWindow(QMainWindow):
     # FORMAT
     # =====================================================
 
-
-
-
-    # =====================================================
-    # FORMAT (v1.4.11 — FIX/SCI/ENG respetan fix_digits)
-    # =====================================================
     DISPLAY_WIDTH = 12
 
     def _format_exp(self, exp: int) -> str:
@@ -2249,7 +2277,7 @@ class MainWindow(QMainWindow):
             return result[:self.DISPLAY_WIDTH]
         except Exception:
             return "ERR"
-    
+
     # =====================================================
     # REFRESH
     # =====================================================
@@ -2272,7 +2300,7 @@ class MainWindow(QMainWindow):
         self.annunciators.setText("  ".join(ann))
 
     def refresh(self):
-        text = ""  
+        text = ""
         if self.catalog_active:
             self.refresh_annunciators()
             return
@@ -2315,7 +2343,7 @@ class MainWindow(QMainWindow):
                 self._set_display(text[:12])       # resultado final: truncar a 12
         self._push_vfd(text)                  # ← usar la variable local
         self.refresh_annunciators()
-        
+
     # =====================================================
     # KEY DISPATCHER
     # =====================================================
@@ -2534,7 +2562,7 @@ class MainWindow(QMainWindow):
     def xeq_fs_question(self):
         """XEQ FS? nn: verifica flag set. Usa pending de 2 dígitos."""
         self.set_pending("FS?")
-        
+
     def closeEvent(self, event):
         if self.vfd is not None:
             self.vfd.close()

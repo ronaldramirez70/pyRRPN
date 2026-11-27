@@ -30,6 +30,9 @@ class TestIntegration(unittest.TestCase):
 
     def setUp(self):
         self.w = MainWindow(pymodules={"PyMATH": PyMATH})   # ← verificar
+        # RESET TEST FLAGS: CLEAN STATE
+        for i in range(56):
+            self.w.flags_numeric[i] = False
         self.pymath = self.w.pymodules["PyMATH"]
         self.w.display = type("FakeLabel", (), {"setText": lambda self, t: None})()
         self.w.annunciators = type("FakeLabel", (), {"setText": lambda self, t: None})()
