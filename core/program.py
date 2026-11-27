@@ -93,6 +93,8 @@ class VMContext:
     on_display: Optional[Callable[[str], None]] = None
     # v1.5.0: estado de la VM (angle_mode, display_mode)
     angle_mode: str = "RAD"   # "DEG" | "RAD" | "GRAD"
+    # v1.11.0: indicador de ejecución de programa (para XROM)
+    executing: bool = False
 
 class Op(Enum):
     """Operaciones que una instrucción puede representar."""
@@ -680,23 +682,47 @@ class Program:
         self._pc = next_pc
         return StepResult("ok", message=self._describe(instr))
 
+##    def run(self, ctx: VMContext, max_steps: Optional[int] = None) -> RunResult:
+##        limit = max_steps if max_steps is not None else self.MAX_STEPS
+##        steps = 0
+##        last_msg = ""
+##        display_msg = ""                          # v1.4.2: último mensaje de VIEW
+##        while steps < limit:
+##            res = self.step(ctx)
+##            steps += 1
+##            last_msg = res.message
+##            # v1.4.2: retener el último VIEW para que llegue al display
+##            if res.message and res.message.startswith("VIEW"):
+##                display_msg = res.message
+##            if res.status == "error":
+##                return RunResult("error", steps, last_msg, res.error)
+##            if res.status in ("halted", "completed", "prompt", "pse"):
+##                return RunResult(res.status, steps, display_msg or last_msg)
+##        return RunResult("max_steps", steps, display_msg or last_msg)
+
     def run(self, ctx: VMContext, max_steps: Optional[int] = None) -> RunResult:
         limit = max_steps if max_steps is not None else self.MAX_STEPS
         steps = 0
         last_msg = ""
         display_msg = ""                          # v1.4.2: último mensaje de VIEW
-        while steps < limit:
-            res = self.step(ctx)
-            steps += 1
-            last_msg = res.message
-            # v1.4.2: retener el último VIEW para que llegue al display
-            if res.message and res.message.startswith("VIEW"):
-                display_msg = res.message
-            if res.status == "error":
-                return RunResult("error", steps, last_msg, res.error)
-            if res.status in ("halted", "completed", "prompt", "pse"):
-                return RunResult(res.status, steps, display_msg or last_msg)
-        return RunResult("max_steps", steps, display_msg or last_msg)
+        
+        # v1.11.0: marcar ejecución de programa para XROM
+        ctx.executing = True
+        try:
+            while steps < limit:
+                res = self.step(ctx)
+                steps += 1
+                last_msg = res.message
+                # v1.4.2: retener el último VIEW para que llegue al display
+                if res.message and res.message.startswith("VIEW"):
+                    display_msg = res.message
+                if res.status == "error":
+                    return RunResult("error", steps, last_msg, res.error)
+                if res.status in ("halted", "completed", "prompt", "pse"):
+                    return RunResult(res.status, steps, display_msg or last_msg)
+            return RunResult("max_steps", steps, display_msg or last_msg)
+        finally:
+            ctx.executing = False
 
     # --- Internos -------------------------------------------------------
     def _apply_rpn(self, stack, op: str) -> None:

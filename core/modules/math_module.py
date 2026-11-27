@@ -37,6 +37,22 @@ class PyMATH(PyModule):
     NAME = "PyMATH"
     VERSION = "2.1"
 
+    # v1.11.0: Operaciones XROM Math Pac (presentación U/V desde teclado)
+    MATH_PAC_FUNCTIONS = {
+        # Carga/visualización
+        "CIN", "CVIEW",
+        # Binarias
+        "C+", "C-", "C*", "C/",
+        # Unarias básicas
+        "CINV", "MAGZ",
+        # Trigonométricas
+        "SINZ", "COSZ", "TANZ",
+        # Exponenciales y logaritmos
+        "EZ", "LNZ",
+        # Potencias y raíces
+        "ZN", "Z1/N", "AZ", "LOGZ", "ZW", "Z1/W",
+    }
+
     def __init__(self, main_window):
         super().__init__(main_window)
         self.matrices = {}
@@ -59,6 +75,14 @@ class PyMATH(PyModule):
             return bool(self.w.flags_numeric[9])
         except (AttributeError, KeyError, IndexError):
             return False
+
+    def _is_program_mode(self) -> bool:
+        """v1.11.0: Detecta si la operación se ejecuta desde un programa (XROM).
+        
+        Retorna True si vm_context.executing es True, False si es desde teclado.
+        """
+        vm_ctx = getattr(self.w, 'vm_context', None)
+        return vm_ctx is not None and getattr(vm_ctx, 'executing', False)
 
     def _is_number(self, v) -> bool:
         """True si v es un número real finito (no None, no nan, no '')."""
@@ -122,6 +146,8 @@ class PyMATH(PyModule):
         self.w.entry = ""
         self.w.typing = False
         self.w.refresh()
+
+
         
     def _error_z_arg(self):
         """Muestra ERROR Z ARG en display y consola. NO toca la pila."""
@@ -129,23 +155,76 @@ class PyMATH(PyModule):
         print("ERROR Z ARG: faltan argumentos (Y=real, X=imag)")
         # NO llamar refresh(): pisaría el display con el valor nan
 
+##    def dispatch_complex(self, name, fn):
+##        """Punto de entrada para operaciones complejas unarias (flag 9)."""
+##        try:
+##            re, im = self._require_z_args()
+##            z = complex(re, im)
+##            result = fn(z)
+##            if not isinstance(result, complex):
+##                result = complex(result)
+##            self._emit_complex_to_stack((result.real, result.imag))
+##        except ComplexArgError:
+##            self._error_z_arg()
+##        except (ValueError, ZeroDivisionError) as e:
+##            print(f"{name}: {e} → nan")
+##            self._emit_complex_to_stack((float("nan"), float("nan")))
+
     def dispatch_complex(self, name, fn):
-        """Punto de entrada para operaciones complejas unarias (flag 9)."""
+        """Punto de entrada para operaciones complejas unarias.
+        
+        Presentación:
+        - SIEMPRE actualiza el stack (X/Y)
+        - ADEMÁS, si es teclado + Flag 9 OFF, también escribe en U/V (registros)
+        """
         try:
             re, im = self._require_z_args()
             z = complex(re, im)
             result = fn(z)
             if not isinstance(result, complex):
                 result = complex(result)
+            
+            # SIEMPRE actualizar el stack
             self._emit_complex_to_stack((result.real, result.imag))
+            
+            # ADEMÁS, si es teclado + Flag 9 OFF, escribir en U/V
+            if not self._is_program_mode() and not self._complex_mode():
+                self._emit_complex_to_uv((result.real, result.imag))
+                
         except ComplexArgError:
             self._error_z_arg()
         except (ValueError, ZeroDivisionError) as e:
             print(f"{name}: {e} → nan")
             self._emit_complex_to_stack((float("nan"), float("nan")))
+            if not self._is_program_mode() and not self._complex_mode():
+                self._emit_complex_to_uv((float("nan"), float("nan")))
+
+
+
+##    def dispatch_binary_complex(self, name, fn):
+##        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi."""
+##        try:
+##            z, t = self._require_two_complex()
+##            zc = complex(z[0], z[1])
+##            tc = complex(t[0], t[1])
+##            result = fn(zc, tc)
+##            if not isinstance(result, complex):
+##                result = complex(result)
+##            self._emit_binary_complex_to_stack((result.real, result.imag))
+##            print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")  # ← AÑADE ESTA LÍNEA
+##        except ComplexArgError:
+##            self._error_z_arg()
+##        except (ValueError, ZeroDivisionError) as e:
+##            print(f"{name}: {e} → nan")
+##            self._emit_binary_complex_to_stack((float("nan"), float("nan")))
 
     def dispatch_binary_complex(self, name, fn):
-        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi."""
+        """Ejecuta una operación binaria usando el orden RPN A=T+Zi, B=Y+Xi.
+        
+        Presentación:
+        - SIEMPRE actualiza el stack (X/Y)
+        - ADEMÁS, si es teclado + Flag 9 OFF, también escribe en U/V (registros)
+        """
         try:
             z, t = self._require_two_complex()
             zc = complex(z[0], z[1])
@@ -153,13 +232,23 @@ class PyMATH(PyModule):
             result = fn(zc, tc)
             if not isinstance(result, complex):
                 result = complex(result)
+            
+            # SIEMPRE actualizar el stack
             self._emit_binary_complex_to_stack((result.real, result.imag))
-            print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")  # ← AÑADE ESTA LÍNEA
+            
+            # ADEMÁS, si es teclado + Flag 9 OFF, escribir en U/V
+            if not self._is_program_mode() and not self._complex_mode():
+                self._emit_binary_complex_to_uv((result.real, result.imag))
+            
+            print(f"{name}: ({z[0]}+{z[1]}i) op ({t[0]}+{t[1]}i) = {result.real}+{result.imag}i")
+            
         except ComplexArgError:
             self._error_z_arg()
         except (ValueError, ZeroDivisionError) as e:
             print(f"{name}: {e} → nan")
             self._emit_binary_complex_to_stack((float("nan"), float("nan")))
+            if not self._is_program_mode() and not self._complex_mode():
+                self._emit_binary_complex_to_uv((float("nan"), float("nan")))
 
     def functions(self):
         return {
@@ -1264,7 +1353,7 @@ class PyMATH(PyModule):
             return
         self._write_x(math.atanh(x))
 
-        # =====================================================
+    # =====================================================
     # FASE 10b: COMPLEJOS
     # =====================================================
 
@@ -1362,6 +1451,50 @@ class PyMATH(PyModule):
             labels=["RE", "IM"],
             values=[z[0], z[1]],
         )
+
+    def _emit_complex_to_uv(self, z):
+        """Escribe un número complejo en los registros R00 (U=Real) y R01 (V=Imag).
+        
+        Args:
+            z: Tupla (real, imag) o objeto complex de Python.
+        """
+        if isinstance(z, complex):
+            re, im = z.real, z.imag
+        else:
+            re, im = float(z[0]), float(z[1])
+        
+        self.w.registers[0] = re  # R00 = U (Real)
+        self.w.registers[1] = im  # R01 = V (Imaginario)
+
+    def _read_complex_from_uv(self):
+        """Lee un número complejo desde los registros R00 (U=Real) y R01 (V=Imag).
+        
+        Returns:
+            tuple: (real, imag)
+        """
+        re = float(self.w.registers.get(0, 0.0))
+        im = float(self.w.registers.get(1, 0.0))
+        return (re, im)
+
+    def _emit_binary_complex_to_uv(self, z):
+        """Escribe resultado de operación binaria en R00 (U=Real) y R01 (V=Imag).
+        
+        Args:
+            z: Tupla (real, imag) o objeto complex de Python.
+        """
+        if isinstance(z, complex):
+            re, im = z.real, z.imag
+        else:
+            re, im = float(z[0]), float(z[1])
+        
+        self.w.registers[0] = re  # R00 = U (Real)
+        self.w.registers[1] = im  # R01 = V (Imaginario)
+        
+    # =====================================================
+    # 
+    # =====================================================
+
+
 
     # =====================================================
     # FASE 10c: COMPLEJOS AVANZADOS
