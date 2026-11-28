@@ -395,6 +395,39 @@ Ninguno. La suite pasa **735/735**.
 
 ---
 
+## Modo Complejo (PyMATH / Flag 9 / CZ)
+
+Todas las operaciones complejas siguen la convención única de pila HP-41C:
+- **Entrada (`y ENTER x`)**: parte imaginaria en `Y` (`Im`), parte real en `X` (`Re`).
+- **Salida**: `X = Re`, `Y = Im` (preservando `LASTX` y el encadenamiento RPN sin `X<>Y` intermedios).
+
+### Comportamiento por contexto y `Flag 9`
+
+La Small Key **`CZ`** conmuta `Flag 9` (annunciator `Z`). En ejecución de programa (`R/S` y `SST`), `ctx.executing = True` fuerza siempre el flujo por pila sin alterar `R00/R01`:
+
+| Contexto | Flag 9 (`CZ`) | Teclas `+`, `-`, `*`, `/`, `1/X` | Pila (`X`/`Y`) | `R00`/`R01` (`U`/`V`) | Display |
+|---|---|---|---|---|---|
+| **Programa** (`R/S` / `SST`) | Cualquiera | Flujo de programa | `X=Re, Y=Im` | No se tocan | Normal |
+| **Teclado** | **ON** | Redirige a `C+`, `C-`, `C*`, `C/`, `CINV` | `X=Re, Y=Im` | No se tocan | Normal |
+| **Teclado** | **OFF** | Reales (`+`, `-`, `*`, `/`, `1/X`) | `X=Re, Y=Im` (vía `XEQ`) | `R00=U, R01=V` | `U=…` → `R/S` → `V=…` → `R/S` → `X` |
+
+### Funciones cubiertas (`MATH_PAC_FUNCTIONS`, 19)
+
+- **Aritmética y cálculo complejo (16)**: `C+`, `C-`, `C*`, `C/`, `CINV`, `ZN`, `Z1/N`, `EZ`, `LNZ`, `AZ`, `LOGZ`, `ZW`, `Z1/W`, `SINZ`, `COSZ`, `TANZ`.
+- **`MAGZ`**: devuelve el módulo real en `X`; en modo `U/V` (`Flag 9 OFF` desde teclado) escribe solo `R00` (`U = |z|`) sin modificar `R01`.
+- **`CIN` / `CVIEW`**: cargan y muestran el número complejo en `X`/`Y` sin disparar la presentación `U/V`.
+
+### Ejemplo en cadena (Flag 9 ON / `CZ`)
+
+Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
+
+```text
+2 ENTER 1   →  Y=2, X=1   (1 + 2i)
+4 ENTER 3   →  T=2, Z=1, Y=4, X=3
++           →  Y=6, X=4   (4 + 6i, listo para encadenar)
+
+---
+
 ## 📊 Historial de versiones
 
 | Versión | Cambios | Tests |
