@@ -1,15 +1,17 @@
 import os
-os.environ["QT_SCALE_FACTOR"] = "1.0"
 import sys
-
 from pathlib import Path
+
+from gui.config_loader import load_config
+
+config = load_config()
+gui = config.get("gui", "bmp")
+os.environ["QT_SCALE_FACTOR"] = "1.2" if gui == "hp41" else "1"
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
 
 from gui.mainwindow import MainWindow
-from gui.config_loader import load_config
-
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
