@@ -1159,8 +1159,17 @@ class MainWindow(QMainWindow):
             self._log(f"_handle_sst PRGM: pc={self.program.pc}")
             self._show_program_line()
             return
+##        self.vm_context.alpha_buffer = self.alpha_buffer
+##        result = self.program.step(self.vm_context)
+##        self.alpha_buffer = self.vm_context.alpha_buffer
+##        self._show_program_result(result)
         self.vm_context.alpha_buffer = self.alpha_buffer
-        result = self.program.step(self.vm_context)
+        prev_executing = self.vm_context.executing
+        self.vm_context.executing = True
+        try:
+            result = self.program.step(self.vm_context)
+        finally:
+            self.vm_context.executing = prev_executing
         self.alpha_buffer = self.vm_context.alpha_buffer
         self._show_program_result(result)
 
