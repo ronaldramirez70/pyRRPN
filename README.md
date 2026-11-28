@@ -405,7 +405,7 @@ Todas las operaciones complejas siguen la convención única de pila HP-41C:
 
 La Small Key **`CZ`** conmuta `Flag 9` (annunciator `Z`). En ejecución de programa (`R/S` y `SST`), `ctx.executing = True` fuerza siempre el flujo por pila sin alterar `R00/R01`:
 
-| Contexto | Flag 9 (`CZ`) | Teclas `+`, `-`, `*`, `/`, `1/X` | Pila (`X`/`Y`) | `R00`/`R01` (`U`/`V`) | Display |
+| Contexto | Flag 9 (`CZ`) | Teclas `+`, `-`, `*`, `/`, `1/X`,`SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X` | Pila (`X`/`Y`) | `R00`/`R01` (`U`/`V`) | Display |
 |---|---|---|---|---|---|
 | **Programa** (`R/S` / `SST`) | Cualquiera | Flujo de programa | `X=Re, Y=Im` | No se tocan | Normal |
 | **Teclado** | **ON** | `+`, `-`, `*`, `/`, `1/X`, `SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X` → `C+`, `C-`, `C*`, `C/`, `CINV`, `SINZ`, `COSZ`, `TANZ`, `EZ`, `LNZ`, `LOGZ`, `ZW` | `X=Re, Y=Im` | No se tocan | Normal |
@@ -425,6 +425,7 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 2 ENTER 1   →  Y=2, X=1   (1 + 2i)
 4 ENTER 3   →  T=2, Z=1, Y=4, X=3
 +           →  Y=6, X=4   (4 + 6i, listo para encadenar)
+```
 
 ---
 
@@ -456,6 +457,8 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 | v1.5.3 | `ST- IND nn` en parser | 728 |
 | v1.5.4 | `_RE_SCI` con `+` | 730 |
 | **v1.6.0** | **VFD configurable + `_set_display` + `vfd/vfd.py` en repo** | **735** |
+`v1.11.0`
+`v1.11.1` (`876` tests)
 
 ### v1.6.0 — Detalle
 
