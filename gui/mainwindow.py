@@ -447,14 +447,6 @@ class MainWindow(QMainWindow):
     # BINARY OPERATIONS
     # =====================================================
 
-##    def op(self, s):
-##        self._ensure_not_typing()
-##        try:
-##            self.stack.binary_op(OPERATORS[s])
-##        except Exception as e:
-##            print("ERROR OP:", e)
-##        self.refresh()
-
     # v1.11.0: Redireccionamiento de teclado complejo (Flag 9 ON)
     COMPLEX_KEY_OPS = {
         "+":   "C+",
@@ -487,16 +479,38 @@ class MainWindow(QMainWindow):
     # =====================================================
     # UNARY OPERATIONS
     # =====================================================
+    
+    COMPLEX_UNARY_OPS = {
+            "inv": "CINV",
+            "sin": "SINZ",
+            "cos": "COSZ",
+            "tan": "TANZ",
+            "exp": "EZ",
+            "ln": "LNZ",
+            "log": "LOGZ",
+        }
     def unary(self, s):
-        # v1.11.0: Si Flag 9 ON y es "inv", redirigir a CINV
-        if self.flags_numeric[9] and s == "inv":
-            pymath = self.pymodules.get("PyMATH")
-            if pymath is not None:
-                fn = pymath.functions().get("CINV")
-                if fn is not None:
-                    self._ensure_not_typing()
-                    fn()
-                    return
+        if self.flags_numeric[9]:
+            cname = self.COMPLEX_UNARY_OPS.get(s)
+            if cname is not None:
+                pymath = self.pymodules.get("PyMATH")
+                if pymath is not None:
+                    fn = pymath.functions().get(cname)
+                    if fn is not None:
+                        self._ensure_not_typing()
+                        fn()
+                        return
+##        ...
+##    def unary(self, s):
+##        # v1.11.0: Si Flag 9 ON y es "inv", redirigir a CINV
+##        if self.flags_numeric[9] and s == "inv":
+##            pymath = self.pymodules.get("PyMATH")
+##            if pymath is not None:
+##                fn = pymath.functions().get("CINV")
+##                if fn is not None:
+##                    self._ensure_not_typing()
+##                    fn()
+##                    return
         try:
             if self.typing:
                 try:
@@ -2117,6 +2131,14 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def power(self):
+        if self.flags_numeric[9]:
+            pymath = self.pymodules.get("PyMATH")
+            if pymath is not None:
+                fn = pymath.functions().get("ZW")
+                if fn is not None:
+                    self._ensure_not_typing()
+                    fn()
+                    return
         self._ensure_not_typing()
         self.stack.binary_op(OPERATORS["pow"])
         self.refresh()
