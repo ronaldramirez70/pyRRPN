@@ -901,6 +901,7 @@ class MainWindow(QMainWindow):
             return False
         instr = Instruction(op, arg) if arg is not None else Instruction(op)
         self.program.append(instr)
+        self.program.pc = self.program.size - 1
         self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
         return True
 
@@ -1043,6 +1044,8 @@ class MainWindow(QMainWindow):
             self.run_mode = False
         if not self.flag_prgm:
             self.run_mode = False
+            if self.program is not None:
+                self.program.pc = 0
         self._log(f"PRGM: flag_prgm={self.flag_prgm}, program size={self.program.size if self.program else 0}")
         # Al entrar a PRGM con un programa cargado, mostrar la instrucción
         # actual (pc). Así el usuario ve el listado sin tener que presionar SST.
@@ -1416,19 +1419,37 @@ class MainWindow(QMainWindow):
     def _handle_rtn(self):
         self._append_if_prgm(Op.RTN)
 
+##    def _handle_enter_prgm(self):
+##        """ENTER en PRGM: graba el valor actual del entry como PUSH, o Op.ENTER si no hay typing."""
+##        if not self.typing:
+##            self._append_if_prgm(Op.ENTER)
+##            self.refresh()
+##            return
+##        try:
+##            value = float(self.entry)
+##        except ValueError:
+##            self._log(f"PRGM: entry={self.entry} no es float, no graba")
+##            return
+##        if self.program is not None:
+##            self.program.append(Instruction(Op.PUSH, str(value)))
+##            self.program.pc = self.program.size - 1
+##            self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
+####            self._log(f"PRGM: grabado PUSH {value} (size={self.program.size})")
+##        self._clear_entry()
+##        self.refresh()
+
     def _handle_enter_prgm(self):
-        """ENTER en PRGM: graba el valor actual del entry como PUSH."""
+        """ENTER en PRGM: graba el valor actual del entry como PUSH, o Op.ENTER si no hay typing."""
         if not self.typing:
-            self._log("PRGM: ENTER sin entry, no graba")
+            self._append_if_prgm(Op.ENTER)
+            self.refresh()
             return
         try:
             value = float(self.entry)
         except ValueError:
             self._log(f"PRGM: entry={self.entry} no es float, no graba")
             return
-        if self.program is not None:
-            self.program.append(Instruction(Op.PUSH, str(value)))
-            self._log(f"PRGM: grabado PUSH {value} (size={self.program.size})")
+        self._append_if_prgm(Op.PUSH, str(value))
         self._clear_entry()
         self.refresh()
 
@@ -1437,13 +1458,20 @@ class MainWindow(QMainWindow):
         self._log(f"PRGM: dígito {d}")
         self.input_digit(d)
 
+##    def _handle_rpn_prgm(self, op: str):
+##        """Operador (+,-,*,/) en PRGM: graba Instruction(Op.RPN, op)."""
+##        if self.typing:
+##            self._handle_enter_prgm()
+##        if self.program is not None:
+##            self.program.append(Instruction(Op.RPN, op))
+##            self._log(f"PRGM: grabado RPN {op} (size={self.program.size})")
+##        self.refresh()
+
     def _handle_rpn_prgm(self, op: str):
         """Operador (+,-,*,/) en PRGM: graba Instruction(Op.RPN, op)."""
         if self.typing:
             self._handle_enter_prgm()
-        if self.program is not None:
-            self.program.append(Instruction(Op.RPN, op))
-            self._log(f"PRGM: grabado RPN {op} (size={self.program.size})")
+        self._append_if_prgm(Op.RPN, op)
         self.refresh()
 
     def _handle_rs_key(self):
@@ -1680,6 +1708,24 @@ class MainWindow(QMainWindow):
         """Graba Op.UNARY con op_name en PRGM."""
         if not self._append_if_prgm(Op.UNARY, op_name):
             self.unary(op_name)
+        else:
+            self.refresh()
+    def _handle_unary_prgm(self, op_name: str):
+        """Graba Op.UNARY con op_name en PRGM."""
+        if self._is_prgm() and self.typing:
+            self._handle_enter_prgm()
+        if not self._append_if_prgm(Op.UNARY, op_name):
+            self.unary(op_name)
+        else:
+            self.refresh()
+
+    def _handle_binary_prgm(self, op_name: str):
+        """Graba Op.BINARY con op_name en PRGM."""
+        if self._is_prgm() and self.typing:
+            self._handle_enter_prgm()
+        if not self._append_if_prgm(Op.BINARY, op_name):
+            if op_name == "pow":
+                self.power()
         else:
             self.refresh()
 
@@ -2316,6 +2362,11 @@ class MainWindow(QMainWindow):
         if self.catalog_active:
             self.refresh_annunciators()
             return
+        if self.flag_prgm and self.typing:
+             next_idx = self.program.size if self.program is not None else 0
+             self._set_display(f"{next_idx:02d} {self.entry}_")
+             self.refresh_annunciators()
+             return
         # En PRGM con programa cargado: mostrar la instrucción actual.
         # Evita que refresh() pise el display después de _show_program_line().
         if self.flag_prgm and self.program is not None and self.program.size > 0:
@@ -2417,6 +2468,7 @@ class MainWindow(QMainWindow):
                     if self.program is None:
                         self.program = Program()
                     self.program.append(Instruction(Op.LBL, self._pending_lbl_alpha))
+                    self.program.pc = self.program.size - 1
                     self._log(f"PRGM: grabado LBL '{self._pending_lbl_alpha}' (size={self.program.size})")
                 self._pending_lbl_alpha = None
                 self.flag_alpha = False

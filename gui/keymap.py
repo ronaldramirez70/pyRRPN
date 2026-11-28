@@ -61,25 +61,53 @@ def build_keymap(win):
             "shift":  win._stats_sub,        # Σ−
             "alpha": "A",
         },
+##        "tecla12": {
+##            "normal": lambda: win.unary("inv"),
+##            "shift":  win.power,             # Y^X
+##            "alpha": "B",
+##        },
+##        "tecla13": {
+##            "normal": lambda: win.unary("sqrt"),
+##            "shift":  lambda: win.unary("square"),  # X²
+##            "alpha": "C",
+##        },
+##        "tecla14": {
+##            "normal": lambda: win.unary("log"),
+##            "shift":  lambda: win.unary("exp10"),   # 10^X
+##            "alpha": "D",
+##        },
+##        "tecla15": {
+##            "normal": lambda: win.unary("ln"),
+##            "shift":  lambda: win.unary("exp"),     # E^X
+##            "alpha": "E",
+##        },
         "tecla12": {
             "normal": lambda: win.unary("inv"),
             "shift":  win.power,             # Y^X
             "alpha": "B",
+            "prgm": lambda: win._handle_unary_prgm("inv"),
+            "prgm_shift": lambda: win._handle_binary_prgm("pow"),
         },
         "tecla13": {
             "normal": lambda: win.unary("sqrt"),
             "shift":  lambda: win.unary("square"),  # X²
             "alpha": "C",
+            "prgm": lambda: win._handle_unary_prgm("sqrt"),
+            "prgm_shift": lambda: win._handle_unary_prgm("square"),
         },
         "tecla14": {
             "normal": lambda: win.unary("log"),
             "shift":  lambda: win.unary("exp10"),   # 10^X
             "alpha": "D",
+            "prgm": lambda: win._handle_unary_prgm("log"),
+            "prgm_shift": lambda: win._handle_unary_prgm("exp10"),
         },
         "tecla15": {
             "normal": lambda: win.unary("ln"),
             "shift":  lambda: win.unary("exp"),     # E^X
             "alpha": "E",
+            "prgm": lambda: win._handle_unary_prgm("ln"),
+            "prgm_shift": lambda: win._handle_unary_prgm("exp"),
         },
 
         # =========================================
