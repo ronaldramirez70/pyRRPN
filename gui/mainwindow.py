@@ -1149,46 +1149,6 @@ class MainWindow(QMainWindow):
         self._show_program_result(result)
         return True
 
-##    def _handle_sst(self):
-##        self._log(f"_handle_sst: flag_prgm={self.flag_prgm}, pc={self.program.pc if self.program else 'None'}")
-##        if self.program is None:
-##            return
-##        if self.flag_prgm:
-##            if self.program.size > 0:
-##                self.program.pc = (self.program.pc + 1) % self.program.size
-##            self._log(f"_handle_sst PRGM: pc={self.program.pc}")
-##            self._show_program_line()
-##            return
-##            self.program.pc = min(self.program.pc + 1, self.program.size - 1)
-##            self._log(f"_handle_sst PRGM: pc={self.program.pc}")
-##            self._show_program_line()
-##            return
-##        self.vm_context.alpha_buffer = self.alpha_buffer
-##        prev_executing = self.vm_context.executing
-##        self.vm_context.executing = True
-##        try:
-##            result = self.program.step(self.vm_context)
-##        finally:
-##            self.vm_context.executing = prev_executing
-##        self.alpha_buffer = self.vm_context.alpha_buffer
-##        self._show_program_result(result)
-##
-##    def _handle_bst(self):
-##        """BST: retrocede PC sin ejecutar. En PRGM, muestra la instrucción."""
-##        if self.program is None:
-##            return
-##        if self.flag_prgm:
-##            if self.program.size > 0:
-##                self.program.pc = (self.program.pc - 1) % self.program.size
-##            self._show_program_line()
-##            return
-##            # v1.4.2: en PRGM, BST retrocede pc y muestra la instrucción
-##            self.program.pc = max(0, self.program.pc - 1)
-##            self._show_program_line()
-##            return
-##        self.program.pc = max(0, self.program.pc - 1)
-##        self.refresh()
-
     def _handle_sst(self):
         self._log(f"_handle_sst: flag_prgm={self.flag_prgm}, pc={self.program.pc if self.program else 'None'}")
         if self.program is None:
@@ -2419,22 +2379,13 @@ class MainWindow(QMainWindow):
                 self._catalog_exit()
                 return
 
-        if key_id == "teclaalpha" and self.pending is None:
+        if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
             self.toggle_alpha()
             return
         # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
         if self.flag_prgm and self.flag_shift and key_id == "tecla33":
             self._handle_sto_lbl_prgm()
             return
-##        # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
-##        if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
-##            prgm_action = self.keymap[key_id].get("prgm")
-##            self._log(f"PRGM dispatch: key={key_id}, action={prgm_action}")
-##            if callable(prgm_action):
-##                prgm_action()
-##                if key_id != "tecla35":
-##                    self.refresh()
-##                return
         # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
         if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
             if self.flag_shift and key_id == "tecla31":
@@ -2452,26 +2403,23 @@ class MainWindow(QMainWindow):
                 was_shift = self.flag_shift
                 self.flag_shift = False
                 prgm_action()
-                if key_id != "tecla35":
+                if key_id != "tecla35" and self.pending is None:
                     self.refresh()
                 elif was_shift:
                     self.refresh_annunciators()
                 return
             
+        
         # Fase 16.7: captura de label alfabético (ANTES del pending)
         if self._pending_lbl_alpha is not None:
-            if key_id == "tecla41":
-                # ENTER confirma el label (aunque flag_alpha=True)
-                if self._pending_lbl_alpha and self.program is not None:
+            if key_id in ("tecla41", "teclaalpha"):
+                if self._pending_lbl_alpha:
+                    if self.program is None:
+                        self.program = Program()
                     self.program.append(Instruction(Op.LBL, self._pending_lbl_alpha))
                     self._log(f"PRGM: grabado LBL '{self._pending_lbl_alpha}' (size={self.program.size})")
                 self._pending_lbl_alpha = None
                 self.flag_alpha = False
-                self.refresh()
-                return
-            if key_id == "teclaalpha":
-                # ALPHA toggle dentro de la captura
-                self.flag_alpha = not self.flag_alpha
                 self.refresh()
                 return
             if self.flag_alpha:
@@ -2479,7 +2427,7 @@ class MainWindow(QMainWindow):
                 if value:
                     self._pending_lbl_alpha += value
                     self._set_display(f"LBL {self._pending_lbl_alpha}_")
-                self.refresh()
+                self.refresh_annunciators()
                 return
 
         for name, mod in self.pymodules.items():
@@ -2531,6 +2479,15 @@ class MainWindow(QMainWindow):
                 self.entry = ""
                 self.refresh()
                 return
+            
+            if self.pending == "LBL" and key_id == "teclaalpha":
+                self.pending = None
+                self.pending_digits = ""
+                self._pending_lbl_alpha = ""
+                self.flag_alpha = True
+                self._set_display("LBL _")
+                self.refresh_annunciators()
+                return
 
             digit_map = {
                 "tecla52": "7", "tecla53": "8", "tecla54": "9",
@@ -2578,6 +2535,7 @@ class MainWindow(QMainWindow):
         if self.pending is not None:
             return
         self.refresh()
+        
     def handle_normal(self, key_id):
         if key_id not in self.keymap:
             self._log(f"KEY NOT MAPPED: {key_id}")
