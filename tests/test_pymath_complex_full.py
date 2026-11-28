@@ -488,6 +488,70 @@ class TestKeyboardRedirect(PyMATHComplexBase):
         self.assert_no_uv()
         self.assertAlmostEqual(self.w.stack.X, 8.0, delta=TOL)
 
+    def test_unary_sin_redirects_to_sinz(self):
+        self.w.flags_numeric[9] = True
+        self.set_unary(0.0, 2.0)
+        self.w.unary("sin")
+        self.assert_no_uv()
+        self.assert_stack(x=0.0, y=math.sinh(2.0))
+
+    def test_unary_cos_redirects_to_cosz(self):
+        self.w.flags_numeric[9] = True
+        self.set_unary(0.0, 2.0)
+        self.w.unary("cos")
+        self.assert_no_uv()
+        self.assert_stack(x=math.cosh(2.0), y=0.0)
+
+    def test_unary_tan_redirects_to_tanz(self):
+        self.w.flags_numeric[9] = True
+        self.set_unary(0.0, 2.0)
+        self.w.unary("tan")
+        self.assert_no_uv()
+        self.assert_stack(x=0.0, y=math.tanh(2.0))
+
+    def test_unary_exp_redirects_to_ez(self):
+        self.w.flags_numeric[9] = True
+        self.set_unary(0.0, 2.0)
+        self.w.unary("exp")
+        self.assert_no_uv()
+        self.assert_stack(x=math.cos(2.0), y=math.sin(2.0))
+
+    def test_unary_ln_redirects_to_lnz(self):
+        self.w.flags_numeric[9] = True
+        self.set_unary(1.0, 1.0)
+        self.w.unary("ln")
+        self.assert_no_uv()
+        self.assert_stack(x=0.5 * math.log(2.0), y=math.pi / 4.0)
+
+    def test_unary_log_redirects_to_logz(self):
+        self.w.flags_numeric[9] = True
+        self.set_stack(x=2.0, y=8.0, z=0.0)
+        self.w.unary("log")
+        self.assert_no_uv()
+        self.assert_stack(x=3.0, y=0.0)
+
+    def test_power_redirects_to_zw(self):
+        self.w.flags_numeric[9] = True
+        self.set_binary(1.0, 1.0, 1.0, 1.0)
+        self.w.power()
+        self.assert_no_uv()
+        self.assert_stack(x=0.2739572538301211, y=0.5837007587586147)
+
+    def test_unary_sin_no_redirect_flag_off(self):
+        # Flag 9 OFF: sin(0) real deja X=0.0 sin tocar Y=2.0
+        self.set_stack(x=0.0, y=2.0)
+        self.w.unary("sin")
+        self.assert_no_uv()
+        self.assertAlmostEqual(self.w.stack.X, 0.0, delta=TOL)
+        self.assertAlmostEqual(self.w.stack.Y, 2.0, delta=TOL)
+
+    def test_power_no_redirect_flag_off(self):
+        # Flag 9 OFF: power() es potencia real (2^3 = 8)
+        self.set_stack(x=3.0, y=2.0)
+        self.w.power()
+        self.assert_no_uv()
+        self.assertAlmostEqual(self.w.stack.X, 8.0, delta=TOL)
+
 
 # =========================================================
 # 7. Smoke: todas las funciones complejas de functions() existen
