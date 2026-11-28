@@ -1,9 +1,9 @@
 # pyRRPN — Emulador de HP-41C
 
-> **Versión**: v1.6.0
-> **Fecha**: 15/11/2026
-> **Tests**: **735/735 OK**
-> **Estado**: ✅ Proyecto estable, VFD configurable
+> **Versión**: v1.11.1
+> **Fecha**: 28/11/2026
+> **Tests**: **876/876 OK**
+> **Estado**: ✅ Proyecto estable, Math Pac (PyMATH) + Flag 9/CZ + VFD configurable
 
 ---
 
@@ -56,7 +56,7 @@ python main.py
 
 | Métrica | Valor |
 |---|---|
-| **Tests** | **735/735** |
+| **Tests** | **876/876** |
 | **Docs** | 5/5 (`MODULE_FUNCTIONS`, `HEXDEC2`, `ERROR_MESSAGES`, `hexdec_bug`, `ANALISIS_PROYECTO`) |
 | **Funciones HP-41C nativas** | 11 implementadas en VM pura |
 | **Archivos `.raw` parseados** | 466/466 |
@@ -165,7 +165,7 @@ python main.py
 python -m unittest discover -s tests -v
 ```
 
-**Resultado esperado**: `Ran 735 tests ... OK`.
+**Resultado esperado**: `Ran 876 tests ... OK`.
 
 ### Cobertura por archivo
 
@@ -190,6 +190,7 @@ python -m unittest discover -s tests -v
 | `test_triangles.py` | SSS/SAA/ASA/SAS/SSA |
 | `test_vm_contract.py` | Contratos de VM (invariantes) |
 | `test_vm_full.py` | VM end-to-end |
+| `test_pymath_complex_full.py` | Suite completa PyMATH complejos (`Flag 9` ON/OFF, `U/V`, programa, redirección de teclado) |
 
 ---
 
@@ -409,7 +410,7 @@ La Small Key **`CZ`** conmuta `Flag 9` (annunciator `Z`). En ejecución de progr
 |---|---|---|---|---|---|
 | **Programa** (`R/S` / `SST`) | Cualquiera | Flujo de programa | `X=Re, Y=Im` | No se tocan | Normal |
 | **Teclado** | **ON** | `+`, `-`, `*`, `/`, `1/X`, `SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X` → `C+`, `C-`, `C*`, `C/`, `CINV`, `SINZ`, `COSZ`, `TANZ`, `EZ`, `LNZ`, `LOGZ`, `ZW` | `X=Re, Y=Im` | No se tocan | Normal |
-| **Teclado** | **OFF** | Reales (`+`, `-`, `*`, `/`, `1/X`) | `X=Re, Y=Im` (vía `XEQ`) | `R00=U, R01=V` | `U=…` → `R/S` → `V=…` → `R/S` → `X` |
+| **Teclado** | **OFF** | Reales (`+`, `-`, `*`, `/`, `1/X`, `SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X`) | `X=Re, Y=Im` (vía `XEQ`) | `R00=U, R01=V` | `U=…` → `R/S` → `V=…` → `R/S` → `X` |
 
 ### Funciones cubiertas (`MATH_PAC_FUNCTIONS`, 19)
 
@@ -457,7 +458,20 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 | v1.5.3 | `ST- IND nn` en parser | 728 |
 | v1.5.4 | `_RE_SCI` con `+` | 730 |
 | **v1.6.0** | **VFD configurable + `_set_display` + `vfd/vfd.py` en repo** | **735** |
-`v1.11.0`
+| v1.7.0–v1.9.1 | Matriz `DEG/RAD/GRAD`, selector GUI (BMP / HP-41), unificación `angle_mode` | 797 |
+| v1.10.0 | Modo complejo (`Flag 9`, anunciador `Z`, Small Key `CZ`, `ERROR Z ARG`) | 797 |
+| v1.10.1–v1.10.4 | Unificación a pila RPN pura, entrada `y ENTER x` y salida `X=Re, Y=Im` | 812 |
+| v1.11.0 | Modo dual `X/Y` vs `U/V`, redirección `+ - * / 1/X`, `stack lift` tras `ENTER`, `SST` con `executing=True` | 867 |
+| **v1.11.1** | **Redirección `SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X` (`ZW`) bajo `CZ` + limpieza `chs()`/`z1n()`** | **876** |
+
+| `1.10.0` | Implementación inicial de operaciones complejas |
+| `1.10.1` | Unificación de operaciones binarias a pila RPN pura |
+| `1.10.2` | Alineación HP-41C: orden de entrada `y ENTER x` |
+| `1.10.3` | Operaciones unarias alineadas con convención HP-41C |
+| `1.10.4` | Salida `X=real, Y=imag` para encadenamiento |
+| `1.11.0` | Simetría `X/Y`, modo dual `X/Y` vs `U/V` (`Flag 9` / `CZ`), redirección de teclado `+ - * / 1/X`, `stack lift` tras `ENTER` y `SST` con contexto de programa |
+
+
 `v1.11.1` (`876` tests)
 
 ### v1.6.0 — Detalle
