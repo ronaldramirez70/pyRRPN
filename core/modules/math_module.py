@@ -1520,7 +1520,8 @@ class PyMATH(PyModule):
         result = roots[0]
         self._emit_complex_to_stack((result.real, result.imag))
         self._present_uv("Z1/N", (result.real, result.imag))
-        self._print_complex("Z1/N (raíz 1)", (result.real, result.imag))
+        if not self._uv_mode():
+            self._print_complex("Z1/N (raíz 1)", (result.real, result.imag))
         for i, root in enumerate(roots[1:], start=2):
             sign = "+" if root.imag >= 0 else "-"
             print(f"  raíz {i}: {root.real} {sign} {abs(root.imag)}i")
