@@ -1419,25 +1419,6 @@ class MainWindow(QMainWindow):
     def _handle_rtn(self):
         self._append_if_prgm(Op.RTN)
 
-##    def _handle_enter_prgm(self):
-##        """ENTER en PRGM: graba el valor actual del entry como PUSH, o Op.ENTER si no hay typing."""
-##        if not self.typing:
-##            self._append_if_prgm(Op.ENTER)
-##            self.refresh()
-##            return
-##        try:
-##            value = float(self.entry)
-##        except ValueError:
-##            self._log(f"PRGM: entry={self.entry} no es float, no graba")
-##            return
-##        if self.program is not None:
-##            self.program.append(Instruction(Op.PUSH, str(value)))
-##            self.program.pc = self.program.size - 1
-##            self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
-####            self._log(f"PRGM: grabado PUSH {value} (size={self.program.size})")
-##        self._clear_entry()
-##        self.refresh()
-
     def _handle_enter_prgm(self):
         """ENTER en PRGM: graba el valor actual del entry como PUSH, o Op.ENTER si no hay typing."""
         if not self.typing:
@@ -1457,15 +1438,6 @@ class MainWindow(QMainWindow):
         """Dígito en PRGM: acumula en entry (se graba con ENTER)."""
         self._log(f"PRGM: dígito {d}")
         self.input_digit(d)
-
-##    def _handle_rpn_prgm(self, op: str):
-##        """Operador (+,-,*,/) en PRGM: graba Instruction(Op.RPN, op)."""
-##        if self.typing:
-##            self._handle_enter_prgm()
-##        if self.program is not None:
-##            self.program.append(Instruction(Op.RPN, op))
-##            self._log(f"PRGM: grabado RPN {op} (size={self.program.size})")
-##        self.refresh()
 
     def _handle_rpn_prgm(self, op: str):
         """Operador (+,-,*,/) en PRGM: graba Instruction(Op.RPN, op)."""
