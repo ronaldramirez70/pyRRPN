@@ -202,10 +202,6 @@ class MainWindow(QMainWindow):
         self.xeq_registry["VIEW T"] = lambda: self._view_register("T")
         self.xeq_registry["VIEW L"] = lambda: self._view_register("L")
 
-
-
-
-
         # =================================================
         # CARGA DE PUENTES (bridges)
         # =================================================
@@ -300,7 +296,6 @@ class MainWindow(QMainWindow):
             quiet = dialog.get_quiet()
             vfd_cfg = dialog.get_vfd_config()
             gui = dialog.get_gui()                  # ← NUEVO
-##            save_config(selected, quiet=quiet, vfd=vfd_cfg)
             save_config(selected, quiet=quiet, vfd=vfd_cfg, gui=gui)
 
             # Reconectar VFD en caliente
@@ -500,17 +495,6 @@ class MainWindow(QMainWindow):
                         self._ensure_not_typing()
                         fn()
                         return
-##        ...
-##    def unary(self, s):
-##        # v1.11.0: Si Flag 9 ON y es "inv", redirigir a CINV
-##        if self.flags_numeric[9] and s == "inv":
-##            pymath = self.pymodules.get("PyMATH")
-##            if pymath is not None:
-##                fn = pymath.functions().get("CINV")
-##                if fn is not None:
-##                    self._ensure_not_typing()
-##                    fn()
-##                    return
         try:
             if self.typing:
                 try:
