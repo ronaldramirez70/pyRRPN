@@ -494,6 +494,7 @@ class MainWindow(QMainWindow):
             if pymath is not None:
                 fn = pymath.functions().get("CINV")
                 if fn is not None:
+                    self._ensure_not_typing()
                     fn()
                     return
         try:
