@@ -1,19 +1,19 @@
 class Stack:
 
     def __init__(self):
+            self.X = 0.0
+            self.Y = 0.0
+            self.Z = 0.0
+            self.T = 0.0
+            self.lastx = 0.0
+            self.lift_enabled = True
 
-        self.X = 0.0
-        self.Y = 0.0
-        self.Z = 0.0
-        self.T = 0.0
-
-        self.lastx = 0.0
 
     @property
     def items(self):
         """Vista de la pila: [X, Y, Z, T]."""
         return [self.X, self.Y, self.Z, self.T]
-
+    
     # =====================================================
     # PUSH (STACK LIFT)
     # =====================================================
@@ -29,21 +29,23 @@ class Stack:
                 value = float(value)
             except (ValueError, TypeError):
                 return
-        self.T = self.Z
-        self.Z = self.Y
-        self.Y = self.X
+        if self.lift_enabled:
+            self.T = self.Z
+            self.Z = self.Y
+            self.Y = self.X
         self.X = value
+        self.lift_enabled = True
 
     # =====================================================
     # ENTER
     # =====================================================
 
     def enter(self):
-        """ENTER: duplica X en Y (stack lift sin pushear valor nuevo)."""
+        """ENTER: duplica X en Y y desactiva el stack lift para el siguiente push."""
         self.T = self.Z
         self.Z = self.Y
         self.Y = self.X
-        # X queda igual
+        self.lift_enabled = False
 
     # =====================================================
     # BINARIO
