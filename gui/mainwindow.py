@@ -1149,19 +1149,56 @@ class MainWindow(QMainWindow):
         self._show_program_result(result)
         return True
 
+##    def _handle_sst(self):
+##        self._log(f"_handle_sst: flag_prgm={self.flag_prgm}, pc={self.program.pc if self.program else 'None'}")
+##        if self.program is None:
+##            return
+##        if self.flag_prgm:
+##            if self.program.size > 0:
+##                self.program.pc = (self.program.pc + 1) % self.program.size
+##            self._log(f"_handle_sst PRGM: pc={self.program.pc}")
+##            self._show_program_line()
+##            return
+##            self.program.pc = min(self.program.pc + 1, self.program.size - 1)
+##            self._log(f"_handle_sst PRGM: pc={self.program.pc}")
+##            self._show_program_line()
+##            return
+##        self.vm_context.alpha_buffer = self.alpha_buffer
+##        prev_executing = self.vm_context.executing
+##        self.vm_context.executing = True
+##        try:
+##            result = self.program.step(self.vm_context)
+##        finally:
+##            self.vm_context.executing = prev_executing
+##        self.alpha_buffer = self.vm_context.alpha_buffer
+##        self._show_program_result(result)
+##
+##    def _handle_bst(self):
+##        """BST: retrocede PC sin ejecutar. En PRGM, muestra la instrucción."""
+##        if self.program is None:
+##            return
+##        if self.flag_prgm:
+##            if self.program.size > 0:
+##                self.program.pc = (self.program.pc - 1) % self.program.size
+##            self._show_program_line()
+##            return
+##            # v1.4.2: en PRGM, BST retrocede pc y muestra la instrucción
+##            self.program.pc = max(0, self.program.pc - 1)
+##            self._show_program_line()
+##            return
+##        self.program.pc = max(0, self.program.pc - 1)
+##        self.refresh()
+
     def _handle_sst(self):
         self._log(f"_handle_sst: flag_prgm={self.flag_prgm}, pc={self.program.pc if self.program else 'None'}")
         if self.program is None:
             return
         if self.flag_prgm:
-            self.program.pc = min(self.program.pc + 1, self.program.size - 1)
+            if self.program.size > 0:
+                self.program.pc = (self.program.pc + 1) % self.program.size
             self._log(f"_handle_sst PRGM: pc={self.program.pc}")
             self._show_program_line()
             return
-##        self.vm_context.alpha_buffer = self.alpha_buffer
-##        result = self.program.step(self.vm_context)
-##        self.alpha_buffer = self.vm_context.alpha_buffer
-##        self._show_program_result(result)
         self.vm_context.alpha_buffer = self.alpha_buffer
         prev_executing = self.vm_context.executing
         self.vm_context.executing = True
@@ -1177,13 +1214,12 @@ class MainWindow(QMainWindow):
         if self.program is None:
             return
         if self.flag_prgm:
-            # v1.4.2: en PRGM, BST retrocede pc y muestra la instrucción
-            self.program.pc = max(0, self.program.pc - 1)
+            if self.program.size > 0:
+                self.program.pc = (self.program.pc - 1) % self.program.size
             self._show_program_line()
             return
         self.program.pc = max(0, self.program.pc - 1)
         self.refresh()
-
     def _handle_lbl(self, label: str):
         """LBL nn: graba si PRGM; salta si no."""
         if self._append_if_prgm(Op.LBL, label):
@@ -2390,15 +2426,38 @@ class MainWindow(QMainWindow):
         if self.flag_prgm and self.flag_shift and key_id == "tecla33":
             self._handle_sto_lbl_prgm()
             return
+##        # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
+##        if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
+##            prgm_action = self.keymap[key_id].get("prgm")
+##            self._log(f"PRGM dispatch: key={key_id}, action={prgm_action}")
+##            if callable(prgm_action):
+##                prgm_action()
+##                if key_id != "tecla35":
+##                    self.refresh()
+##                return
         # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
         if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
-            prgm_action = self.keymap[key_id].get("prgm")
-            self._log(f"PRGM dispatch: key={key_id}, action={prgm_action}")
+            if self.flag_shift and key_id == "tecla31":
+                self.flag_shift = False
+                self.refresh()
+                return
+            if self.flag_shift:
+                prgm_action = self.keymap[key_id].get("prgm_shift")
+                if prgm_action is None and key_id == "tecla35":
+                    prgm_action = self._handle_bst
+            else:
+                prgm_action = self.keymap[key_id].get("prgm")
+            self._log(f"PRGM dispatch: key={key_id}, shift={self.flag_shift}, action={prgm_action}")
             if callable(prgm_action):
+                was_shift = self.flag_shift
+                self.flag_shift = False
                 prgm_action()
                 if key_id != "tecla35":
                     self.refresh()
+                elif was_shift:
+                    self.refresh_annunciators()
                 return
+            
         # Fase 16.7: captura de label alfabético (ANTES del pending)
         if self._pending_lbl_alpha is not None:
             if key_id == "tecla41":
