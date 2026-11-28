@@ -408,7 +408,7 @@ La Small Key **`CZ`** conmuta `Flag 9` (annunciator `Z`). En ejecución de progr
 | Contexto | Flag 9 (`CZ`) | Teclas `+`, `-`, `*`, `/`, `1/X` | Pila (`X`/`Y`) | `R00`/`R01` (`U`/`V`) | Display |
 |---|---|---|---|---|---|
 | **Programa** (`R/S` / `SST`) | Cualquiera | Flujo de programa | `X=Re, Y=Im` | No se tocan | Normal |
-| **Teclado** | **ON** | Redirige a `C+`, `C-`, `C*`, `C/`, `CINV` | `X=Re, Y=Im` | No se tocan | Normal |
+| **Teclado** | **ON** | `+`, `-`, `*`, `/`, `1/X`, `SIN`, `COS`, `TAN`, `E^X`, `LN`, `LOG`, `Y^X` → `C+`, `C-`, `C*`, `C/`, `CINV`, `SINZ`, `COSZ`, `TANZ`, `EZ`, `LNZ`, `LOGZ`, `ZW` | `X=Re, Y=Im` | No se tocan | Normal |
 | **Teclado** | **OFF** | Reales (`+`, `-`, `*`, `/`, `1/X`) | `X=Re, Y=Im` (vía `XEQ`) | `R00=U, R01=V` | `U=…` → `R/S` → `V=…` → `R/S` → `X` |
 
 ### Funciones cubiertas (`MATH_PAC_FUNCTIONS`, 19)
