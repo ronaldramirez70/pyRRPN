@@ -624,12 +624,12 @@ class MainWindow(QMainWindow):
             else:
                 # Sin 'e' → negar mantisa (siempre, sin límite de dígitos)
                 val = float(self.entry) if self.entry not in ("", "-") else 0.0
-                self._log(f"chs() typing: entry={self.entry}, val={val}")
                 self.stack.lastx = val
                 if self.entry.startswith("-"):
                     self.entry = self.entry[1:]           # quitar '-' (siempre entra)
                 else:
                     self.entry = "-" + self.entry         # v1.4.14: siempre agrega '-'
+                self._log(f"chs() typing: {val} -> entry={self.entry}")
             self._set_display(self.entry)   # aplica a ambas ramas (exp y mantisa)
         else:
             self._log(f"chs() X: X={self.stack.X}")
