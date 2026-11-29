@@ -480,12 +480,6 @@ class MainWindow(QMainWindow):
     # =====================================================
 
     # v1.11.0: Redireccionamiento de teclado complejo (Flag 9 ON)
-##    COMPLEX_KEY_OPS = {
-##        "+":   "C+",
-##        "-":   "C-",
-##        "*":   "C*",
-##        "/":   "C/",
-##    }
     COMPLEX_KEY_OPS = _COMPLEX_KEY_OPS
 
     def op(self, s):
@@ -513,121 +507,10 @@ class MainWindow(QMainWindow):
     # UNARY OPERATIONS
     # =====================================================
     
-##    COMPLEX_UNARY_OPS = {
-##            "inv": "CINV",
-##            "sin": "SINZ",
-##            "cos": "COSZ",
-##            "tan": "TANZ",
-##            "exp": "EZ",
-##            "ln": "LNZ",
-##            "log": "LOGZ",
-##        }
+
     COMPLEX_UNARY_OPS = _COMPLEX_UNARY_OPS
     
-##    def unary(self, s):
-##        if self.flags_numeric[9]:
-##            cname = self.COMPLEX_UNARY_OPS.get(s)
-##            if cname is not None:
-##                pymath = self.pymodules.get("PyMATH")
-##                if pymath is not None:
-##                    fn = pymath.functions().get(cname)
-##                    if fn is not None:
-##                        self._ensure_not_typing()
-##                        fn()
-##                        return
-##        try:
-##            if self.typing:
-##                try:
-##                    x = float(self.entry)
-##                except ValueError:
-##                    self._log(f"unary({s}): entry inválido '{self.entry}', ignorado")
-##                    self._clear_entry()
-##                    self.refresh()
-##                    return
-##            else:
-##                x = self.stack.X
-##
-##            # v1.4.2: no-op silencioso si X es string (HP-41C fiel)
-##            if isinstance(x, str):
-##                self._log(f"unary({s}): X es string '{x}', no-op")
-##                self._clear_entry()
-##                self.refresh()
-##                return
-##
-##            if s == "sin":
-##                x = self.to_radians(x)
-##                result = math.sin(x)
-##            elif s == "cos":
-##                x = self.to_radians(x)
-##                result = math.cos(x)
-##            elif s == "tan":
-##                x = self.to_radians(x)
-##                result = math.tan(x)
-##
-##            elif s == "inv":
-##                if x == 0:
-##                    result = float("inf")
-##                elif not isinstance(x, (int, float)):
-##                    result = float("nan")
-##                else:
-##                    result = 1 / x
-##            elif s == "log":
-##                if x <= 0:
-##                    result = float("nan")
-##                else:
-##                    result = math.log10(x)
-##            elif s == "ln":
-##                if x <= 0:
-##                    result = float("nan")
-##                else:
-##                    result = math.log(x)
-##            elif s == "sqrt":
-##                if x < 0:
-##                    result = float("nan")
-##                else:
-##                    result = math.sqrt(x)
-##            elif s == "square":
-##                result = x * x
-##            elif s == "exp10":
-##                result = 10 ** x
-##            elif s == "exp":
-##                result = math.exp(x)
-##            elif s == "abs":
-##                result = abs(x)
-##            elif s == "int":
-##                result = float(int(x))
-##            elif s == "frc":
-##                result = x - float(int(x))
-##            elif s == "sign":
-##                result = (x > 0) - (x < 0)
-##            elif s == "round":
-##                result = round(x)
-##            elif s == "fact":
-##                if x >= 0 and x == int(x):
-##                    result = float(math.factorial(int(x)))
-##                else:
-##                    result = float("nan")
-##            elif s == "asin":
-##                if -1 <= x <= 1:
-##                    result = math.asin(x)
-##                else:
-##                    result = float("nan")
-##            elif s == "acos":
-##                if -1 <= x <= 1:
-##                    result = math.acos(x)
-##                else:
-##                    result = float("nan")
-##            elif s == "atan":
-##                result = math.atan(x)
-##            else:
-##                return
-##
-##            self.stack.lastx = self.stack.X
-##            self.stack.X = result
-##            self._clear_entry()
-##        except Exception as e:
-##            print("ERROR UNARY:", e)
-##        self.refresh()
+
     def unary(self, s):
         if self.flags_numeric[9]:
             cname = self.COMPLEX_UNARY_OPS.get(s)
@@ -765,27 +648,6 @@ class MainWindow(QMainWindow):
     # FASE 20.1 — CATALOG 1: PROGRAMAS
     # =====================================================
 
-##    def catalog_programs(self):
-##        programs_dir = self._ensure_programs_dir()
-##        prgms = sorted(programs_dir.glob("*.prgm"))
-##        items = []
-##        for path in prgms:
-##            try:
-##                n = path.read_text(encoding="utf-8").count('"op"')
-##            except OSError:
-##                n = -1
-##            items.append(f"{path.name} ({n})")
-##        self._catalog_print_all("Programas", items)
-##        self._start_catalog("Programas", items)
-
-##    def catalog_extensions(self):
-##        items = []
-##        for name, mod in self.pymodules.items():
-##            funcs = self.pymodule_catalog.get(name, [])
-##            items.append(f"{name} ({len(funcs)})")
-##        self._catalog_print_all("Extensiones", items)
-##        self._start_catalog("Extensiones", items)
-
     def catalog_pymodules(self):
         print("PyModules cargados:")
         for name, mod in self.pymodules.items():
@@ -815,15 +677,6 @@ class MainWindow(QMainWindow):
             )
             print(f"Regs:     {regs}")
 
-##    def catalog_standard_functions(self):
-##        exclude = {
-##            "CATALOG", "CATALOG 1", "CATALOG 2", "CATALOG 3",
-##            "CATALOG 4", "CATALOG 5",
-##        }
-##        items = sorted(k for k in self.xeq_registry.keys() if k not in exclude)
-##        self._catalog_print_all("Funciones estándar", items)
-##        self._start_catalog("Funciones estándar", items)
-
     def catalog_programs(self):
         items = build_programs_catalog(self._ensure_programs_dir())
         self._catalog_print_all("Programas", items)
@@ -852,59 +705,9 @@ class MainWindow(QMainWindow):
 
     # =====================================================
     # FASE 20.3 — CATALOG 2: REGISTROS
-    # =====================================================
-##    def catalog_registers(self):
-##        items = []
-##        for k in sorted(self.registers, key=lambda k: (isinstance(k, str), str(k))):
-##            items.append(f"{k!s:>2} = {self.registers[k]!r}")
-##        self._catalog_print_all("Registros", items)
-##        self._start_catalog("Registros", items)
-
-    # =====================================================
     # FASE 20.3 — CATALOG 3: FLAGS ACTIVOS
-    # =====================================================
-##    def catalog_flags(self):
-##        items = [f"{i:02d}" for i in range(56) if self.flags_numeric.get(i, False)]
-##        self._catalog_print_all("Flags activos", items)
-##        self._start_catalog("Flags activos", items)
-
-    # =====================================================
     # FASE 20.4 — PERSISTENCIA DE FLAGS 00-10
     # =====================================================
-##    def _load_flags(self):
-##        """Carga flags 00-10 desde config/flags.json si existe."""
-##        try:
-##            text = self._flags_path.read_text(encoding="utf-8")
-##        except (FileNotFoundError, OSError):
-##            return
-##        try:
-##            import json
-##            data = json.loads(text)
-##        except (ValueError, TypeError):
-##            return
-##        flags = data.get("flags", {})
-##        if not isinstance(flags, dict):
-##            return
-##        for i in range(11):
-##            key = f"{i:02d}"
-##            if key in flags:
-##                self.flags_numeric[i] = bool(flags[key])
-##
-##    def _save_flags(self):
-##        """Guarda flags 00-10 en config/flags.json (crea dir si falta)."""
-##        import json
-##        self._flags_path.parent.mkdir(parents=True, exist_ok=True)
-##        data = {
-##            "version": 1,
-##            "flags": {f"{i:02d}": bool(self.flags_numeric.get(i, False)) for i in range(11)},
-##        }
-##        try:
-##            self._flags_path.write_text(
-##                json.dumps(data, ensure_ascii=False, indent=2),
-##                encoding="utf-8",
-##            )
-##        except OSError as exc:
-##            self._log(f"FLAGS: no se pudo guardar: {exc}")
     def _load_flags(self):
         load_numeric_flags(self._flags_path, self.flags_numeric)
 
@@ -1711,12 +1514,7 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, "Error", f"Archivo inválido: {exc}")
 
-##    def _handle_unary_prgm(self, op_name: str):
-##        """Graba Op.UNARY con op_name en PRGM."""
-##        if not self._append_if_prgm(Op.UNARY, op_name):
-##            self.unary(op_name)
-##        else:
-##            self.refresh()
+
     def _handle_unary_prgm(self, op_name: str):
         """Graba Op.UNARY con op_name en PRGM."""
         if self._is_prgm() and self.typing:
@@ -2474,32 +2272,6 @@ class MainWindow(QMainWindow):
         action = self.keymap[key_id].get("shift")
         if callable(action):
             action()
-
-##    def handle_alpha(self, key_id):
-##        if key_id not in self.keymap:
-##            return
-##        if self.flag_shift:
-##            value = self.keymap[key_id].get("alpha_shift")
-##            self.flag_shift = False
-##            if value is None:
-##                value = self.keymap[key_id].get("alpha")
-##        else:
-##            value = self.keymap[key_id].get("alpha")
-##        if value is None:
-##            return
-##        # Caso callable (ej. tecla44 ← con "alpha": win.backspace)
-##        if callable(value):
-##            value()
-##            self.refresh()
-##            return
-##        # Caso string (letra normal)
-##        if value == "SPACE":
-##            value = " "
-##        self.entry += value
-##        self.typing = True
-##        self.flags_numeric[23] = True
-##        self.flags_numeric[22] = False
-##        self._set_display(self.entry)
 
     def xeq_sf(self):
         """XEQ SF nn: set flag. Usa pending de 2 dígitos."""
