@@ -973,15 +973,6 @@ class MainWindow(QMainWindow):
     def _handle_stop(self):
         self._append_if_prgm(Op.STOP)
 
-##    def _xeq_dispatch_vm(self, label, ctx):
-##        """Dispatcher inyectado a la VM. Delega al execute_xeq real.
-##
-##        El execute_xeq() actual usa self.entry + self.xeq_registry.
-##        Simulamos el estado de XEQ pendiente para reusarlo sin duplicar.
-##        """
-##        self.entry = label
-##        self.execute_xeq()
-
     def _unary_dispatch_vm(self, op: str, ctx):
         """Dispatcher de operaciones unarias para la VM.
 
@@ -1016,7 +1007,7 @@ class MainWindow(QMainWindow):
 
     def _on_vm_display(self, msg: str):
         self._set_display(msg)
-        self._push_vfd(msg)
+        #self._push_vfd(msg)
 
     def _set_display(self, text: str):
         """Setea el display y lo manda a la VFD (si hay)."""
@@ -1060,7 +1051,7 @@ class MainWindow(QMainWindow):
         """Muestra el resultado de step/run en el display."""
         if result.status == "completed":
             self._set_display("DONE")
-            self._push_vfd("DONE")                          # ← agregar
+            #self._push_vfd("DONE")                          # ← agregar
             self.run_mode = False
             self.output_state = {"status": "completed", "values": [], "index": 0}
         elif result.status == "halted":
@@ -1068,26 +1059,26 @@ class MainWindow(QMainWindow):
             r_x = self.registers.get('X')
             if result.message and result.message.startswith("VIEW"):
                 self._set_display(result.message)
-                self._push_vfd(result.message)              # ← agregar
+                #self._push_vfd(result.message)              # ← agregar
             elif isinstance(r_x, str) and r_x:
                 self._set_display(r_x)
-                self._push_vfd(r_x)                         # ← agregar
+                #self._push_vfd(r_x)                         # ← agregar
             elif isinstance(x, str):
                 self._set_display(x)
-                self._push_vfd(x)                           # ← agregar
+                #self._push_vfd(x)                           # ← agregar
             elif isinstance(x, (int, float)) and x != 0:
                 text = self.format_number(x)
                 self._set_display(text)
-                self._push_vfd(text)                        # ← agregar
+                #self._push_vfd(text)                        # ← agregar
             else:
                 self._set_display("HALT")
-                self._push_vfd("HALT")                      # ← agregar
+                #self._push_vfd("HALT")                      # ← agregar
             self.run_mode = False
             self.output_state = {"status": "halted", "values": [], "index": 0}
         elif result.status == "prompt":
             msg = result.message or "PROMPT"
             self._set_display(msg)
-            self._push_vfd(msg)
+            #self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {
                 "status": "prompt",
@@ -1098,18 +1089,18 @@ class MainWindow(QMainWindow):
         elif result.status == "pse":
             msg = result.message or "PSE"
             self._set_display(msg)
-            self._push_vfd(msg)
+            #self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {"status": "pse", "values": [], "index": 0}
         elif result.error or result.status == "error":
             err_text = f"ERR: {result.error or 'error'}"
             self._set_display(err_text)
-            self._push_vfd(err_text)
+            #self._push_vfd(err_text)
             self.run_mode = False
             self.output_state = {"status": "error", "values": [], "index": 0}
         elif result.status == "ok" and result.message:
             self._set_display(result.message)
-            self._push_vfd(result.message)                  # ← agregar
+            #self._push_vfd(result.message)                  # ← agregar
 
 
     def _show_program_line(self):
@@ -1302,7 +1293,7 @@ class MainWindow(QMainWindow):
             value = 0.0
         text = value if isinstance(value, str) else self.format_number(value)
         self._set_display(text)
-        self._push_vfd(text)          # ← agregar
+        #self._push_vfd(text)          # ← agregar
         self._log(f"VIEW {name} = {value!r}")
 
     def xeq_cla(self):
@@ -1650,37 +1641,19 @@ class MainWindow(QMainWindow):
     # =====================================================
     # XEQ
     # =====================================================
-##    def execute_xeq(self):
-##        label = self.entry.strip().upper()
-##        if not label:
-##            return
-##        # v1.4.3: funciones de módulos externos → error claro
-##        if label in MODULE_FUNCTIONS:
-##            module = MODULE_FUNCTIONS[label]
-##            raise ValueError(
-##                f"{label}: módulo externo ({module}), no implementado. "
-##                f"El programa requiere el módulo."
-##            )
-##        # v1.4.3-fix: commitear entry numérico pendiente antes de XEQ (semántica HP-41C)
-##        # (ej. "255 XEQ HEXDEC" → pushea 255.0 al stack antes de ejecutar)
-##        if self.typing and self.entry not in ["", "-"]:
-##            try:
-##                self.stack.push(float(self.entry))
-##                self._log(f"execute_xeq: pusheado entry '{self.entry}' → X={self.stack.X}")
-##            except ValueError:
-##                pass   # si no es numérico, es el label de XEQ (no pushear)
-##        self.entry = ""
-##        self.pending = None
-##        self.flag_alpha = False
+##    def _xeq_dispatch_vm(self, label, ctx):
+##        """Dispatcher inyectado a la VM."""
+##        self._execute_xeq_label(label)
+##
+##    def _execute_xeq_label(self, label: str):
 ##        if self.flag_prgm and self.program is not None:
 ##            self.program.append(Instruction(Op.XEQ, label))
 ##            self._log(f"PRGM: grabado XEQ {label}")
 ##        elif self.program is not None:
-##            # Fase 19.2: buscar label en el programa primero
 ##            idx = self.program.find_label(label)
 ##            if idx is not None:
 ##                self._log(f"XEQ {label}: label en programa (pc={idx})")
-##                self.program._halted = False   # Fase 19.3: resetear halted
+##                self.program._halted = False
 ##                self.program.pc = idx
 ##                self.run_mode = True
 ##                self._sync_vm_context_in()
@@ -1688,8 +1661,7 @@ class MainWindow(QMainWindow):
 ##                self._sync_vm_context_out()
 ##                self._show_program_result(result)
 ##                return
-##
-##            elif label in self.xeq_registry:
+##            if label in self.xeq_registry:
 ##                print(f"XEQ {label}")
 ##                self.xeq_registry[label]()
 ##            else:
@@ -1703,6 +1675,27 @@ class MainWindow(QMainWindow):
 ##        any_pending = any(mod.is_pending() for mod in self.pymodules.values())
 ##        if self.pending is None and not any_pending:
 ##            self.refresh()
+
+##    def execute_xeq(self):
+##        label = self.entry.strip().upper()
+##        if not label:
+##            return
+##        if label in MODULE_FUNCTIONS:
+##            module = MODULE_FUNCTIONS[label]
+##            raise ValueError(
+##                f"{label}: módulo externo ({module}), no implementado. "
+##                f"El programa requiere el módulo."
+##            )
+##        if self.typing and self.entry not in ["", "-"]:
+##            try:
+##                self.stack.push(float(self.entry))
+##                self._log(f"execute_xeq: pusheado entry '{self.entry}' → X={self.stack.X}")
+##            except ValueError:
+##                pass
+##        self.entry = ""
+##        self.pending = None
+##        self.flag_alpha = False
+##        self._execute_xeq_label(label)
 
     def _xeq_dispatch_vm(self, label, ctx):
         """Dispatcher inyectado a la VM."""
@@ -1942,7 +1935,7 @@ class MainWindow(QMainWindow):
             else:
                 text = self.format_number(self.stack.X)
                 self._set_display(text[:12])       # resultado final: truncar a 12
-        self._push_vfd(text)                  # ← usar la variable local
+        #self._push_vfd(text)                  # ← usar la variable local
         self.refresh_annunciators()
 
     # =====================================================
