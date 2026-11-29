@@ -419,26 +419,6 @@ class MainWindow(QMainWindow):
             print("ERROR OP:", e)
         self.refresh()
         
-##        # v1.11.0: Si Flag 9 ON, redirigir a operaciones complejas
-##        if self.flags_numeric[9]:
-##            cname = self.COMPLEX_KEY_OPS.get(s)
-##            if cname is not None:
-##                pymath = self.pymodules.get("PyMATH")
-##                if pymath is not None:
-##                    fn = pymath.functions().get(cname)
-##                    if fn is not None:
-##                        self._ensure_not_typing()  # Volcar entry a pila
-##                        fn()
-##                        return
-##
-##        # Código original sin cambios
-##        self._ensure_not_typing()
-##        try:
-##            self.stack.binary_op(OPERATORS[s])
-##        except Exception as e:
-##            print("ERROR OP:", e)
-##        self.refresh()
-
     # =====================================================
     # UNARY OPERATIONS
     # =====================================================
@@ -448,16 +428,6 @@ class MainWindow(QMainWindow):
     def unary(self, s):
         if self._dispatch_pymath(self.COMPLEX_UNARY_OPS.get(s)):
             return
-##        if self.flags_numeric[9]:
-##            cname = self.COMPLEX_UNARY_OPS.get(s)
-##            if cname is not None:
-##                pymath = self.pymodules.get("PyMATH")
-##                if pymath is not None:
-##                    fn = pymath.functions().get(cname)
-##                    if fn is not None:
-##                        self._ensure_not_typing()
-##                        fn()
-##                        return
         try:
             if self.typing:
                 try:
@@ -1545,9 +1515,6 @@ class MainWindow(QMainWindow):
                 self.flags_numeric[digit] = False
                 if digit in (42, 43):
                     self._sync_angle_from_flags()
-##                if digit in (42, 43):
-##                    if not self.flags_numeric.get(42, False) and not self.flags_numeric.get(43, False):
-##                        self.angle_mode = "DEG"
                     # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
@@ -1767,14 +1734,6 @@ class MainWindow(QMainWindow):
     def power(self):
         if self._dispatch_pymath("ZW"):
             return
-##        if self.flags_numeric[9]:
-##            pymath = self.pymodules.get("PyMATH")
-##            if pymath is not None:
-##                fn = pymath.functions().get("ZW")
-##                if fn is not None:
-##                    self._ensure_not_typing()
-##                    fn()
-##                    return
         self._ensure_not_typing()
         self.stack.binary_op(OPERATORS["pow"])
         self.refresh()
@@ -1829,24 +1788,6 @@ class MainWindow(QMainWindow):
          self._sync_angle_from_flags()
          self.refresh()
          
-##    def set_deg(self):
-##        self.flags_numeric[42] = False
-##        self.flags_numeric[43] = False
-##        self.angle_mode = "DEG"
-##        self.refresh()
-##
-##    def set_rad(self):
-##        self.flags_numeric[42] = False
-##        self.flags_numeric[43] = True
-##        self.angle_mode = "RAD"
-##        self.refresh()
-##
-##    def set_grad(self):
-##        self.flags_numeric[42] = True
-##        self.flags_numeric[43] = False
-##        self.angle_mode = "GRAD"
-##        self.refresh()
-
     # =====================================================
     # FORMAT
     # =====================================================
