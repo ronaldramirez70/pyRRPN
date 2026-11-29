@@ -17,7 +17,6 @@ from core.program import Instruction, Op, Program, VMContext, save_program, load
 from core.stats import StatsBlock
 from typing import Optional
 from gui.assets import bmp
-from gui.input_controller import InputController
 from gui.input_controller import (
     Backspace,
     ClearEntry,
@@ -296,6 +295,7 @@ class MainWindow(QMainWindow):
     catalog_active = _state_prop("catalog_active")
     catalog_index = _state_prop("catalog_index")
     catalog_list = _state_prop("catalog_list")
+    catalog_title = _state_prop("catalog_title")
     flag_prgm = _state_prop("flag_prgm")
     flag_alpha = _state_prop("flag_alpha")
     flag_shift = _state_prop("flag_shift")
