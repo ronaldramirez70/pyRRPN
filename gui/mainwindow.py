@@ -389,51 +389,12 @@ class MainWindow(QMainWindow):
     def input_digit(self, d):
         self._apply_actions(self.input_controller.input_digit(d))
 
-##    def input_digit(self, d):
-##        if not self.typing:
-##            self.entry = ""
-##            self.typing = True
-##
-##        if "e" in self.entry.lower():
-##            mant, exp = self.entry.lower().split("e", 1)   # ← ya tiene maxsplit=1 ✅
-##            exp_digits = exp.lstrip("-")
-##            if len(exp_digits) >= 2:
-##                self._log(f"input_digit: exponente lleno (2 dígitos), ignoro '{d}'")
-##                return
-##        else:
-##            # Sin exponente: máximo 10 dígitos significativos (HP-41C)
-##            ndigits = sum(c.isdigit() for c in self.entry)
-##            if ndigits >= 10:
-##                self._log(f"input_digit: mantisa llena (10 dígitos), ignoro '{d}'")
-##                return
-##        self.entry += d
-##        self.flags_numeric[22] = True
-##        self.flags_numeric[23] = False
-##        self._log(f"input_digit({d}): entry={self.entry}, typing={self.typing}")
-##        if "e" in self.entry.lower():
-##            mant, exp = self.entry.lower().split("e", 1)   # ← AGREGAR maxsplit=1
-##            self._set_display(f"{mant}   {exp}")
-##        else:
-##            self._set_display(self.entry)
+
 
     def input_decimal(self):
         self._apply_actions(self.input_controller.input_decimal())
 
-##    def input_decimal(self):
-##        if not self.typing:
-##            self.entry = "0"
-##            self.typing = True
-##        if "." in self.entry:
-##            return
-##        if "e" in self.entry.lower():
-##            return
-##        # v1.4.12: no permitir punto si ya hay 10 dígitos
-##        ndigits = sum(c.isdigit() for c in self.entry)
-##        if ndigits >= 10:
-##            self._log(f"input_decimal: mantisa llena (10 dígitos), ignoro '.'")
-##            return
-##        self.entry += "."
-##        self._set_display(self.entry)
+
 
     # =====================================================
     # ENTER
@@ -655,69 +616,11 @@ class MainWindow(QMainWindow):
     def chs(self):
         self._apply_actions(self.input_controller.chs())
 
-##    def chs(self):
-##        if self.typing:
-##            # v1.4.8: si entry tiene 'e', negar el EXPONENTE (no la mantisa)
-##            if "e" in self.entry.lower():
-##             # v1.4.15: actualizar lastx con el valor antes del cambio de signo (HP-41C)
-##                try:
-##                    self.stack.lastx = float(self.entry)
-##                except ValueError:
-##                    pass   # entry inválido (ej. "1e-", "1e")
-##                parts = self.entry.lower().split("e", 1)
-##                mant = parts[0]
-##                exp = parts[1] if len(parts) > 1 else ""
-##                # v1.4.10: limitar exp a 2 dígitos
-##                exp_digits = exp.lstrip("-")
-##                if len(exp_digits) > 2:
-##                    exp_digits = exp_digits[:2]
-##                    exp = ("-" if exp.startswith("-") else "") + exp_digits
-##                if exp == "":
-##                    self.entry = f"{mant}e-"
-##                elif exp.startswith("-"):
-##                    self.entry = f"{mant}e{exp[1:]}"
-##                else:
-##                    self.entry = f"{mant}e-{exp}"
-##                self._log(f"chs() typing (exponente): entry={self.entry}")
-##            else:
-##                # Sin 'e' → negar mantisa (siempre, sin límite de dígitos)
-##                val = float(self.entry) if self.entry not in ("", "-") else 0.0
-##                self.stack.lastx = val
-##                if self.entry.startswith("-"):
-##                    self.entry = self.entry[1:]           # quitar '-' (siempre entra)
-##                else:
-##                    self.entry = "-" + self.entry         # v1.4.14: siempre agrega '-'
-##                self._log(f"chs() typing: {val} -> entry={self.entry}")
-##            self._set_display(self.entry)   # aplica a ambas ramas (exp y mantisa)
-##        else:
-##            self._log(f"chs() X: X={self.stack.X}")
-##            self.stack.lastx = self.stack.X
-##            self.stack.X = -self.stack.X
-##            self.refresh()
+
 
     def backspace(self):
         self._apply_actions(self.input_controller.backspace())
 
-##    def backspace(self):
-##        # Caso C: ALFA → borra 1 char de self.entry (buffer ALFA interactivo)
-##        if self.flag_alpha:
-##            self.entry = self.entry[:-1]
-##            self._log(f"backspace alpha: entry={self.entry!r}")
-##            self._set_display(self.entry)
-##            return
-##        # Caso B: tipeando → borra 1 char; si queda vacío, sale de typing
-##        if self.typing:
-##            self.entry = self.entry[:-1]
-##            if self.entry == "":
-##                # HP-41C pura: sale de typing, X original intacto
-##                self.typing = False
-##                self._log("backspace: entry vacío → salgo de typing (X original intacto)")
-##            else:
-##                self._log(f"backspace: entry={self.entry}")
-##            self.refresh()
-##            return
-##        # Caso A: modo normal sin typing → CLX (delegado a clear_x)
-##        self.clear_x()
 
     def clear_x(self):
         self.stack.lastx = self.stack.X
@@ -769,40 +672,7 @@ class MainWindow(QMainWindow):
     def _catalog_exit(self):
         self._apply_actions(self.input_controller.catalog_exit())
 
-##    def _start_catalog(self, title: str, items: list):
-##        if not items:
-##            self._set_display(f"CAT: {title} vacío")
-##            self.catalog_active = False
-##            return
-##        self.catalog_title = title
-##        self.catalog_list = list(items)
-##        self.catalog_index = 0
-##        self.catalog_active = True
-##        self._set_display(self.catalog_list[0])
-##        self.refresh_annunciators()
 
-##    def _catalog_next(self):
-##        if not self.catalog_active:
-##            return
-##        if self.catalog_index + 1 < len(self.catalog_list):
-##            self.catalog_index += 1
-##            self._set_display(self.catalog_list[self.catalog_index])
-##
-##    def _catalog_prev(self):
-##        if not self.catalog_active:
-##            return
-##        if self.catalog_index > 0:
-##            self.catalog_index -= 1
-##            self._set_display(self.catalog_list[self.catalog_index])
-##
-##    def _catalog_exit(self):
-##        if not self.catalog_active:
-##            return
-##        self.catalog_active = False
-##        self.catalog_list = []
-##        self.catalog_index = 0
-##        self.catalog_title = ""
-##        self._set_display(self.format_number(self.stack.X))
 
     def _catalog_print_all(self, title: str, items: list):
         """Modo legacy: imprime todo a consola (si quiet=False)."""
@@ -974,11 +844,6 @@ class MainWindow(QMainWindow):
         self.program.pc = self.program.size - 1
         self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
         return True
-
-##    def _clear_entry(self):
-##        """Limpia el entry y sale de typing."""
-##        self.entry = ""
-##        self.typing = False
 
     def _clear_entry(self):
         self.input_controller.clear_entry()
@@ -2163,45 +2028,6 @@ class MainWindow(QMainWindow):
     def eex(self):
         self._apply_actions(self.input_controller.eex())
 
-##    def eex(self):
-##        if "e" in self.entry.lower():
-##            return   # no-op silencioso
-##        self._log(f"EEX llamado, entry={self.entry}")
-##        if not self.typing:
-##            self.entry = "1"
-##
-##        if "e" in self.entry.lower():
-##            # Ya hay exponente, no hacer nada
-##            return
-##
-##        # v1.4.12: si el entry es entero (sin punto) y ya tiene >= 8 dígitos,
-##        # NO aceptar EEX (HP-41C: no hay lugar para el exponente)
-##        tiene_punto = "." in self.entry
-##        ndigits = sum(c.isdigit() for c in self.entry)
-##
-##        if not tiene_punto and ndigits >= 8:
-##            self._log(f"eex(): entrada entera con {ndigits} dígitos, EEX bloqueado")
-##            return   # no se agrega 'e', el entry queda igual
-##
-##        # v1.4.12: si tiene punto, truncar mantisa a 8 dígitos significativos
-##        if tiene_punto:
-##            digits_seen = 0
-##            truncated = ""
-##            for ch in self.entry:
-##                if ch.isdigit():
-##                    if digits_seen >= 8:
-##                        continue   # saltar dígitos de más
-##                    digits_seen += 1
-##                truncated += ch
-##            if truncated != self.entry:
-##                self._log(f"eex: mantisa truncada de '{self.entry}' a '{truncated}'")
-##                self.entry = truncated
-##
-##        self.entry += "e"
-##        self.typing = True
-##        mant = self.entry.split("e")[0]
-##        self._set_display(f"{mant}   --")
-
     def pi_key(self):
         self.stack.push(math.pi)
         self.refresh()
@@ -2241,24 +2067,6 @@ class MainWindow(QMainWindow):
             self._save_flags()
         self.refresh_annunciators()
         self._log(f"CZ: flag 9 = {self.flags_numeric[9]} (modo complejo)")
-
-##    def toggle_alpha(self):
-##        was_alpha = self.flag_alpha
-##        self.flag_alpha = not self.flag_alpha
-##        # Fase 16.3: si salimos de ALPHA en PRGM con entry, grabar Op.ALPHA_APPEND
-##        if self.flag_prgm and was_alpha and not self.flag_alpha and self.entry:
-##            if self.program is not None:
-##                self.program.append(Instruction(Op.ALPHA_APPEND, self.entry))
-##                self._log(f"PRGM: grabado ALPHA_APPEND '{self.entry}' (size={self.program.size})")
-##            self._clear_entry()
-##        if self.pending == "XEQ":
-##            if self.flag_alpha:
-##                self._set_display(f"XEQ {self.entry}_")
-##            else:
-##                self._set_display(f"XEQ {self.entry}")
-##        else:
-##            self.refresh()
-##        self.refresh_annunciators()
 
     def toggle_alpha(self):
         self._apply_actions(self.input_controller.toggle_alpha())
@@ -2534,48 +2342,6 @@ class MainWindow(QMainWindow):
                 if self.pending is None:
                     self.refresh()
 
-##    def press_key(self, key_id):
-##        self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
-##        # Fase 20.6: si estamos en CATALOG, R/S/SST/BST/CLX controlan el visor
-##        actions = self.input_controller.handle_catalog_key(key_id)
-##        if actions is not None:
-##            self._apply_actions(actions)
-##            return
-##
-##
-##        if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
-##            self.toggle_alpha()
-##            return
-##        
-##        actions = self.input_controller.handle_prgm_key(
-##            key_id,
-##            has_program=self.program is not None,
-##            program_size=self.program.size if self.program is not None else 0,
-##            program_pc=self.program.pc if self.program is not None else 0,
-##        )
-##        if actions is not None:
-##            self._apply_actions(actions)
-##            return
-##        # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
-##
-##            
-##        
-##        # Fase 16.7: captura de label alfabético (ANTES del pending)
-##        actions = self.input_controller.handle_pending_lbl_alpha_key(key_id)
-##        if actions is not None:
-##            self._apply_actions(actions)
-##            return
-##
-##        for name, mod in self.pymodules.items():
-##            if mod.is_pending():
-##                if mod.handle_pending_key(key_id, self.entry, self.typing):
-##                    self._clear_entry()
-##                    return
-##
-##        actions = self.input_controller.handle_pending_key(key_id)
-##        if actions is not None:
-##            self._apply_actions(actions)
-##            return
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
         actions = self.input_controller.handle_pre_pending_key(
@@ -2596,59 +2362,6 @@ class MainWindow(QMainWindow):
 
         self._apply_actions(self.input_controller.handle_post_pending_key(key_id))
         
-##        if self.pending == "LBL" and key_id == "teclaalpha":
-##            self.pending = None
-##            self.pending_digits = ""
-##            self._pending_lbl_alpha = ""
-##            self.flag_alpha = True
-##            self._set_display("LBL _")
-##            self.refresh_annunciators()
-##            return
-##
-##        digit_map = {
-##            "tecla52": "7", "tecla53": "8", "tecla54": "9",
-##            "tecla62": "4", "tecla63": "5", "tecla64": "6",
-##            "tecla72": "1", "tecla73": "2", "tecla74": "3",
-##            "tecla82": "0",
-##        }
-##
-##        if key_id in digit_map:
-##            self.pending_digits += digit_map[key_id]
-##            print(f"PENDING DIGIT: {self.pending_digits}")
-##            if len(self.pending_digits) < self.pending_required:
-##                self._set_display(f"{self.pending} {self.pending_digits} " + "_ " * (self.pending_required - len(self.pending_digits)))
-##                return
-##            digit = int(self.pending_digits)
-##            op = self.pending
-##            self.pending = None
-##            self.pending_digits = ""
-##            self.execute_pending(op, digit)
-##            self.refresh()
-##            return
-##        else:
-##            print(f"PENDING CANCELADO: {self.pending}")
-##            self.pending = None
-##            self.pending_digits = ""
-##            self.refresh()
-##            return
-##
-##
-##        actions = self.input_controller.handle_alpha_key(key_id)
-##        if actions is not None:
-##            self._apply_actions(actions)
-##            return
-##
-##        if self.flag_shift:
-##            self.handle_shift(key_id)
-##            self.flag_shift = False
-##            self.refresh()
-##            return
-##
-##        self.handle_normal(key_id)
-##        if self.pending is not None:
-##            return
-##        self.refresh()
-        
     def handle_normal(self, key_id):
         if key_id not in self.keymap:
             self._log(f"KEY NOT MAPPED: {key_id}")
@@ -2664,8 +2377,6 @@ class MainWindow(QMainWindow):
         action = self.keymap[key_id].get("shift")
         if callable(action):
             action()
-
-
 
     def handle_alpha(self, key_id):
         if key_id not in self.keymap:
