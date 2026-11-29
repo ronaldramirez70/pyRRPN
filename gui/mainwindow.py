@@ -405,12 +405,8 @@ class MainWindow(QMainWindow):
     def input_digit(self, d):
         self._apply_actions(self.input_controller.input_digit(d))
 
-
-
     def input_decimal(self):
         self._apply_actions(self.input_controller.input_decimal())
-
-
 
     # =====================================================
     # ENTER
@@ -463,17 +459,8 @@ class MainWindow(QMainWindow):
         self.display_mode = "ENG"
         self.refresh()
 
-##    def to_radians(self, x):
-##        if self.angle_mode == "DEG":
-##            return math.radians(x)
-##        elif self.angle_mode == "GRAD":
-##            return x * math.pi / 200
-##        return x
     def to_radians(self, x):
         return _to_radians(x, self.angle_mode)
-
-    
-    
 
     # =====================================================
     # BINARY OPERATIONS
@@ -506,11 +493,9 @@ class MainWindow(QMainWindow):
     # =====================================================
     # UNARY OPERATIONS
     # =====================================================
-    
-
+ 
     COMPLEX_UNARY_OPS = _COMPLEX_UNARY_OPS
-    
-
+ 
     def unary(self, s):
         if self.flags_numeric[9]:
             cname = self.COMPLEX_UNARY_OPS.get(s)
@@ -620,8 +605,6 @@ class MainWindow(QMainWindow):
     def _catalog_exit(self):
         self._apply_actions(self.input_controller.catalog_exit())
 
-
-
     def _catalog_print_all(self, title: str, items: list):
         """Modo legacy: imprime todo a consola (si quiet=False)."""
         if getattr(self, "quiet", False):
@@ -701,7 +684,6 @@ class MainWindow(QMainWindow):
         items = build_flags_catalog(self.flags_numeric)
         self._catalog_print_all("Flags activos", items)
         self._start_catalog("Flags activos", items)
-
 
     # =====================================================
     # FASE 20.3 — CATALOG 2: REGISTROS
@@ -891,7 +873,6 @@ class MainWindow(QMainWindow):
             self._show_program_line()
         else:
             self.refresh()
-
 
     def _handle_rs_program(self):
         # --- Diagnóstico de entrada ---------------------------------------
@@ -1647,11 +1628,9 @@ class MainWindow(QMainWindow):
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, "Error al cargar", f"Archivo inválido: {exc}")
 
-
     # =====================================================
     # PENDING OP
     # =====================================================
-
 
     def set_pending(self, op):
         self._ensure_not_typing()
@@ -1672,7 +1651,6 @@ class MainWindow(QMainWindow):
             self._set_display("SREG _ _")   # Fase 21
         else:
             self._set_display(f"{op} " + "_ " * self.pending_required)
-
 
     def execute_pending(self, op, digit):
         if op == "STO":
@@ -1841,7 +1819,6 @@ class MainWindow(QMainWindow):
             self._set_display(f"SREG {digit:02d}")
             self._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
         self._log(f"EXECUTE_PENDING({op}, {digit})")
-
 
     # =====================================================
     # XEQ
