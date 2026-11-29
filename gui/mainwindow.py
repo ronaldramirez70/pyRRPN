@@ -21,7 +21,10 @@ from gui.input_controller import InputController
 from gui.input_controller import (
     Backspace,
     ClearEntry,
+    ClearShift,
     ClearX,
+    DispatchNormalKey,
+    DispatchShiftKey,
     ExecutePendingOp,
     ExecuteXeq,
     InputController,
@@ -2522,35 +2525,60 @@ class MainWindow(QMainWindow):
                 self._show_program_line()
             elif isinstance(action, TogglePrgm):
                 self._handle_prgm_toggle()
+            elif isinstance(action, ClearShift):
+                self.input_controller.state.flag_shift = False
+            elif isinstance(action, DispatchShiftKey):
+                self.handle_shift(action.key_id)
+            elif isinstance(action, DispatchNormalKey):
+                self.handle_normal(action.key_id)
+                if self.pending is None:
+                    self.refresh()
 
+##    def press_key(self, key_id):
+##        self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
+##        # Fase 20.6: si estamos en CATALOG, R/S/SST/BST/CLX controlan el visor
+##        actions = self.input_controller.handle_catalog_key(key_id)
+##        if actions is not None:
+##            self._apply_actions(actions)
+##            return
+##
+##
+##        if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
+##            self.toggle_alpha()
+##            return
+##        
+##        actions = self.input_controller.handle_prgm_key(
+##            key_id,
+##            has_program=self.program is not None,
+##            program_size=self.program.size if self.program is not None else 0,
+##            program_pc=self.program.pc if self.program is not None else 0,
+##        )
+##        if actions is not None:
+##            self._apply_actions(actions)
+##            return
+##        # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
+##
+##            
+##        
+##        # Fase 16.7: captura de label alfabético (ANTES del pending)
+##        actions = self.input_controller.handle_pending_lbl_alpha_key(key_id)
+##        if actions is not None:
+##            self._apply_actions(actions)
+##            return
+##
+##        for name, mod in self.pymodules.items():
+##            if mod.is_pending():
+##                if mod.handle_pending_key(key_id, self.entry, self.typing):
+##                    self._clear_entry()
+##                    return
+##
+##        actions = self.input_controller.handle_pending_key(key_id)
+##        if actions is not None:
+##            self._apply_actions(actions)
+##            return
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
-        # Fase 20.6: si estamos en CATALOG, R/S/SST/BST/CLX controlan el visor
-        actions = self.input_controller.handle_catalog_key(key_id)
-        if actions is not None:
-            self._apply_actions(actions)
-            return
-##        if self.catalog_active:
-##            if key_id == "tecla84":                            # R/S → pausa (sin timer)
-##                self._log("CATALOG: R/S (pausa/reanuda, sin timer)")
-##                return
-##            if key_id == "tecla35" and not self.flag_shift:   # SST → avanzar
-##                self._catalog_next()
-##                return
-##            if key_id == "tecla35" and self.flag_shift:        # BST → retroceder
-##                self.flag_shift = False
-##                self._catalog_prev()
-##                return
-##            if key_id == "tecla44" and self.flag_shift:        # CLX → terminar
-##                self.flag_shift = False
-##                self._catalog_exit()
-##                return
-
-        if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
-            self.toggle_alpha()
-            return
-        
-        actions = self.input_controller.handle_prgm_key(
+        actions = self.input_controller.handle_pre_pending_key(
             key_id,
             has_program=self.program is not None,
             program_size=self.program.size if self.program is not None else 0,
@@ -2559,58 +2587,6 @@ class MainWindow(QMainWindow):
         if actions is not None:
             self._apply_actions(actions)
             return
-        # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
-##        if self.flag_prgm and self.flag_shift and key_id == "tecla33":
-##            self._handle_sto_lbl_prgm()
-##            return
-##        # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
-##        if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
-##            if self.flag_shift and key_id == "tecla31":
-##                self.flag_shift = False
-##                self.refresh()
-##                return
-##            if self.flag_shift:
-##                prgm_action = self.keymap[key_id].get("prgm_shift")
-##                if prgm_action is None and key_id == "tecla35":
-##                    prgm_action = self._handle_bst
-##            else:
-##                prgm_action = self.keymap[key_id].get("prgm")
-##            self._log(f"PRGM dispatch: key={key_id}, shift={self.flag_shift}, action={prgm_action}")
-##            if callable(prgm_action):
-##                was_shift = self.flag_shift
-##                self.flag_shift = False
-##                prgm_action()
-##                if key_id != "tecla35" and self.pending is None:
-##                    self.refresh()
-##                elif was_shift:
-##                    self.refresh_annunciators()
-##                return
-            
-        
-        # Fase 16.7: captura de label alfabético (ANTES del pending)
-        actions = self.input_controller.handle_pending_lbl_alpha_key(key_id)
-        if actions is not None:
-            self._apply_actions(actions)
-            return
-##        if self._pending_lbl_alpha is not None:
-##            if key_id in ("tecla41", "teclaalpha"):
-##                if self._pending_lbl_alpha:
-##                    if self.program is None:
-##                        self.program = Program()
-##                    self.program.append(Instruction(Op.LBL, self._pending_lbl_alpha))
-##                    self.program.pc = self.program.size - 1
-##                    self._log(f"PRGM: grabado LBL '{self._pending_lbl_alpha}' (size={self.program.size})")
-##                self._pending_lbl_alpha = None
-##                self.flag_alpha = False
-##                self.refresh()
-##                return
-##            if self.flag_alpha:
-##                value = self.keymap[key_id].get("alpha")
-##                if value:
-##                    self._pending_lbl_alpha += value
-##                    self._set_display(f"LBL {self._pending_lbl_alpha}_")
-##                self.refresh_annunciators()
-##                return
 
         for name, mod in self.pymodules.items():
             if mod.is_pending():
@@ -2618,113 +2594,60 @@ class MainWindow(QMainWindow):
                     self._clear_entry()
                     return
 
-        actions = self.input_controller.handle_pending_key(key_id)
-        if actions is not None:
-            self._apply_actions(actions)
-            return
-##        if self.pending is not None:
-##            if self.pending == "XEQ":
-##                if key_id == "tecla41" and not self.flag_alpha:
-##                    self.execute_xeq()
-##                    return
-##                if key_id == "teclaalpha":
-##                    if self.flag_alpha:
-##                        self.execute_xeq()
-##                    else:
-##                        self.toggle_alpha()
-##                    return
-##                if key_id == "tecla31":
-##                    if self.flag_alpha:
-##                        self.flag_shift = not self.flag_shift
-##                        self._set_display(f"XEQ {self.entry}_")
-##                        self.refresh_annunciators()
-##                        return
-##                    return
-##                if key_id == "tecla44":
-##                    if self.entry:
-##                        self.entry = self.entry[:-1]
-##                    self._set_display(f"XEQ {self.entry}_")
-##                    return
+        self._apply_actions(self.input_controller.handle_post_pending_key(key_id))
+        
+##        if self.pending == "LBL" and key_id == "teclaalpha":
+##            self.pending = None
+##            self.pending_digits = ""
+##            self._pending_lbl_alpha = ""
+##            self.flag_alpha = True
+##            self._set_display("LBL _")
+##            self.refresh_annunciators()
+##            return
 ##
-##                if self.flag_alpha:
-##                    if self.flag_shift:
-##                        value = self.keymap[key_id].get("alpha_shift")
-##                        self.flag_shift = False
-##                        if value is None:
-##                            value = self.keymap[key_id].get("alpha")
-##                    else:
-##                        value = self.keymap[key_id].get("alpha")
-##                    if value is not None:
-##                        if value == "SPACE":
-##                            value = " "
-##                        self.entry += value
-##                        self._set_display(f"XEQ {self.entry}_")
-##                        return
-##                print(f"XEQ CANCELADO")
-##                self.pending = None
-##                self.entry = ""
-##                self.refresh()
+##        digit_map = {
+##            "tecla52": "7", "tecla53": "8", "tecla54": "9",
+##            "tecla62": "4", "tecla63": "5", "tecla64": "6",
+##            "tecla72": "1", "tecla73": "2", "tecla74": "3",
+##            "tecla82": "0",
+##        }
+##
+##        if key_id in digit_map:
+##            self.pending_digits += digit_map[key_id]
+##            print(f"PENDING DIGIT: {self.pending_digits}")
+##            if len(self.pending_digits) < self.pending_required:
+##                self._set_display(f"{self.pending} {self.pending_digits} " + "_ " * (self.pending_required - len(self.pending_digits)))
 ##                return
-            
-            if self.pending == "LBL" and key_id == "teclaalpha":
-                self.pending = None
-                self.pending_digits = ""
-                self._pending_lbl_alpha = ""
-                self.flag_alpha = True
-                self._set_display("LBL _")
-                self.refresh_annunciators()
-                return
-
-            digit_map = {
-                "tecla52": "7", "tecla53": "8", "tecla54": "9",
-                "tecla62": "4", "tecla63": "5", "tecla64": "6",
-                "tecla72": "1", "tecla73": "2", "tecla74": "3",
-                "tecla82": "0",
-            }
-
-            if key_id in digit_map:
-                self.pending_digits += digit_map[key_id]
-                print(f"PENDING DIGIT: {self.pending_digits}")
-                if len(self.pending_digits) < self.pending_required:
-                    self._set_display(f"{self.pending} {self.pending_digits} " + "_ " * (self.pending_required - len(self.pending_digits)))
-                    return
-                digit = int(self.pending_digits)
-                op = self.pending
-                self.pending = None
-                self.pending_digits = ""
-                self.execute_pending(op, digit)
-                self.refresh()
-                return
-            else:
-                print(f"PENDING CANCELADO: {self.pending}")
-                self.pending = None
-                self.pending_digits = ""
-                self.refresh()
-                return
-
-##        if self.flag_alpha:
-##            if key_id == "tecla31":
-##                self.flag_shift = not self.flag_shift
-##                self.refresh()
-##                return
-##            self.handle_alpha(key_id)
+##            digit = int(self.pending_digits)
+##            op = self.pending
+##            self.pending = None
+##            self.pending_digits = ""
+##            self.execute_pending(op, digit)
 ##            self.refresh()
 ##            return
-        actions = self.input_controller.handle_alpha_key(key_id)
-        if actions is not None:
-            self._apply_actions(actions)
-            return
-
-        if self.flag_shift:
-            self.handle_shift(key_id)
-            self.flag_shift = False
-            self.refresh()
-            return
-
-        self.handle_normal(key_id)
-        if self.pending is not None:
-            return
-        self.refresh()
+##        else:
+##            print(f"PENDING CANCELADO: {self.pending}")
+##            self.pending = None
+##            self.pending_digits = ""
+##            self.refresh()
+##            return
+##
+##
+##        actions = self.input_controller.handle_alpha_key(key_id)
+##        if actions is not None:
+##            self._apply_actions(actions)
+##            return
+##
+##        if self.flag_shift:
+##            self.handle_shift(key_id)
+##            self.flag_shift = False
+##            self.refresh()
+##            return
+##
+##        self.handle_normal(key_id)
+##        if self.pending is not None:
+##            return
+##        self.refresh()
         
     def handle_normal(self, key_id):
         if key_id not in self.keymap:

@@ -155,6 +155,20 @@ class TogglePrgm(Action):
     pass
 
 
+@dataclass(frozen=True)
+class ClearShift(Action):
+    pass
+
+
+@dataclass(frozen=True)
+class DispatchShiftKey(Action):
+    key_id: str
+
+
+@dataclass(frozen=True)
+class DispatchNormalKey(Action):
+    key_id: str
+
 
 
 
@@ -583,6 +597,72 @@ class InputController:
         elif was_shift:
             actions.append(RefreshAnnunciators())
         return actions
+
+    def handle_pre_pending_key(
+        self,
+        key_id: str,
+        *,
+        has_program: bool = False,
+        program_size: int = 0,
+        program_pc: int = 0,
+    ) -> Optional[List[Action]]:
+        """Evalúa catálogo, toggle ALPHA, PRGM y _pending_lbl_alpha."""
+        actions = self.handle_catalog_key(key_id)
+        if actions is not None:
+            return actions
+
+        if (
+            key_id == "teclaalpha"
+            and self.state.pending is None
+            and self.state._pending_lbl_alpha is None
+        ):
+            return self.toggle_alpha()
+
+        actions = self.handle_prgm_key(
+            key_id,
+            has_program=has_program,
+            program_size=program_size,
+            program_pc=program_pc,
+        )
+        if actions is not None:
+            return actions
+
+        return self.handle_pending_lbl_alpha_key(key_id)
+
+    def handle_post_pending_key(self, key_id: str) -> List[Action]:
+        """Evalúa pending, ALPHA, SHIFT y modo numérico normal."""
+        actions = self.handle_pending_key(key_id)
+        if actions is not None:
+            return actions
+
+        actions = self.handle_alpha_key(key_id)
+        if actions is not None:
+            return actions
+
+        if self.state.flag_shift:
+            return [DispatchShiftKey(key_id), ClearShift(), RefreshDisplay()]
+
+        return [DispatchNormalKey(key_id)]
+
+    def handle_key(
+        self,
+        key_id: str,
+        *,
+        has_program: bool = False,
+        program_size: int = 0,
+        program_pc: int = 0,
+    ) -> List[Action]:
+        """Punto de entrada unificado (Python puro) con precedencia explícita."""
+        actions = self.handle_pre_pending_key(
+            key_id,
+            has_program=has_program,
+            program_size=program_size,
+            program_pc=program_pc,
+        )
+        if actions is not None:
+            return actions
+        return self.handle_post_pending_key(key_id)
+    
 
     
 
