@@ -4,8 +4,6 @@
 # =========================================================
 
 from PySide6.QtWidgets import QMainWindow, QDialog, QMessageBox, QInputDialog
-#from PySide6.QtWidgets import QMainWindow, QLabel, QWidget, QDialog, QMessageBox, QInputDialog
-#from PySide6.QtGui import QPixmap
 from PySide6.QtCore import Qt
 
 import math
@@ -946,33 +944,9 @@ class MainWindow(QMainWindow):
             return
         self.program.pc = max(0, self.program.pc - 1)
         self.refresh()
-##    def _handle_lbl(self, label: str):
-##        """LBL nn: graba si PRGM; salta si no."""
-##        if self._append_if_prgm(Op.LBL, label):
-##            return
-##        if self.program is not None:
-##            idx = self.program.find_label(label)
-##            if idx is not None:
-##                self.program.pc = idx
-##                self.run_mode = True
-##                self.refresh()
-
-##    def _handle_gto(self, label: str):
-##        """GTO nn: graba si PRGM; salta si no."""
-##        if self._append_if_prgm(Op.GTO, label):
-##            return
-##        if self.program is not None:
-##            idx = self.program.find_label(label)
-##            if idx is not None:
-##                self.program.pc = idx
-##                self.run_mode = True
-##                self.refresh()
 
     def _handle_end(self):
         self._append_if_prgm(Op.END)
-
-##    def _handle_stop(self):
-##        self._append_if_prgm(Op.STOP)
 
     def _unary_dispatch_vm(self, op: str, ctx):
         """Dispatcher de operaciones unarias para la VM.
@@ -1355,25 +1329,6 @@ class MainWindow(QMainWindow):
         self.flag_shift = False
         self.set_pending("ISG")
 
-##    def _isg_dse_execute(self, op: str, reg: int) -> None:
-##        raw = self.registers.get(reg, 0.0)
-##        try:
-##            s = f"{float(raw):.5f}"
-##        except (TypeError, ValueError):
-##            s = "0.00000"
-##        if "." in s:
-##            int_part_str, frac_part_str = s.split(".")
-##        else:
-##            int_part_str, frac_part_str = s, "00000"
-##        frac_part_str = (frac_part_str + "00000")[:5]
-##        ii = int(frac_part_str[:2])
-##        ccc = int(frac_part_str[2:])
-##        fff = float(int_part_str)
-##        nuevo = fff + ii if op == "ISG" else fff - ii
-##        self.registers[reg] = nuevo + ii / 100.0 + ccc / 100000.0
-##        self._log(f"{op} {reg:02d}: {fff} → {nuevo} (inc={ii}, lim={ccc})")
-##        self.refresh()
-
     def _handle_dse_prgm(self):
         """Graba Op.DSE con pending de 2 dígitos."""
         self.set_pending("DSE")
@@ -1642,61 +1597,6 @@ class MainWindow(QMainWindow):
     # =====================================================
     # XEQ
     # =====================================================
-##    def _xeq_dispatch_vm(self, label, ctx):
-##        """Dispatcher inyectado a la VM."""
-##        self._execute_xeq_label(label)
-##
-##    def _execute_xeq_label(self, label: str):
-##        if self.flag_prgm and self.program is not None:
-##            self.program.append(Instruction(Op.XEQ, label))
-##            self._log(f"PRGM: grabado XEQ {label}")
-##        elif self.program is not None:
-##            idx = self.program.find_label(label)
-##            if idx is not None:
-##                self._log(f"XEQ {label}: label en programa (pc={idx})")
-##                self.program._halted = False
-##                self.program.pc = idx
-##                self.run_mode = True
-##                self._sync_vm_context_in()
-##                result = self.program.run(self.vm_context)
-##                self._sync_vm_context_out()
-##                self._show_program_result(result)
-##                return
-##            if label in self.xeq_registry:
-##                print(f"XEQ {label}")
-##                self.xeq_registry[label]()
-##            else:
-##                print(f"XEQ {label}: NO ENCONTRADO")
-##        elif label in self.xeq_registry:
-##            print(f"XEQ {label}")
-##            self.xeq_registry[label]()
-##        else:
-##            print(f"XEQ {label}: NO ENCONTRADO")
-##        self.refresh_annunciators()
-##        any_pending = any(mod.is_pending() for mod in self.pymodules.values())
-##        if self.pending is None and not any_pending:
-##            self.refresh()
-
-##    def execute_xeq(self):
-##        label = self.entry.strip().upper()
-##        if not label:
-##            return
-##        if label in MODULE_FUNCTIONS:
-##            module = MODULE_FUNCTIONS[label]
-##            raise ValueError(
-##                f"{label}: módulo externo ({module}), no implementado. "
-##                f"El programa requiere el módulo."
-##            )
-##        if self.typing and self.entry not in ["", "-"]:
-##            try:
-##                self.stack.push(float(self.entry))
-##                self._log(f"execute_xeq: pusheado entry '{self.entry}' → X={self.stack.X}")
-##            except ValueError:
-##                pass
-##        self.entry = ""
-##        self.pending = None
-##        self.flag_alpha = False
-##        self._execute_xeq_label(label)
 
     def _xeq_dispatch_vm(self, label, ctx):
         """Dispatcher inyectado a la VM."""
