@@ -530,7 +530,8 @@ class HP41Preview(QWidget):
             doc.setDefaultFont(font)
             doc.setDefaultTextOption(QTextOption(alignment))
             doc.setTextWidth(w)
-            sup_size = max(1, round(pixel_size * 0.85))
+            #sup_size = max(1, round(pixel_size * 0.85))
+            sup_size = max(1, round((pixel_size+2) * 0.90))
             doc.setDefaultStyleSheet(
                 f"sup, sub {{ font-size: {sup_size}px; }}"
             )
@@ -906,7 +907,7 @@ class HP41Preview(QWidget):
     def _draw_footer(self, painter: QPainter):
         self._text(
             painter,
-            "py41C",
+            "pyHP41C",
             179,
             self.footer_y,
             59,

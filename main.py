@@ -2,6 +2,11 @@ import os
 import sys
 from pathlib import Path
 
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 from gui.config_loader import load_config
 
 config = load_config()
