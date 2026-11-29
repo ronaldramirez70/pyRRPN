@@ -1711,12 +1711,12 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, "Error", f"Archivo inválido: {exc}")
 
-    def _handle_unary_prgm(self, op_name: str):
-        """Graba Op.UNARY con op_name en PRGM."""
-        if not self._append_if_prgm(Op.UNARY, op_name):
-            self.unary(op_name)
-        else:
-            self.refresh()
+##    def _handle_unary_prgm(self, op_name: str):
+##        """Graba Op.UNARY con op_name en PRGM."""
+##        if not self._append_if_prgm(Op.UNARY, op_name):
+##            self.unary(op_name)
+##        else:
+##            self.refresh()
     def _handle_unary_prgm(self, op_name: str):
         """Graba Op.UNARY con op_name en PRGM."""
         if self._is_prgm() and self.typing:
@@ -2475,31 +2475,31 @@ class MainWindow(QMainWindow):
         if callable(action):
             action()
 
-    def handle_alpha(self, key_id):
-        if key_id not in self.keymap:
-            return
-        if self.flag_shift:
-            value = self.keymap[key_id].get("alpha_shift")
-            self.flag_shift = False
-            if value is None:
-                value = self.keymap[key_id].get("alpha")
-        else:
-            value = self.keymap[key_id].get("alpha")
-        if value is None:
-            return
-        # Caso callable (ej. tecla44 ← con "alpha": win.backspace)
-        if callable(value):
-            value()
-            self.refresh()
-            return
-        # Caso string (letra normal)
-        if value == "SPACE":
-            value = " "
-        self.entry += value
-        self.typing = True
-        self.flags_numeric[23] = True
-        self.flags_numeric[22] = False
-        self._set_display(self.entry)
+##    def handle_alpha(self, key_id):
+##        if key_id not in self.keymap:
+##            return
+##        if self.flag_shift:
+##            value = self.keymap[key_id].get("alpha_shift")
+##            self.flag_shift = False
+##            if value is None:
+##                value = self.keymap[key_id].get("alpha")
+##        else:
+##            value = self.keymap[key_id].get("alpha")
+##        if value is None:
+##            return
+##        # Caso callable (ej. tecla44 ← con "alpha": win.backspace)
+##        if callable(value):
+##            value()
+##            self.refresh()
+##            return
+##        # Caso string (letra normal)
+##        if value == "SPACE":
+##            value = " "
+##        self.entry += value
+##        self.typing = True
+##        self.flags_numeric[23] = True
+##        self.flags_numeric[22] = False
+##        self._set_display(self.entry)
 
     def xeq_sf(self):
         """XEQ SF nn: set flag. Usa pending de 2 dígitos."""

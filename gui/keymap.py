@@ -132,29 +132,29 @@ def build_keymap(win):
             "normal": lambda: win.unary("inv"),
             "shift":  win.power,             # Y^X
             "alpha": "B",
-            "prgm": lambda: win._handle_unary_prgm("inv"),
-            "prgm_shift": lambda: win._handle_binary_prgm("pow"),
+##            "prgm": lambda: win._handle_unary_prgm("inv"),
+##            "prgm_shift": lambda: win._handle_binary_prgm("pow"),
         },
         "tecla13": {
             "normal": lambda: win.unary("sqrt"),
             "shift":  lambda: win.unary("square"),  # X²
             "alpha": "C",
-            "prgm": lambda: win._handle_unary_prgm("sqrt"),
-            "prgm_shift": lambda: win._handle_unary_prgm("square"),
+##            "prgm": lambda: win._handle_unary_prgm("sqrt"),
+##            "prgm_shift": lambda: win._handle_unary_prgm("square"),
         },
         "tecla14": {
             "normal": lambda: win.unary("log"),
             "shift":  lambda: win.unary("exp10"),   # 10^X
             "alpha": "D",
-            "prgm": lambda: win._handle_unary_prgm("log"),
-            "prgm_shift": lambda: win._handle_unary_prgm("exp10"),
+##            "prgm": lambda: win._handle_unary_prgm("log"),
+##            "prgm_shift": lambda: win._handle_unary_prgm("exp10"),
         },
         "tecla15": {
             "normal": lambda: win.unary("ln"),
             "shift":  lambda: win.unary("exp"),     # E^X
             "alpha": "E",
-            "prgm": lambda: win._handle_unary_prgm("ln"),
-            "prgm_shift": lambda: win._handle_unary_prgm("exp"),
+##            "prgm": lambda: win._handle_unary_prgm("ln"),
+##            "prgm_shift": lambda: win._handle_unary_prgm("exp"),
         },
 
         # =========================================
@@ -166,7 +166,7 @@ def build_keymap(win):
             "shift":  win._stats_clear,        # CLΣ
             "alpha": "F",
             "alpha_shift": "Σ",
-            "prgm": lambda: win._handle_roll_prgm("X<>Y"),
+##            "prgm": lambda: win._handle_roll_prgm("X<>Y"),
         },
 
         "tecla22": {
@@ -174,14 +174,14 @@ def build_keymap(win):
             "shift":  lambda: win.xeq_dispatch("%"),   # % (fix deuda)
             "alpha": "G",
             "alpha_shift": "%",
-            "prgm": lambda: win._handle_roll_prgm("RDN"),
+##            "prgm": lambda: win._handle_roll_prgm("RDN"),
         },
         "tecla23": {
             "normal": lambda: win.unary("sin"),
             "shift":  lambda: win.unary("asin"),    # ASIN
             "alpha": "H",
             "alpha_shift": "≠",
-            "prgm": lambda: win._handle_unary_prgm("sin"),
+##            "prgm": lambda: win._handle_unary_prgm("sin"),
         },
 
         "tecla24": {
@@ -210,27 +210,27 @@ def build_keymap(win):
             "normal": lambda: win.set_pending("XEQ"),
             "shift":  win.not_implemented,          # ASN (pendiente)
             "alpha": "K",
-            "prgm": win._handle_xeq_prgm,
+##            "prgm": win._handle_xeq_prgm,
         },
 
         "tecla33": {
             "normal": lambda: win.set_pending("STO"),
             "shift":  win.not_implemented,
             "alpha": "L",
-            "prgm": win._handle_sto_lbl_prgm,
+##            "prgm": win._handle_sto_lbl_prgm,
         },
         "tecla34": {
             "normal": lambda: win.set_pending("RCL"),
             "shift":  win.not_implemented,
             "alpha": "M",
-            "prgm": win._handle_rcl_gto_prgm,
+##            "prgm": win._handle_rcl_gto_prgm,
         },
 
         "tecla35": {
             "normal": win._handle_sst,
             "shift":  win._handle_bst,
             "alpha": None,
-            "prgm": win._handle_sst,
+##            "prgm": win._handle_sst,
         },
 
         
@@ -245,7 +245,7 @@ def build_keymap(win):
             "shift": win.xeq_catalog_prompt,  # ← SHIFT + ENTER = CATALOG
             "alpha": "N",
             "alpha_shift": "^",                 # Fase 15.2: era ∠, ahora ^ (Y^X, X^2)
-            "prgm": win._handle_enter_prgm,
+##            "prgm": win._handle_enter_prgm,
         },
 
         "tecla42": {
@@ -253,14 +253,14 @@ def build_keymap(win):
             "shift":  lambda: win._handle_isg_prgm(),     # ISG
             "alpha": "O",
             "alpha_shift": "$",
-            "prgm": lambda: win._handle_isg_prgm(),
+##            "prgm": lambda: win._handle_isg_prgm(),
         },
         
         "tecla43": {
             "normal": win.eex,                  # EEX
             "shift":  win.rtn,                  # RTN (pendiente)
             "alpha": "P",
-            "prgm": win._handle_rtn_prgm,
+##            "prgm": win._handle_rtn_prgm,
         },
 
         "tecla44": {
@@ -279,7 +279,7 @@ def build_keymap(win):
             "shift":  win.test_xy,              # X=Y? (parcial)
             "alpha": "Q",
             "alpha_shift": "-",
-            "prgm": lambda: win._handle_rpn_prgm("-"),
+##            "prgm": lambda: win._handle_rpn_prgm("-"),
         },
 
         "tecla52": {  # 7
@@ -311,7 +311,7 @@ def build_keymap(win):
             "shift":  win.test_xley,            # X<=Y? (parcial)
             "alpha": "U",
             "alpha_shift": "+",
-            "prgm": lambda: win._handle_rpn_prgm("+"),
+##            "prgm": lambda: win._handle_rpn_prgm("+"),
         },
         
 
@@ -343,7 +343,7 @@ def build_keymap(win):
             "shift":  win.test_xgy,         # X>Y? (parcial)
             "alpha": "Y",
             "alpha_shift": "*",
-            "prgm": lambda: win._handle_rpn_prgm("*"),
+##            "prgm": lambda: win._handle_rpn_prgm("*"),
         },
 
 
@@ -375,7 +375,7 @@ def build_keymap(win):
             "shift":  win.test_x0,          # X=0? (parcial)
             "alpha": ":",
             "alpha_shift": "/",
-            "prgm": lambda: win._handle_rpn_prgm("/"),
+##            "prgm": lambda: win._handle_rpn_prgm("/"),
         },
         
         "tecla82": {  # 0
