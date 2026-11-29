@@ -10,8 +10,8 @@
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Tuple
 from core.program import Instruction, Op
-from gui.keymap import ALPHA_KEYMAP, PRGM_KEYMAP
-
+##from gui.keymap import ALPHA_KEYMAP, PRGM_KEYMAP
+from core.keytables import ALPHA_KEYMAP, PRGM_KEYMAP
 
 
 
