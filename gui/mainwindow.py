@@ -33,6 +33,18 @@ from gui.input_controller import (
     SetDisplay,
     ShowStackX,
     ToggleAlpha,
+    Backspace,
+    ClearEntry,
+    ExecutePendingOp,
+    ExecuteXeq,
+    InputController,
+    RecordInstruction,
+    RefreshAnnunciators,
+    RefreshDisplay,
+    SetDisplay,
+    SetNumericFlag,
+    ShowStackX,
+    ToggleAlpha,
 )
 
 
@@ -2217,24 +2229,27 @@ class MainWindow(QMainWindow):
         self.refresh_annunciators()
         self._log(f"CZ: flag 9 = {self.flags_numeric[9]} (modo complejo)")
 
-    def toggle_alpha(self):
-        was_alpha = self.flag_alpha
-        self.flag_alpha = not self.flag_alpha
-        # Fase 16.3: si salimos de ALPHA en PRGM con entry, grabar Op.ALPHA_APPEND
-        if self.flag_prgm and was_alpha and not self.flag_alpha and self.entry:
-            if self.program is not None:
-                self.program.append(Instruction(Op.ALPHA_APPEND, self.entry))
-                self._log(f"PRGM: grabado ALPHA_APPEND '{self.entry}' (size={self.program.size})")
-            self._clear_entry()
-        if self.pending == "XEQ":
-            if self.flag_alpha:
-                self._set_display(f"XEQ {self.entry}_")
-            else:
-                self._set_display(f"XEQ {self.entry}")
-        else:
-            self.refresh()
-        self.refresh_annunciators()
+##    def toggle_alpha(self):
+##        was_alpha = self.flag_alpha
+##        self.flag_alpha = not self.flag_alpha
+##        # Fase 16.3: si salimos de ALPHA en PRGM con entry, grabar Op.ALPHA_APPEND
+##        if self.flag_prgm and was_alpha and not self.flag_alpha and self.entry:
+##            if self.program is not None:
+##                self.program.append(Instruction(Op.ALPHA_APPEND, self.entry))
+##                self._log(f"PRGM: grabado ALPHA_APPEND '{self.entry}' (size={self.program.size})")
+##            self._clear_entry()
+##        if self.pending == "XEQ":
+##            if self.flag_alpha:
+##                self._set_display(f"XEQ {self.entry}_")
+##            else:
+##                self._set_display(f"XEQ {self.entry}")
+##        else:
+##            self.refresh()
+##        self.refresh_annunciators()
 
+    def toggle_alpha(self):
+        self._apply_actions(self.input_controller.toggle_alpha())
+        
     def on_key(self):
         print("ON")
 
@@ -2467,6 +2482,20 @@ class MainWindow(QMainWindow):
                 self.toggle_alpha()
             elif isinstance(action, ExecutePendingOp):
                 self.execute_pending(action.op, action.arg)
+            elif isinstance(action, RecordInstruction):
+                if self.program is None:
+                    if not action.create_if_none:
+                        continue
+                    self.program = Program()
+                self.program.append(action.instruction)
+                if action.set_pc:
+                    self.program.pc = self.program.size - 1
+            elif isinstance(action, Backspace):
+                self.backspace()
+            elif isinstance(action, ClearEntry):
+                self._clear_entry()
+            elif isinstance(action, SetNumericFlag):
+                self.flags_numeric[action.digit] = action.value
 
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
@@ -2637,13 +2666,17 @@ class MainWindow(QMainWindow):
                 self.refresh()
                 return
 
-        if self.flag_alpha:
-            if key_id == "tecla31":
-                self.flag_shift = not self.flag_shift
-                self.refresh()
-                return
-            self.handle_alpha(key_id)
-            self.refresh()
+##        if self.flag_alpha:
+##            if key_id == "tecla31":
+##                self.flag_shift = not self.flag_shift
+##                self.refresh()
+##                return
+##            self.handle_alpha(key_id)
+##            self.refresh()
+##            return
+        actions = self.input_controller.handle_alpha_key(key_id)
+        if actions is not None:
+            self._apply_actions(actions)
             return
 
         if self.flag_shift:

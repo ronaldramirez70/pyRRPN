@@ -102,6 +102,22 @@ class ShowStackX(Action):
 class ToggleAlpha(Action):
     pass
 
+@dataclass(frozen=True)
+class RecordInstruction(Action):
+    instruction: Any
+    set_pc: bool = True
+    create_if_none: bool = True
+
+@dataclass(frozen=True)
+class Backspace(Action):
+    pass
+
+
+@dataclass(frozen=True)
+class ClearEntry(Action):
+    pass
+
+
 
 class InputController:
     """Máquina de estados de entrada desacoplada de Qt."""
@@ -250,4 +266,64 @@ class InputController:
         self.state.pending_digits = ""
         return [RefreshDisplay()]
 
-    
+    def toggle_alpha(self) -> List[Action]:
+        was_alpha = self.state.flag_alpha
+        self.state.flag_alpha = not self.state.flag_alpha
+        actions: List[Action] = []
+        if (
+            self.state.flag_prgm
+            and was_alpha
+            and not self.state.flag_alpha
+            and self.state.entry
+        ):
+            actions.append(
+                RecordInstruction(
+                    Instruction(Op.ALPHA_APPEND, self.state.entry),
+                    set_pc=False,
+                    create_if_none=False,
+                )
+            )
+            actions.append(ClearEntry())
+        if self.state.pending == "XEQ":
+            suffix = "_" if self.state.flag_alpha else ""
+            actions.append(SetDisplay(f"XEQ {self.state.entry}{suffix}"))
+        else:
+            actions.append(RefreshDisplay())
+        actions.append(RefreshAnnunciators())
+        return actions
+
+    def handle_alpha_key(self, key_id: str) -> Optional[List[Action]]:
+        """Maneja entrada en modo ALPHA. Devuelve None si flag_alpha es False."""
+        if not self.state.flag_alpha:
+            return None
+        if key_id == "tecla31":
+            self.state.flag_shift = not self.state.flag_shift
+            return [RefreshDisplay()]
+
+        was_shift = self.state.flag_shift
+        if was_shift:
+            self.state.flag_shift = False
+
+        if key_id == "tecla44":
+            return [Backspace(), RefreshDisplay()]
+
+        entry = ALPHA_KEYMAP.get(key_id)
+        if entry is None:
+            return [RefreshDisplay()]
+
+        value = entry.get("alpha_shift") if was_shift else entry.get("alpha")
+        if was_shift and value is None:
+            value = entry.get("alpha")
+        if value is None:
+            return [RefreshDisplay()]
+
+        if value == "SPACE":
+            value = " "
+        self.state.entry += value
+        self.state.typing = True
+        return [
+            SetNumericFlag(23, True),
+            SetNumericFlag(22, False),
+            SetDisplay(self.state.entry),
+            RefreshDisplay(),
+        ]
