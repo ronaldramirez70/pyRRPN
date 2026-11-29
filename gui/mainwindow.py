@@ -41,6 +41,13 @@ from gui.input_controller import (
     ToggleAlpha,
     TogglePrgm,
 )
+from core.math_engine import (
+    COMPLEX_KEY_OPS as _COMPLEX_KEY_OPS,
+    COMPLEX_UNARY_OPS as _COMPLEX_UNARY_OPS,
+    eval_unary,
+    to_radians as _to_radians,
+)
+
 
 
 class MainWindow(QMainWindow):
@@ -447,24 +454,30 @@ class MainWindow(QMainWindow):
         self.display_mode = "ENG"
         self.refresh()
 
+##    def to_radians(self, x):
+##        if self.angle_mode == "DEG":
+##            return math.radians(x)
+##        elif self.angle_mode == "GRAD":
+##            return x * math.pi / 200
+##        return x
     def to_radians(self, x):
-        if self.angle_mode == "DEG":
-            return math.radians(x)
-        elif self.angle_mode == "GRAD":
-            return x * math.pi / 200
-        return x
+        return _to_radians(x, self.angle_mode)
+
+    
+    
 
     # =====================================================
     # BINARY OPERATIONS
     # =====================================================
 
     # v1.11.0: Redireccionamiento de teclado complejo (Flag 9 ON)
-    COMPLEX_KEY_OPS = {
-        "+":   "C+",
-        "-":   "C-",
-        "*":   "C*",
-        "/":   "C/",
-    }
+##    COMPLEX_KEY_OPS = {
+##        "+":   "C+",
+##        "-":   "C-",
+##        "*":   "C*",
+##        "/":   "C/",
+##    }
+    COMPLEX_KEY_OPS = _COMPLEX_KEY_OPS
 
     def op(self, s):
         # v1.11.0: Si Flag 9 ON, redirigir a operaciones complejas
@@ -491,15 +504,121 @@ class MainWindow(QMainWindow):
     # UNARY OPERATIONS
     # =====================================================
     
-    COMPLEX_UNARY_OPS = {
-            "inv": "CINV",
-            "sin": "SINZ",
-            "cos": "COSZ",
-            "tan": "TANZ",
-            "exp": "EZ",
-            "ln": "LNZ",
-            "log": "LOGZ",
-        }
+##    COMPLEX_UNARY_OPS = {
+##            "inv": "CINV",
+##            "sin": "SINZ",
+##            "cos": "COSZ",
+##            "tan": "TANZ",
+##            "exp": "EZ",
+##            "ln": "LNZ",
+##            "log": "LOGZ",
+##        }
+    COMPLEX_UNARY_OPS = _COMPLEX_UNARY_OPS
+    
+##    def unary(self, s):
+##        if self.flags_numeric[9]:
+##            cname = self.COMPLEX_UNARY_OPS.get(s)
+##            if cname is not None:
+##                pymath = self.pymodules.get("PyMATH")
+##                if pymath is not None:
+##                    fn = pymath.functions().get(cname)
+##                    if fn is not None:
+##                        self._ensure_not_typing()
+##                        fn()
+##                        return
+##        try:
+##            if self.typing:
+##                try:
+##                    x = float(self.entry)
+##                except ValueError:
+##                    self._log(f"unary({s}): entry inválido '{self.entry}', ignorado")
+##                    self._clear_entry()
+##                    self.refresh()
+##                    return
+##            else:
+##                x = self.stack.X
+##
+##            # v1.4.2: no-op silencioso si X es string (HP-41C fiel)
+##            if isinstance(x, str):
+##                self._log(f"unary({s}): X es string '{x}', no-op")
+##                self._clear_entry()
+##                self.refresh()
+##                return
+##
+##            if s == "sin":
+##                x = self.to_radians(x)
+##                result = math.sin(x)
+##            elif s == "cos":
+##                x = self.to_radians(x)
+##                result = math.cos(x)
+##            elif s == "tan":
+##                x = self.to_radians(x)
+##                result = math.tan(x)
+##
+##            elif s == "inv":
+##                if x == 0:
+##                    result = float("inf")
+##                elif not isinstance(x, (int, float)):
+##                    result = float("nan")
+##                else:
+##                    result = 1 / x
+##            elif s == "log":
+##                if x <= 0:
+##                    result = float("nan")
+##                else:
+##                    result = math.log10(x)
+##            elif s == "ln":
+##                if x <= 0:
+##                    result = float("nan")
+##                else:
+##                    result = math.log(x)
+##            elif s == "sqrt":
+##                if x < 0:
+##                    result = float("nan")
+##                else:
+##                    result = math.sqrt(x)
+##            elif s == "square":
+##                result = x * x
+##            elif s == "exp10":
+##                result = 10 ** x
+##            elif s == "exp":
+##                result = math.exp(x)
+##            elif s == "abs":
+##                result = abs(x)
+##            elif s == "int":
+##                result = float(int(x))
+##            elif s == "frc":
+##                result = x - float(int(x))
+##            elif s == "sign":
+##                result = (x > 0) - (x < 0)
+##            elif s == "round":
+##                result = round(x)
+##            elif s == "fact":
+##                if x >= 0 and x == int(x):
+##                    result = float(math.factorial(int(x)))
+##                else:
+##                    result = float("nan")
+##            elif s == "asin":
+##                if -1 <= x <= 1:
+##                    result = math.asin(x)
+##                else:
+##                    result = float("nan")
+##            elif s == "acos":
+##                if -1 <= x <= 1:
+##                    result = math.acos(x)
+##                else:
+##                    result = float("nan")
+##            elif s == "atan":
+##                result = math.atan(x)
+##            else:
+##                return
+##
+##            self.stack.lastx = self.stack.X
+##            self.stack.X = result
+##            self._clear_entry()
+##        except Exception as e:
+##            print("ERROR UNARY:", e)
+##        self.refresh()
     def unary(self, s):
         if self.flags_numeric[9]:
             cname = self.COMPLEX_UNARY_OPS.get(s)
@@ -530,72 +649,9 @@ class MainWindow(QMainWindow):
                 self.refresh()
                 return
 
-            if s == "sin":
-                x = self.to_radians(x)
-                result = math.sin(x)
-            elif s == "cos":
-                x = self.to_radians(x)
-                result = math.cos(x)
-            elif s == "tan":
-                x = self.to_radians(x)
-                result = math.tan(x)
-
-            elif s == "inv":
-                if x == 0:
-                    result = float("inf")
-                elif not isinstance(x, (int, float)):
-                    result = float("nan")
-                else:
-                    result = 1 / x
-            elif s == "log":
-                if x <= 0:
-                    result = float("nan")
-                else:
-                    result = math.log10(x)
-            elif s == "ln":
-                if x <= 0:
-                    result = float("nan")
-                else:
-                    result = math.log(x)
-            elif s == "sqrt":
-                if x < 0:
-                    result = float("nan")
-                else:
-                    result = math.sqrt(x)
-            elif s == "square":
-                result = x * x
-            elif s == "exp10":
-                result = 10 ** x
-            elif s == "exp":
-                result = math.exp(x)
-            elif s == "abs":
-                result = abs(x)
-            elif s == "int":
-                result = float(int(x))
-            elif s == "frc":
-                result = x - float(int(x))
-            elif s == "sign":
-                result = (x > 0) - (x < 0)
-            elif s == "round":
-                result = round(x)
-            elif s == "fact":
-                if x >= 0 and x == int(x):
-                    result = float(math.factorial(int(x)))
-                else:
-                    result = float("nan")
-            elif s == "asin":
-                if -1 <= x <= 1:
-                    result = math.asin(x)
-                else:
-                    result = float("nan")
-            elif s == "acos":
-                if -1 <= x <= 1:
-                    result = math.acos(x)
-                else:
-                    result = float("nan")
-            elif s == "atan":
-                result = math.atan(x)
-            else:
+            try:
+                result = eval_unary(s, x, self.angle_mode)
+            except KeyError:
                 return
 
             self.stack.lastx = self.stack.X
