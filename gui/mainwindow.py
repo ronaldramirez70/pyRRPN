@@ -55,8 +55,15 @@ from core.catalog_builder import (
     build_standard_functions_catalog,
 )
 from core.flags_store import load_numeric_flags, save_numeric_flags
-
-
+from core.display_formatter import (
+    DISPLAY_WIDTH as _DISPLAY_WIDTH,
+    apply_radix_mark,
+    format_eng_explicit,
+    format_exp,
+    format_fix_with_exp,
+    format_hp41_number,
+    format_sci_explicit,
+)
 
 
 class MainWindow(QMainWindow):
@@ -1855,113 +1862,139 @@ class MainWindow(QMainWindow):
     # FORMAT
     # =====================================================
 
-    DISPLAY_WIDTH = 12
+    DISPLAY_WIDTH = _DISPLAY_WIDTH
 
     def _format_exp(self, exp: int) -> str:
-        """Exponente HP-41C: 2 dígitos, con '-' si negativo.
-        Positivo: ' 85' (espacio separador + 2 díg).
-        Negativo: '-85' (signo + 2 díg).
-        """
-        if exp >= 0:
-            return f" {exp:02d}"
-        return f"{exp:03d}"
+     return format_exp(exp)
 
     def _format_fix_with_exp(self, x: float) -> str:
-        """FIX n con exponente: mantisa respeta self.fix_digits.
-        Ej (FIX 4): -8.8888888e-85 → '-8.8882-85'
-        """
-        sign = "-" if x < 0 else " "
-        av = abs(x)
-        exp = int(math.floor(math.log10(av)))
-        mant = av / (10 ** exp)
-        mant_str = f"{mant:.{self.fix_digits}f}"
-        if mant_str.startswith("10."):
-            exp += 1
-            mant /= 10
-            mant_str = f"{mant:.{self.fix_digits}f}"
-        # clamp HP-41C (-99..+99)
-        if exp > 99:
-            # v1.4.11-fix: mantisa de 6 sig para que el exp de 2 díg entre en 12
-            return f"{sign}9.99999 99"   # 12 chars exactos
-        if exp < -99:
-            return f"{sign}0.0000-99"    # 12 chars exactos (FIX 4)
-        return f"{sign}{mant_str}{self._format_exp(exp)}"
+     return format_fix_with_exp(x, self.fix_digits)
 
     def _format_sci_explicit(self, x: float) -> str:
-        """SCI n: n dígitos significativos + exponente.
-        Ej (SCI 4): -8.8888888e-85 → '-8.889-85'
-        """
-        if x == 0:
-            return f" 0.{'0' * (self.fix_digits - 1)} 00"
-        sign = "-" if x < 0 else " "
-        av = abs(x)
-        exp = int(math.floor(math.log10(av)))
-        mant = av / (10 ** exp)
-        ndec = max(0, self.fix_digits - 1)   # SCI n = n sig = n-1 decimales
-        mant_str = f"{mant:.{ndec}f}"
-        if mant_str.startswith("10."):
-            exp += 1
-            mant /= 10
-            mant_str = f"{mant:.{ndec}f}"
-        if exp > 99:
-            return f"{sign}{'9' * self.fix_digits} 99"
-        if exp < -99:
-            return f"{sign}0.{'0' * ndec}-99"
-        return f"{sign}{mant_str}{self._format_exp(exp)}"
+     return format_sci_explicit(x, self.fix_digits)
 
     def _format_eng_explicit(self, x: float) -> str:
-        """ENG n: exponente múltiplo de 3, mantisa con n decimales.
-        Ej (ENG 3): 8.8888888e-85 → ' 888.889-87'
-        """
-        if x == 0:
-            return f" 0.{'0' * self.fix_digits} 00"
-        sign = "-" if x < 0 else " "
-        av = abs(x)
-        exp = int(math.floor(math.log10(av) / 3) * 3)
-        mant = av / (10 ** exp)
-        mant_str = f"{mant:.{self.fix_digits}f}"
-        if exp > 99:
-            return f"{sign}999999 99"
-        if exp < -99:
-            return f"{sign}0.{'0' * self.fix_digits}-99"
-        return f"{sign}{mant_str}{self._format_exp(exp)}"
-    
-    _RADIX_SWAP = str.maketrans({".": ",", ",": "."})
+     return format_eng_explicit(x, self.fix_digits)
 
     def _apply_radix_mark(self, text: str) -> str:
-        """Convierte '.' en ',' en el display cuando Flag 28 está activo."""
-        if self.flags_numeric.get(28, False):
-            return text.translate(self._RADIX_SWAP)
-        return text
+     return apply_radix_mark(text, self.flags_numeric.get(28, False))
 
     def format_number(self, x):
-        if isinstance(x, str):
-            return x
-        try:
-            if math.isnan(x):
-                return "ERROR"
-            if math.isinf(x):
-                return "INF"
-
-            # 1. Modos explícitos PRIMERO (el usuario los eligió)
-            if self.display_mode == "SCI":
-                result = self._format_sci_explicit(x)
-            elif self.display_mode == "ENG":
-                result = self._format_eng_explicit(x)
-            # 2. FIX (default): si entra sin exponente, mostrar normal
-            elif abs(x) < 1e9 and (x == 0 or abs(x) >= 1e-9):
-                sign = "-" if x < 0 else " "
-                result = f"{sign}{abs(x):.{self.fix_digits}f}"
-            # 3. FIX con exponente necesario
-            else:
-                result = self._format_fix_with_exp(x)
-
-            # v1.4.11: truncado a 12 (defensivo)
-            result = self._apply_radix_mark(result)
-            return result[:self.DISPLAY_WIDTH]
-        except Exception:
-            return "ERR"
-
+     return format_hp41_number(
+         x,
+         display_mode=self.display_mode,
+         fix_digits=self.fix_digits,
+         comma_radix=self.flags_numeric.get(28, False),
+         width=self.DISPLAY_WIDTH,
+     )
+##
+##    DISPLAY_WIDTH = 12
+##
+##    def _format_exp(self, exp: int) -> str:
+##        """Exponente HP-41C: 2 dígitos, con '-' si negativo.
+##        Positivo: ' 85' (espacio separador + 2 díg).
+##        Negativo: '-85' (signo + 2 díg).
+##        """
+##        if exp >= 0:
+##            return f" {exp:02d}"
+##        return f"{exp:03d}"
+##
+##    def _format_fix_with_exp(self, x: float) -> str:
+##        """FIX n con exponente: mantisa respeta self.fix_digits.
+##        Ej (FIX 4): -8.8888888e-85 → '-8.8882-85'
+##        """
+##        sign = "-" if x < 0 else " "
+##        av = abs(x)
+##        exp = int(math.floor(math.log10(av)))
+##        mant = av / (10 ** exp)
+##        mant_str = f"{mant:.{self.fix_digits}f}"
+##        if mant_str.startswith("10."):
+##            exp += 1
+##            mant /= 10
+##            mant_str = f"{mant:.{self.fix_digits}f}"
+##        # clamp HP-41C (-99..+99)
+##        if exp > 99:
+##            # v1.4.11-fix: mantisa de 6 sig para que el exp de 2 díg entre en 12
+##            return f"{sign}9.99999 99"   # 12 chars exactos
+##        if exp < -99:
+##            return f"{sign}0.0000-99"    # 12 chars exactos (FIX 4)
+##        return f"{sign}{mant_str}{self._format_exp(exp)}"
+##
+##    def _format_sci_explicit(self, x: float) -> str:
+##        """SCI n: n dígitos significativos + exponente.
+##        Ej (SCI 4): -8.8888888e-85 → '-8.889-85'
+##        """
+##        if x == 0:
+##            return f" 0.{'0' * (self.fix_digits - 1)} 00"
+##        sign = "-" if x < 0 else " "
+##        av = abs(x)
+##        exp = int(math.floor(math.log10(av)))
+##        mant = av / (10 ** exp)
+##        ndec = max(0, self.fix_digits - 1)   # SCI n = n sig = n-1 decimales
+##        mant_str = f"{mant:.{ndec}f}"
+##        if mant_str.startswith("10."):
+##            exp += 1
+##            mant /= 10
+##            mant_str = f"{mant:.{ndec}f}"
+##        if exp > 99:
+##            return f"{sign}{'9' * self.fix_digits} 99"
+##        if exp < -99:
+##            return f"{sign}0.{'0' * ndec}-99"
+##        return f"{sign}{mant_str}{self._format_exp(exp)}"
+##
+##    def _format_eng_explicit(self, x: float) -> str:
+##        """ENG n: exponente múltiplo de 3, mantisa con n decimales.
+##        Ej (ENG 3): 8.8888888e-85 → ' 888.889-87'
+##        """
+##        if x == 0:
+##            return f" 0.{'0' * self.fix_digits} 00"
+##        sign = "-" if x < 0 else " "
+##        av = abs(x)
+##        exp = int(math.floor(math.log10(av) / 3) * 3)
+##        mant = av / (10 ** exp)
+##        mant_str = f"{mant:.{self.fix_digits}f}"
+##        if exp > 99:
+##            return f"{sign}999999 99"
+##        if exp < -99:
+##            return f"{sign}0.{'0' * self.fix_digits}-99"
+##        return f"{sign}{mant_str}{self._format_exp(exp)}"
+##    
+##    _RADIX_SWAP = str.maketrans({".": ",", ",": "."})
+##
+##    def _apply_radix_mark(self, text: str) -> str:
+##        """Convierte '.' en ',' en el display cuando Flag 28 está activo."""
+##        if self.flags_numeric.get(28, False):
+##            return text.translate(self._RADIX_SWAP)
+##        return text
+##
+##    def format_number(self, x):
+##        if isinstance(x, str):
+##            return x
+##        try:
+##            if math.isnan(x):
+##                return "ERROR"
+##            if math.isinf(x):
+##                return "INF"
+##
+##            # 1. Modos explícitos PRIMERO (el usuario los eligió)
+##            if self.display_mode == "SCI":
+##                result = self._format_sci_explicit(x)
+##            elif self.display_mode == "ENG":
+##                result = self._format_eng_explicit(x)
+##            # 2. FIX (default): si entra sin exponente, mostrar normal
+##            elif abs(x) < 1e9 and (x == 0 or abs(x) >= 1e-9):
+##                sign = "-" if x < 0 else " "
+##                result = f"{sign}{abs(x):.{self.fix_digits}f}"
+##            # 3. FIX con exponente necesario
+##            else:
+##                result = self._format_fix_with_exp(x)
+##
+##            # v1.4.11: truncado a 12 (defensivo)
+##            result = self._apply_radix_mark(result)
+##            return result[:self.DISPLAY_WIDTH]
+##        except Exception:
+##            return "ERR"
+##
     # =====================================================
     # REFRESH
     # =====================================================
