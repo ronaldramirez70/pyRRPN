@@ -17,6 +17,7 @@ from core.program import Instruction, Op, Program, VMContext, save_program, load
 from core.stats import StatsBlock
 from typing import Optional
 from gui.assets import bmp
+from gui.input_controller import InputController
 
 class MainWindow(QMainWindow):
 
@@ -39,6 +40,7 @@ class MainWindow(QMainWindow):
     # =====================================================
     def __init__(self, pymodules=None):
         super().__init__()
+        self.input_controller = InputController()
         self.stack = Stack()
         self.entry = ""
         self.typing = False
@@ -259,6 +261,29 @@ class MainWindow(QMainWindow):
     @angle_mode.setter
     def angle_mode(self, value):
         self.vm_context.angle_mode = value
+
+    def _state_prop(attr):
+        return property(
+            lambda self: getattr(self.input_controller.state, attr),
+            lambda self, val: setattr(self.input_controller.state, attr, val),
+        )
+
+    catalog_active = _state_prop("catalog_active")
+    catalog_index = _state_prop("catalog_index")
+    catalog_list = _state_prop("catalog_list")
+    flag_prgm = _state_prop("flag_prgm")
+    flag_alpha = _state_prop("flag_alpha")
+    flag_shift = _state_prop("flag_shift")
+    flag_user = _state_prop("flag_user")
+    pending = _state_prop("pending")
+    pending_required = _state_prop("pending_required")
+    pending_digits = _state_prop("pending_digits")
+    _pending_lbl_alpha = _state_prop("_pending_lbl_alpha")
+    typing = _state_prop("typing")
+    entry = _state_prop("entry")
+    alpha_buffer = _state_prop("alpha_buffer")
+    run_mode = _state_prop("run_mode")
+    del _state_prop
 
     # =====================================================
     # UI (delegada)
