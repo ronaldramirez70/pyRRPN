@@ -10,6 +10,16 @@
 from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
+from core.program import Instruction, Op
+from gui.keymap import ALPHA_KEYMAP
+
+_PENDING_DIGIT_MAP = {
+    "tecla52": "7", "tecla53": "8", "tecla54": "9",
+    "tecla62": "4", "tecla63": "5", "tecla64": "6",
+    "tecla72": "1", "tecla73": "2", "tecla74": "3",
+    "tecla82": "0",
+}
+
 
 @dataclass
 class InputState:
@@ -88,6 +98,10 @@ class CommitEntry(Action):
 class ShowStackX(Action):
     pass
 
+@dataclass(frozen=True)
+class ToggleAlpha(Action):
+    pass
+
 
 class InputController:
     """Máquina de estados de entrada desacoplada de Qt."""
@@ -145,3 +159,95 @@ class InputController:
             self.state.flag_shift = False
             return self.catalog_exit()
         return None
+
+    def handle_pending_lbl_alpha_key(self, key_id: str) -> Optional[List[Action]]:
+        """Captura de label alfabético tras LBL en PRGM. Devuelve None si no aplica."""
+        if self.state._pending_lbl_alpha is None:
+            return None
+        if key_id in ("tecla41", "teclaalpha"):
+            actions: List[Action] = []
+            if self.state._pending_lbl_alpha:
+                actions.append(
+                    RecordInstruction(Instruction(Op.LBL, self.state._pending_lbl_alpha))
+                )
+            self.state._pending_lbl_alpha = None
+            self.state.flag_alpha = False
+            actions.append(RefreshDisplay())
+            return actions
+        if self.state.flag_alpha:
+            value = ALPHA_KEYMAP.get(key_id, {}).get("alpha")
+            actions = []
+            if value:
+                self.state._pending_lbl_alpha += value
+                actions.append(SetDisplay(f"LBL {self.state._pending_lbl_alpha}_"))
+            actions.append(RefreshAnnunciators())
+            return actions
+        return None
+
+    def handle_pending_key(self, key_id: str) -> Optional[List[Action]]:
+        """Maneja estados pending (XEQ _, LBL->ALPHA, dígitos). Devuelve None si no hay pending."""
+        if self.state.pending is None:
+            return None
+
+        if self.state.pending == "XEQ":
+            if key_id == "tecla41" and not self.state.flag_alpha:
+                return [ExecuteXeq()]
+            if key_id == "teclaalpha":
+                if self.state.flag_alpha:
+                    return [ExecuteXeq()]
+                return [ToggleAlpha()]
+            if key_id == "tecla31":
+                if self.state.flag_alpha:
+                    self.state.flag_shift = not self.state.flag_shift
+                    return [
+                        SetDisplay(f"XEQ {self.state.entry}_"),
+                        RefreshAnnunciators(),
+                    ]
+                return []
+            if key_id == "tecla44":
+                if self.state.entry:
+                    self.state.entry = self.state.entry[:-1]
+                return [SetDisplay(f"XEQ {self.state.entry}_")]
+
+            if self.state.flag_alpha:
+                entry = ALPHA_KEYMAP.get(key_id, {})
+                if self.state.flag_shift:
+                    value = entry.get("alpha_shift")
+                    self.state.flag_shift = False
+                    if value is None:
+                        value = entry.get("alpha")
+                else:
+                    value = entry.get("alpha")
+                if value is not None:
+                    if value == "SPACE":
+                        value = " "
+                    self.state.entry += value
+                    return [SetDisplay(f"XEQ {self.state.entry}_")]
+
+            self.state.pending = None
+            self.state.entry = ""
+            return [RefreshDisplay()]
+
+        if self.state.pending == "LBL" and key_id == "teclaalpha":
+            self.state.pending = None
+            self.state.pending_digits = ""
+            self.state._pending_lbl_alpha = ""
+            self.state.flag_alpha = True
+            return [SetDisplay("LBL _"), RefreshAnnunciators()]
+
+        if key_id in _PENDING_DIGIT_MAP:
+            self.state.pending_digits += _PENDING_DIGIT_MAP[key_id]
+            if len(self.state.pending_digits) < self.state.pending_required:
+                underscores = "_ " * (self.state.pending_required - len(self.state.pending_digits))
+                return [SetDisplay(f"{self.state.pending} {self.state.pending_digits} {underscores}")]
+            digit = int(self.state.pending_digits)
+            op = self.state.pending
+            self.state.pending = None
+            self.state.pending_digits = ""
+            return [ExecutePendingOp(op, digit), RefreshDisplay()]
+
+        self.state.pending = None
+        self.state.pending_digits = ""
+        return [RefreshDisplay()]
+
+    

@@ -24,7 +24,17 @@ from gui.input_controller import (
     RefreshDisplay,
     SetDisplay,
     ShowStackX,
+    ExecutePendingOp,
+    ExecuteXeq,
+    InputController,
+    RecordInstruction,
+    RefreshAnnunciators,
+    RefreshDisplay,
+    SetDisplay,
+    ShowStackX,
+    ToggleAlpha,
 )
+
 
 class MainWindow(QMainWindow):
 
@@ -2446,6 +2456,17 @@ class MainWindow(QMainWindow):
                 self.refresh_annunciators()
             elif isinstance(action, ShowStackX):
                 self._set_display(self.format_number(self.stack.X))
+            elif isinstance(action, RecordInstruction):
+                if self.program is None:
+                    self.program = Program()
+                self.program.append(action.instruction)
+                self.program.pc = self.program.size - 1
+            elif isinstance(action, ExecuteXeq):
+                self.execute_xeq()
+            elif isinstance(action, ToggleAlpha):
+                self.toggle_alpha()
+            elif isinstance(action, ExecutePendingOp):
+                self.execute_pending(action.op, action.arg)
 
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
@@ -2502,25 +2523,29 @@ class MainWindow(QMainWindow):
             
         
         # Fase 16.7: captura de label alfabético (ANTES del pending)
-        if self._pending_lbl_alpha is not None:
-            if key_id in ("tecla41", "teclaalpha"):
-                if self._pending_lbl_alpha:
-                    if self.program is None:
-                        self.program = Program()
-                    self.program.append(Instruction(Op.LBL, self._pending_lbl_alpha))
-                    self.program.pc = self.program.size - 1
-                    self._log(f"PRGM: grabado LBL '{self._pending_lbl_alpha}' (size={self.program.size})")
-                self._pending_lbl_alpha = None
-                self.flag_alpha = False
-                self.refresh()
-                return
-            if self.flag_alpha:
-                value = self.keymap[key_id].get("alpha")
-                if value:
-                    self._pending_lbl_alpha += value
-                    self._set_display(f"LBL {self._pending_lbl_alpha}_")
-                self.refresh_annunciators()
-                return
+        actions = self.input_controller.handle_pending_lbl_alpha_key(key_id)
+        if actions is not None:
+            self._apply_actions(actions)
+            return
+##        if self._pending_lbl_alpha is not None:
+##            if key_id in ("tecla41", "teclaalpha"):
+##                if self._pending_lbl_alpha:
+##                    if self.program is None:
+##                        self.program = Program()
+##                    self.program.append(Instruction(Op.LBL, self._pending_lbl_alpha))
+##                    self.program.pc = self.program.size - 1
+##                    self._log(f"PRGM: grabado LBL '{self._pending_lbl_alpha}' (size={self.program.size})")
+##                self._pending_lbl_alpha = None
+##                self.flag_alpha = False
+##                self.refresh()
+##                return
+##            if self.flag_alpha:
+##                value = self.keymap[key_id].get("alpha")
+##                if value:
+##                    self._pending_lbl_alpha += value
+##                    self._set_display(f"LBL {self._pending_lbl_alpha}_")
+##                self.refresh_annunciators()
+##                return
 
         for name, mod in self.pymodules.items():
             if mod.is_pending():
@@ -2528,49 +2553,53 @@ class MainWindow(QMainWindow):
                     self._clear_entry()
                     return
 
-        if self.pending is not None:
-            if self.pending == "XEQ":
-                if key_id == "tecla41" and not self.flag_alpha:
-                    self.execute_xeq()
-                    return
-                if key_id == "teclaalpha":
-                    if self.flag_alpha:
-                        self.execute_xeq()
-                    else:
-                        self.toggle_alpha()
-                    return
-                if key_id == "tecla31":
-                    if self.flag_alpha:
-                        self.flag_shift = not self.flag_shift
-                        self._set_display(f"XEQ {self.entry}_")
-                        self.refresh_annunciators()
-                        return
-                    return
-                if key_id == "tecla44":
-                    if self.entry:
-                        self.entry = self.entry[:-1]
-                    self._set_display(f"XEQ {self.entry}_")
-                    return
-
-                if self.flag_alpha:
-                    if self.flag_shift:
-                        value = self.keymap[key_id].get("alpha_shift")
-                        self.flag_shift = False
-                        if value is None:
-                            value = self.keymap[key_id].get("alpha")
-                    else:
-                        value = self.keymap[key_id].get("alpha")
-                    if value is not None:
-                        if value == "SPACE":
-                            value = " "
-                        self.entry += value
-                        self._set_display(f"XEQ {self.entry}_")
-                        return
-                print(f"XEQ CANCELADO")
-                self.pending = None
-                self.entry = ""
-                self.refresh()
-                return
+        actions = self.input_controller.handle_pending_key(key_id)
+        if actions is not None:
+            self._apply_actions(actions)
+            return
+##        if self.pending is not None:
+##            if self.pending == "XEQ":
+##                if key_id == "tecla41" and not self.flag_alpha:
+##                    self.execute_xeq()
+##                    return
+##                if key_id == "teclaalpha":
+##                    if self.flag_alpha:
+##                        self.execute_xeq()
+##                    else:
+##                        self.toggle_alpha()
+##                    return
+##                if key_id == "tecla31":
+##                    if self.flag_alpha:
+##                        self.flag_shift = not self.flag_shift
+##                        self._set_display(f"XEQ {self.entry}_")
+##                        self.refresh_annunciators()
+##                        return
+##                    return
+##                if key_id == "tecla44":
+##                    if self.entry:
+##                        self.entry = self.entry[:-1]
+##                    self._set_display(f"XEQ {self.entry}_")
+##                    return
+##
+##                if self.flag_alpha:
+##                    if self.flag_shift:
+##                        value = self.keymap[key_id].get("alpha_shift")
+##                        self.flag_shift = False
+##                        if value is None:
+##                            value = self.keymap[key_id].get("alpha")
+##                    else:
+##                        value = self.keymap[key_id].get("alpha")
+##                    if value is not None:
+##                        if value == "SPACE":
+##                            value = " "
+##                        self.entry += value
+##                        self._set_display(f"XEQ {self.entry}_")
+##                        return
+##                print(f"XEQ CANCELADO")
+##                self.pending = None
+##                self.entry = ""
+##                self.refresh()
+##                return
             
             if self.pending == "LBL" and key_id == "teclaalpha":
                 self.pending = None

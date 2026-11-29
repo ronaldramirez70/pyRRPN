@@ -12,6 +12,39 @@
 #   - matriz inferior: tecla51..tecla84
 # =========================================================
 
+ALPHA_KEYMAP = {
+    "tecla11": {"alpha": "A"},
+    "tecla12": {"alpha": "B"},
+    "tecla13": {"alpha": "C"},
+    "tecla14": {"alpha": "D"},
+    "tecla15": {"alpha": "E"},
+    "tecla21": {"alpha": "F", "alpha_shift": "Σ"},
+    "tecla22": {"alpha": "G", "alpha_shift": "%"},
+    "tecla23": {"alpha": "H", "alpha_shift": "≠"},
+    "tecla24": {"alpha": "I", "alpha_shift": "<"},
+    "tecla25": {"alpha": "J", "alpha_shift": ">"},
+    "tecla32": {"alpha": "K"},
+    "tecla33": {"alpha": "L"},
+    "tecla34": {"alpha": "M"},
+    "tecla41": {"alpha": "N", "alpha_shift": "^"},
+    "tecla42": {"alpha": "O", "alpha_shift": "$"},
+    "tecla43": {"alpha": "P"},
+    "tecla51": {"alpha": "Q", "alpha_shift": "-"},
+    "tecla52": {"alpha": "R", "alpha_shift": "7"},
+    "tecla53": {"alpha": "S", "alpha_shift": "8"},
+    "tecla54": {"alpha": "T", "alpha_shift": "9"},
+    "tecla61": {"alpha": "U", "alpha_shift": "+"},
+    "tecla62": {"alpha": "V", "alpha_shift": "4"},
+    "tecla63": {"alpha": "W", "alpha_shift": "5"},
+    "tecla64": {"alpha": "X", "alpha_shift": "6"},
+    "tecla71": {"alpha": "Y", "alpha_shift": "*"},
+    "tecla72": {"alpha": "Z", "alpha_shift": "1"},
+    "tecla73": {"alpha": "=", "alpha_shift": "2"},
+    "tecla74": {"alpha": "?", "alpha_shift": "3"},
+    "tecla81": {"alpha": ":", "alpha_shift": "/"},
+    "tecla82": {"alpha": "SPACE", "alpha_shift": "0"},
+    "tecla83": {"alpha": ","},
+}
 
 def build_keymap(win):
     """Construye el keymap HP-41C.
