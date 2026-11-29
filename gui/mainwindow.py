@@ -1857,6 +1857,8 @@ class MainWindow(QMainWindow):
                 self.program.append(Instruction(Op.FLAG, f"SF:{digit:02d}"))
             else:
                 self.flags_numeric[digit] = True
+                if digit == 28:
+                    self.refresh()
                 if digit == 42:
                     self.flags_numeric[43] = False
                     self.angle_mode = "GRAD"
@@ -2280,6 +2282,14 @@ class MainWindow(QMainWindow):
         if exp < -99:
             return f"{sign}0.{'0' * self.fix_digits}-99"
         return f"{sign}{mant_str}{self._format_exp(exp)}"
+    
+    _RADIX_SWAP = str.maketrans({".": ",", ",": "."})
+
+    def _apply_radix_mark(self, text: str) -> str:
+        """Convierte '.' en ',' en el display cuando Flag 28 está activo."""
+        if self.flags_numeric.get(28, False):
+            return text.translate(self._RADIX_SWAP)
+        return text
 
     def format_number(self, x):
         if isinstance(x, str):
@@ -2304,6 +2314,7 @@ class MainWindow(QMainWindow):
                 result = self._format_fix_with_exp(x)
 
             # v1.4.11: truncado a 12 (defensivo)
+            result = self._apply_radix_mark(result)
             return result[:self.DISPLAY_WIDTH]
         except Exception:
             return "ERR"
@@ -2369,6 +2380,7 @@ class MainWindow(QMainWindow):
                     else:
                         text = f"{mant} {exp}"
                     # No truncar el tecleo con exp (el display real scrollea)
+                    text = self._apply_radix_mark(text)
                     self._set_display(text)
                 else:
                     text = self.entry
