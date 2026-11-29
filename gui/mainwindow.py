@@ -182,74 +182,6 @@ class MainWindow(QMainWindow):
                         self.keymap[key_id]["shift"] = mod.functions()[fname]
 
 
-        self.xeq_registry["CATALOG"] = self.xeq_catalog_prompt
-        self.xeq_registry["CATALOG 1"] = self.catalog_programs
-        self.xeq_registry["CATALOG 2"] = self.catalog_registers
-        self.xeq_registry["CATALOG 3"] = self.catalog_flags
-
-        self.xeq_registry["PSE"] = self.xeq_pse
-        self.xeq_registry["PROMPT"] = self.xeq_prompt
-        self.xeq_registry["SAVE"] = self.xeq_save
-        self.xeq_registry["LOAD"] = self.xeq_load
-        # Fase 15.1
-        self.xeq_registry["%"] = self.xeq_percent
-        self.xeq_registry["%CH"] = self.xeq_percent_change
-        self.xeq_registry["MOD"] = self.xeq_mod
-        self.xeq_registry["RND"] = self.xeq_round
-        self.xeq_registry["R^"] = self.xeq_roll_up
-        self.xeq_registry["RUP"] = self.xeq_roll_up
-        self.xeq_registry["RDN"] = self.xeq_roll_down
-        self.xeq_registry["X<>Y"] = self.xeq_swap
-        self.xeq_registry["CHS"] = self.xeq_chs
-        self.xeq_registry["D-R"] = self.xeq_deg_to_rad
-        self.xeq_registry["R-D"] = self.xeq_rad_to_deg
-        self.xeq_registry["P-R"] = self.p2r
-        self.xeq_registry["R-P"] = self.r2p
-        # Fase 15.2 — alias unarios HP-41C con ^
-        self.xeq_registry["1/X"] = lambda: self.unary("inv")
-        self.xeq_registry["10^X"] = lambda: self.unary("exp10")
-        self.xeq_registry["E^X"] = lambda: self.unary("exp")
-        self.xeq_registry["X^2"] = lambda: self.unary("square")
-        self.xeq_registry["Y^X"] = self.power
-
-        # Fase 15.3 — registros XEQ
-        self.xeq_registry["ST+"] = self.xeq_sto_add
-        self.xeq_registry["ST-"] = self.xeq_sto_sub
-        self.xeq_registry["ST*"] = self.xeq_sto_mul
-        self.xeq_registry["ST/"] = self.xeq_sto_div
-        self.xeq_registry["ARCL"] = self.xeq_arcl
-        self.xeq_registry["CLRG"] = self.xeq_clrg
-        self.xeq_registry["VIEW"] = self.xeq_view
-
-        # Fase 15.4 — flags XEQ
-        self.xeq_registry["SF"] = self.xeq_sf
-        self.xeq_registry["CF"] = self.xeq_cf
-        self.xeq_registry["FS?"] = self.xeq_fs_question
-        self.xeq_registry["FC?"] = self.xeq_fc_question
-        self.xeq_registry["FC?C"] = self.xeq_fc_question_c
-
-        # Fase 16.3 — ALPHA
-        self.xeq_registry["CLA"] = self.xeq_cla
-        self.xeq_registry["ASTO"] = self.xeq_asto
-        self.xeq_registry["ISG"] = self._handle_isg_prgm
-        self.xeq_registry["DSE"] = self._handle_dse_prgm
-        self.xeq_registry["RCL IND"] = self._handle_rcl_ind_prgm
-        self.xeq_registry["STO IND"] = self._handle_sto_ind_prgm
-        self.xeq_registry["ASTO IND"] = self._handle_asto_ind_prgm
-        self.xeq_registry["EXPORT"] = self.xeq_export_hp41
-        self.xeq_registry["IMPORT"] = self.xeq_import_hp41
-
-        # Fase 22++++++: RCL/VIEW sobre registros de pila y LASTX
-        self.xeq_registry["RCL X"] = lambda: self._rcl_register("X")
-        self.xeq_registry["RCL Y"] = lambda: self._rcl_register("Y")
-        self.xeq_registry["RCL Z"] = lambda: self._rcl_register("Z")
-        self.xeq_registry["RCL T"] = lambda: self._rcl_register("T")
-        self.xeq_registry["RCL L"] = lambda: self._rcl_register("L")
-        self.xeq_registry["VIEW X"] = lambda: self._view_register("X")
-        self.xeq_registry["VIEW Y"] = lambda: self._view_register("Y")
-        self.xeq_registry["VIEW Z"] = lambda: self._view_register("Z")
-        self.xeq_registry["VIEW T"] = lambda: self._view_register("T")
-        self.xeq_registry["VIEW L"] = lambda: self._view_register("L")
 
         # =================================================
         # CARGA DE PUENTES (bridges)
@@ -477,25 +409,35 @@ class MainWindow(QMainWindow):
     COMPLEX_KEY_OPS = _COMPLEX_KEY_OPS
 
     def op(self, s):
-        # v1.11.0: Si Flag 9 ON, redirigir a operaciones complejas
-        if self.flags_numeric[9]:
-            cname = self.COMPLEX_KEY_OPS.get(s)
-            if cname is not None:
-                pymath = self.pymodules.get("PyMATH")
-                if pymath is not None:
-                    fn = pymath.functions().get(cname)
-                    if fn is not None:
-                        self._ensure_not_typing()  # Volcar entry a pila
-                        fn()
-                        return
+        if self._dispatch_pymath(self.COMPLEX_KEY_OPS.get(s)):
+            return
 
-        # Código original sin cambios
         self._ensure_not_typing()
         try:
             self.stack.binary_op(OPERATORS[s])
         except Exception as e:
             print("ERROR OP:", e)
         self.refresh()
+        
+##        # v1.11.0: Si Flag 9 ON, redirigir a operaciones complejas
+##        if self.flags_numeric[9]:
+##            cname = self.COMPLEX_KEY_OPS.get(s)
+##            if cname is not None:
+##                pymath = self.pymodules.get("PyMATH")
+##                if pymath is not None:
+##                    fn = pymath.functions().get(cname)
+##                    if fn is not None:
+##                        self._ensure_not_typing()  # Volcar entry a pila
+##                        fn()
+##                        return
+##
+##        # Código original sin cambios
+##        self._ensure_not_typing()
+##        try:
+##            self.stack.binary_op(OPERATORS[s])
+##        except Exception as e:
+##            print("ERROR OP:", e)
+##        self.refresh()
 
     # =====================================================
     # UNARY OPERATIONS
@@ -504,16 +446,18 @@ class MainWindow(QMainWindow):
     COMPLEX_UNARY_OPS = _COMPLEX_UNARY_OPS
  
     def unary(self, s):
-        if self.flags_numeric[9]:
-            cname = self.COMPLEX_UNARY_OPS.get(s)
-            if cname is not None:
-                pymath = self.pymodules.get("PyMATH")
-                if pymath is not None:
-                    fn = pymath.functions().get(cname)
-                    if fn is not None:
-                        self._ensure_not_typing()
-                        fn()
-                        return
+        if self._dispatch_pymath(self.COMPLEX_UNARY_OPS.get(s)):
+            return
+##        if self.flags_numeric[9]:
+##            cname = self.COMPLEX_UNARY_OPS.get(s)
+##            if cname is not None:
+##                pymath = self.pymodules.get("PyMATH")
+##                if pymath is not None:
+##                    fn = pymath.functions().get(cname)
+##                    if fn is not None:
+##                        self._ensure_not_typing()
+##                        fn()
+##                        return
         try:
             if self.typing:
                 try:
@@ -740,6 +684,29 @@ class MainWindow(QMainWindow):
         """Muestra texto en el display y actualiza annunciators."""
         self._set_display(text)
         self.refresh_annunciators()
+
+    def _dispatch_pymath(self, cname: Optional[str]) -> bool:
+        """Si Flag 9 (modo complejo) está activo y PyMATH provee `cname`, lo ejecuta."""
+        if not self.flags_numeric.get(9, False) or cname is None:
+            return False
+        pymath = self.pymodules.get("PyMATH")
+        if pymath is None:
+            return False
+        fn = pymath.functions().get(cname)
+        if fn is None:
+            return False
+        self._ensure_not_typing()
+        fn()
+        return True
+
+    def _sync_angle_from_flags(self):
+        """Sincroniza angle_mode desde flags 42 (GRAD) y 43 (RAD)."""
+        if self.flags_numeric.get(42, False):
+            self.angle_mode = "GRAD"
+        elif self.flags_numeric.get(43, False):
+            self.angle_mode = "RAD"
+        else:
+            self.angle_mode = "DEG"
 
     # =====================================================
     # TESTS
@@ -1563,10 +1530,10 @@ class MainWindow(QMainWindow):
                     self.refresh()
                 if digit == 42:
                     self.flags_numeric[43] = False
-                    self.angle_mode = "GRAD"
                 elif digit == 43:
                     self.flags_numeric[42] = False
-                    self.angle_mode = "RAD"
+                if digit in (42, 43):
+                    self._sync_angle_from_flags()
                 # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
@@ -1577,8 +1544,10 @@ class MainWindow(QMainWindow):
             else:
                 self.flags_numeric[digit] = False
                 if digit in (42, 43):
-                    if not self.flags_numeric.get(42, False) and not self.flags_numeric.get(43, False):
-                        self.angle_mode = "DEG"
+                    self._sync_angle_from_flags()
+##                if digit in (42, 43):
+##                    if not self.flags_numeric.get(42, False) and not self.flags_numeric.get(43, False):
+##                        self.angle_mode = "DEG"
                     # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
@@ -1796,14 +1765,16 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def power(self):
-        if self.flags_numeric[9]:
-            pymath = self.pymodules.get("PyMATH")
-            if pymath is not None:
-                fn = pymath.functions().get("ZW")
-                if fn is not None:
-                    self._ensure_not_typing()
-                    fn()
-                    return
+        if self._dispatch_pymath("ZW"):
+            return
+##        if self.flags_numeric[9]:
+##            pymath = self.pymodules.get("PyMATH")
+##            if pymath is not None:
+##                fn = pymath.functions().get("ZW")
+##                if fn is not None:
+##                    self._ensure_not_typing()
+##                    fn()
+##                    return
         self._ensure_not_typing()
         self.stack.binary_op(OPERATORS["pow"])
         self.refresh()
@@ -1841,22 +1812,40 @@ class MainWindow(QMainWindow):
     # ANGLE MODE
     # =====================================================
     def set_deg(self):
-        self.flags_numeric[42] = False
-        self.flags_numeric[43] = False
-        self.angle_mode = "DEG"
-        self.refresh()
+         self.flags_numeric[42] = False
+         self.flags_numeric[43] = False
+         self._sync_angle_from_flags()
+         self.refresh()
 
     def set_rad(self):
-        self.flags_numeric[42] = False
-        self.flags_numeric[43] = True
-        self.angle_mode = "RAD"
-        self.refresh()
+         self.flags_numeric[42] = False
+         self.flags_numeric[43] = True
+         self._sync_angle_from_flags()
+         self.refresh()
 
     def set_grad(self):
-        self.flags_numeric[42] = True
-        self.flags_numeric[43] = False
-        self.angle_mode = "GRAD"
-        self.refresh()
+         self.flags_numeric[42] = True
+         self.flags_numeric[43] = False
+         self._sync_angle_from_flags()
+         self.refresh()
+         
+##    def set_deg(self):
+##        self.flags_numeric[42] = False
+##        self.flags_numeric[43] = False
+##        self.angle_mode = "DEG"
+##        self.refresh()
+##
+##    def set_rad(self):
+##        self.flags_numeric[42] = False
+##        self.flags_numeric[43] = True
+##        self.angle_mode = "RAD"
+##        self.refresh()
+##
+##    def set_grad(self):
+##        self.flags_numeric[42] = True
+##        self.flags_numeric[43] = False
+##        self.angle_mode = "GRAD"
+##        self.refresh()
 
     # =====================================================
     # FORMAT
@@ -1887,114 +1876,6 @@ class MainWindow(QMainWindow):
          comma_radix=self.flags_numeric.get(28, False),
          width=self.DISPLAY_WIDTH,
      )
-##
-##    DISPLAY_WIDTH = 12
-##
-##    def _format_exp(self, exp: int) -> str:
-##        """Exponente HP-41C: 2 dígitos, con '-' si negativo.
-##        Positivo: ' 85' (espacio separador + 2 díg).
-##        Negativo: '-85' (signo + 2 díg).
-##        """
-##        if exp >= 0:
-##            return f" {exp:02d}"
-##        return f"{exp:03d}"
-##
-##    def _format_fix_with_exp(self, x: float) -> str:
-##        """FIX n con exponente: mantisa respeta self.fix_digits.
-##        Ej (FIX 4): -8.8888888e-85 → '-8.8882-85'
-##        """
-##        sign = "-" if x < 0 else " "
-##        av = abs(x)
-##        exp = int(math.floor(math.log10(av)))
-##        mant = av / (10 ** exp)
-##        mant_str = f"{mant:.{self.fix_digits}f}"
-##        if mant_str.startswith("10."):
-##            exp += 1
-##            mant /= 10
-##            mant_str = f"{mant:.{self.fix_digits}f}"
-##        # clamp HP-41C (-99..+99)
-##        if exp > 99:
-##            # v1.4.11-fix: mantisa de 6 sig para que el exp de 2 díg entre en 12
-##            return f"{sign}9.99999 99"   # 12 chars exactos
-##        if exp < -99:
-##            return f"{sign}0.0000-99"    # 12 chars exactos (FIX 4)
-##        return f"{sign}{mant_str}{self._format_exp(exp)}"
-##
-##    def _format_sci_explicit(self, x: float) -> str:
-##        """SCI n: n dígitos significativos + exponente.
-##        Ej (SCI 4): -8.8888888e-85 → '-8.889-85'
-##        """
-##        if x == 0:
-##            return f" 0.{'0' * (self.fix_digits - 1)} 00"
-##        sign = "-" if x < 0 else " "
-##        av = abs(x)
-##        exp = int(math.floor(math.log10(av)))
-##        mant = av / (10 ** exp)
-##        ndec = max(0, self.fix_digits - 1)   # SCI n = n sig = n-1 decimales
-##        mant_str = f"{mant:.{ndec}f}"
-##        if mant_str.startswith("10."):
-##            exp += 1
-##            mant /= 10
-##            mant_str = f"{mant:.{ndec}f}"
-##        if exp > 99:
-##            return f"{sign}{'9' * self.fix_digits} 99"
-##        if exp < -99:
-##            return f"{sign}0.{'0' * ndec}-99"
-##        return f"{sign}{mant_str}{self._format_exp(exp)}"
-##
-##    def _format_eng_explicit(self, x: float) -> str:
-##        """ENG n: exponente múltiplo de 3, mantisa con n decimales.
-##        Ej (ENG 3): 8.8888888e-85 → ' 888.889-87'
-##        """
-##        if x == 0:
-##            return f" 0.{'0' * self.fix_digits} 00"
-##        sign = "-" if x < 0 else " "
-##        av = abs(x)
-##        exp = int(math.floor(math.log10(av) / 3) * 3)
-##        mant = av / (10 ** exp)
-##        mant_str = f"{mant:.{self.fix_digits}f}"
-##        if exp > 99:
-##            return f"{sign}999999 99"
-##        if exp < -99:
-##            return f"{sign}0.{'0' * self.fix_digits}-99"
-##        return f"{sign}{mant_str}{self._format_exp(exp)}"
-##    
-##    _RADIX_SWAP = str.maketrans({".": ",", ",": "."})
-##
-##    def _apply_radix_mark(self, text: str) -> str:
-##        """Convierte '.' en ',' en el display cuando Flag 28 está activo."""
-##        if self.flags_numeric.get(28, False):
-##            return text.translate(self._RADIX_SWAP)
-##        return text
-##
-##    def format_number(self, x):
-##        if isinstance(x, str):
-##            return x
-##        try:
-##            if math.isnan(x):
-##                return "ERROR"
-##            if math.isinf(x):
-##                return "INF"
-##
-##            # 1. Modos explícitos PRIMERO (el usuario los eligió)
-##            if self.display_mode == "SCI":
-##                result = self._format_sci_explicit(x)
-##            elif self.display_mode == "ENG":
-##                result = self._format_eng_explicit(x)
-##            # 2. FIX (default): si entra sin exponente, mostrar normal
-##            elif abs(x) < 1e9 and (x == 0 or abs(x) >= 1e-9):
-##                sign = "-" if x < 0 else " "
-##                result = f"{sign}{abs(x):.{self.fix_digits}f}"
-##            # 3. FIX con exponente necesario
-##            else:
-##                result = self._format_fix_with_exp(x)
-##
-##            # v1.4.11: truncado a 12 (defensivo)
-##            result = self._apply_radix_mark(result)
-##            return result[:self.DISPLAY_WIDTH]
-##        except Exception:
-##            return "ERR"
-##
     # =====================================================
     # REFRESH
     # =====================================================
