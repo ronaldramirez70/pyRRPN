@@ -117,6 +117,20 @@ class Backspace(Action):
 class ClearEntry(Action):
     pass
 
+@dataclass(frozen=True)
+class SetLastX(Action):
+    value: float
+
+
+@dataclass(frozen=True)
+class NegateX(Action):
+    pass
+
+
+@dataclass(frozen=True)
+class ClearX(Action):
+    pass
+
 
 
 class InputController:
@@ -327,3 +341,120 @@ class InputController:
             SetDisplay(self.state.entry),
             RefreshDisplay(),
         ]
+
+    def clear_entry(self) -> List[Action]:
+        self.state.entry = ""
+        self.state.typing = False
+        return []
+
+    def input_digit(self, d: str) -> List[Action]:
+        if not self.state.typing:
+            self.state.entry = ""
+            self.state.typing = True
+
+        if "e" in self.state.entry.lower():
+            _, exp = self.state.entry.lower().split("e", 1)
+            if len(exp.lstrip("-")) >= 2:
+                return []
+        else:
+            if sum(c.isdigit() for c in self.state.entry) >= 10:
+                return []
+
+        self.state.entry += d
+        if "e" in self.state.entry.lower():
+            mant, exp = self.state.entry.lower().split("e", 1)
+            disp = f"{mant}   {exp}"
+        else:
+            disp = self.state.entry
+        return [
+            SetNumericFlag(22, True),
+            SetNumericFlag(23, False),
+            SetDisplay(disp),
+        ]
+
+    def input_decimal(self) -> List[Action]:
+        if not self.state.typing:
+            self.state.entry = "0"
+            self.state.typing = True
+        if "." in self.state.entry or "e" in self.state.entry.lower():
+            return []
+        if sum(c.isdigit() for c in self.state.entry) >= 10:
+            return []
+        self.state.entry += "."
+        return [SetDisplay(self.state.entry)]
+
+    def eex(self) -> List[Action]:
+        if "e" in self.state.entry.lower():
+            return []
+        if not self.state.typing:
+            self.state.entry = "1"
+        if "e" in self.state.entry.lower():
+            return []
+
+        tiene_punto = "." in self.state.entry
+        ndigits = sum(c.isdigit() for c in self.state.entry)
+        if not tiene_punto and ndigits >= 8:
+            return []
+
+        if tiene_punto:
+            digits_seen = 0
+            truncated = ""
+            for ch in self.state.entry:
+                if ch.isdigit():
+                    if digits_seen >= 8:
+                        continue
+                    digits_seen += 1
+                truncated += ch
+            if truncated != self.state.entry:
+                self.state.entry = truncated
+
+        self.state.entry += "e"
+        self.state.typing = True
+        mant = self.state.entry.split("e")[0]
+        return [SetDisplay(f"{mant}   --")]
+
+    def chs(self) -> List[Action]:
+        if self.state.typing:
+            actions: List[Action] = []
+            if "e" in self.state.entry.lower():
+                try:
+                    actions.append(SetLastX(float(self.state.entry)))
+                except ValueError:
+                    pass
+                parts = self.state.entry.lower().split("e", 1)
+                mant = parts[0]
+                exp = parts[1] if len(parts) > 1 else ""
+                exp_digits = exp.lstrip("-")
+                if len(exp_digits) > 2:
+                    exp_digits = exp_digits[:2]
+                    exp = ("-" if exp.startswith("-") else "") + exp_digits
+                if exp == "":
+                    self.state.entry = f"{mant}e-"
+                elif exp.startswith("-"):
+                    self.state.entry = f"{mant}e{exp[1:]}"
+                else:
+                    self.state.entry = f"{mant}e-{exp}"
+            else:
+                val = float(self.state.entry) if self.state.entry not in ("", "-") else 0.0
+                actions.append(SetLastX(val))
+                if self.state.entry.startswith("-"):
+                    self.state.entry = self.state.entry[1:]
+                else:
+                    self.state.entry = "-" + self.state.entry
+            actions.append(SetDisplay(self.state.entry))
+            return actions
+        return [NegateX(), RefreshDisplay()]
+
+    def backspace(self) -> List[Action]:
+        if self.state.flag_alpha:
+            self.state.entry = self.state.entry[:-1]
+            return [SetDisplay(self.state.entry)]
+        if self.state.typing:
+            self.state.entry = self.state.entry[:-1]
+            if self.state.entry == "":
+                self.state.typing = False
+            return [RefreshDisplay()]
+        return [ClearX()]
+
+    
+

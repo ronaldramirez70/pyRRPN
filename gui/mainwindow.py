@@ -19,29 +19,18 @@ from typing import Optional
 from gui.assets import bmp
 from gui.input_controller import InputController
 from gui.input_controller import (
-    InputController,
-    RefreshAnnunciators,
-    RefreshDisplay,
-    SetDisplay,
-    ShowStackX,
-    ExecutePendingOp,
-    ExecuteXeq,
-    InputController,
-    RecordInstruction,
-    RefreshAnnunciators,
-    RefreshDisplay,
-    SetDisplay,
-    ShowStackX,
-    ToggleAlpha,
     Backspace,
     ClearEntry,
+    ClearX,
     ExecutePendingOp,
     ExecuteXeq,
     InputController,
+    NegateX,
     RecordInstruction,
     RefreshAnnunciators,
     RefreshDisplay,
     SetDisplay,
+    SetLastX,
     SetNumericFlag,
     ShowStackX,
     ToggleAlpha,
@@ -390,49 +379,54 @@ class MainWindow(QMainWindow):
     # INPUT
     # =====================================================
 
-
     def input_digit(self, d):
-        if not self.typing:
-            self.entry = ""
-            self.typing = True
+        self._apply_actions(self.input_controller.input_digit(d))
 
-        if "e" in self.entry.lower():
-            mant, exp = self.entry.lower().split("e", 1)   # ← ya tiene maxsplit=1 ✅
-            exp_digits = exp.lstrip("-")
-            if len(exp_digits) >= 2:
-                self._log(f"input_digit: exponente lleno (2 dígitos), ignoro '{d}'")
-                return
-        else:
-            # Sin exponente: máximo 10 dígitos significativos (HP-41C)
-            ndigits = sum(c.isdigit() for c in self.entry)
-            if ndigits >= 10:
-                self._log(f"input_digit: mantisa llena (10 dígitos), ignoro '{d}'")
-                return
-        self.entry += d
-        self.flags_numeric[22] = True
-        self.flags_numeric[23] = False
-        self._log(f"input_digit({d}): entry={self.entry}, typing={self.typing}")
-        if "e" in self.entry.lower():
-            mant, exp = self.entry.lower().split("e", 1)   # ← AGREGAR maxsplit=1
-            self._set_display(f"{mant}   {exp}")
-        else:
-            self._set_display(self.entry)
+##    def input_digit(self, d):
+##        if not self.typing:
+##            self.entry = ""
+##            self.typing = True
+##
+##        if "e" in self.entry.lower():
+##            mant, exp = self.entry.lower().split("e", 1)   # ← ya tiene maxsplit=1 ✅
+##            exp_digits = exp.lstrip("-")
+##            if len(exp_digits) >= 2:
+##                self._log(f"input_digit: exponente lleno (2 dígitos), ignoro '{d}'")
+##                return
+##        else:
+##            # Sin exponente: máximo 10 dígitos significativos (HP-41C)
+##            ndigits = sum(c.isdigit() for c in self.entry)
+##            if ndigits >= 10:
+##                self._log(f"input_digit: mantisa llena (10 dígitos), ignoro '{d}'")
+##                return
+##        self.entry += d
+##        self.flags_numeric[22] = True
+##        self.flags_numeric[23] = False
+##        self._log(f"input_digit({d}): entry={self.entry}, typing={self.typing}")
+##        if "e" in self.entry.lower():
+##            mant, exp = self.entry.lower().split("e", 1)   # ← AGREGAR maxsplit=1
+##            self._set_display(f"{mant}   {exp}")
+##        else:
+##            self._set_display(self.entry)
 
     def input_decimal(self):
-        if not self.typing:
-            self.entry = "0"
-            self.typing = True
-        if "." in self.entry:
-            return
-        if "e" in self.entry.lower():
-            return
-        # v1.4.12: no permitir punto si ya hay 10 dígitos
-        ndigits = sum(c.isdigit() for c in self.entry)
-        if ndigits >= 10:
-            self._log(f"input_decimal: mantisa llena (10 dígitos), ignoro '.'")
-            return
-        self.entry += "."
-        self._set_display(self.entry)
+        self._apply_actions(self.input_controller.input_decimal())
+
+##    def input_decimal(self):
+##        if not self.typing:
+##            self.entry = "0"
+##            self.typing = True
+##        if "." in self.entry:
+##            return
+##        if "e" in self.entry.lower():
+##            return
+##        # v1.4.12: no permitir punto si ya hay 10 dígitos
+##        ndigits = sum(c.isdigit() for c in self.entry)
+##        if ndigits >= 10:
+##            self._log(f"input_decimal: mantisa llena (10 dígitos), ignoro '.'")
+##            return
+##        self.entry += "."
+##        self._set_display(self.entry)
 
     # =====================================================
     # ENTER
@@ -652,65 +646,71 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def chs(self):
-        if self.typing:
-            # v1.4.8: si entry tiene 'e', negar el EXPONENTE (no la mantisa)
-            if "e" in self.entry.lower():
-             # v1.4.15: actualizar lastx con el valor antes del cambio de signo (HP-41C)
-                try:
-                    self.stack.lastx = float(self.entry)
-                except ValueError:
-                    pass   # entry inválido (ej. "1e-", "1e")
-                parts = self.entry.lower().split("e", 1)
-                mant = parts[0]
-                exp = parts[1] if len(parts) > 1 else ""
-                # v1.4.10: limitar exp a 2 dígitos
-                exp_digits = exp.lstrip("-")
-                if len(exp_digits) > 2:
-                    exp_digits = exp_digits[:2]
-                    exp = ("-" if exp.startswith("-") else "") + exp_digits
-                if exp == "":
-                    self.entry = f"{mant}e-"
-                elif exp.startswith("-"):
-                    self.entry = f"{mant}e{exp[1:]}"
-                else:
-                    self.entry = f"{mant}e-{exp}"
-                self._log(f"chs() typing (exponente): entry={self.entry}")
-            else:
-                # Sin 'e' → negar mantisa (siempre, sin límite de dígitos)
-                val = float(self.entry) if self.entry not in ("", "-") else 0.0
-                self.stack.lastx = val
-                if self.entry.startswith("-"):
-                    self.entry = self.entry[1:]           # quitar '-' (siempre entra)
-                else:
-                    self.entry = "-" + self.entry         # v1.4.14: siempre agrega '-'
-                self._log(f"chs() typing: {val} -> entry={self.entry}")
-            self._set_display(self.entry)   # aplica a ambas ramas (exp y mantisa)
-        else:
-            self._log(f"chs() X: X={self.stack.X}")
-            self.stack.lastx = self.stack.X
-            self.stack.X = -self.stack.X
-            self.refresh()
+        self._apply_actions(self.input_controller.chs())
+
+##    def chs(self):
+##        if self.typing:
+##            # v1.4.8: si entry tiene 'e', negar el EXPONENTE (no la mantisa)
+##            if "e" in self.entry.lower():
+##             # v1.4.15: actualizar lastx con el valor antes del cambio de signo (HP-41C)
+##                try:
+##                    self.stack.lastx = float(self.entry)
+##                except ValueError:
+##                    pass   # entry inválido (ej. "1e-", "1e")
+##                parts = self.entry.lower().split("e", 1)
+##                mant = parts[0]
+##                exp = parts[1] if len(parts) > 1 else ""
+##                # v1.4.10: limitar exp a 2 dígitos
+##                exp_digits = exp.lstrip("-")
+##                if len(exp_digits) > 2:
+##                    exp_digits = exp_digits[:2]
+##                    exp = ("-" if exp.startswith("-") else "") + exp_digits
+##                if exp == "":
+##                    self.entry = f"{mant}e-"
+##                elif exp.startswith("-"):
+##                    self.entry = f"{mant}e{exp[1:]}"
+##                else:
+##                    self.entry = f"{mant}e-{exp}"
+##                self._log(f"chs() typing (exponente): entry={self.entry}")
+##            else:
+##                # Sin 'e' → negar mantisa (siempre, sin límite de dígitos)
+##                val = float(self.entry) if self.entry not in ("", "-") else 0.0
+##                self.stack.lastx = val
+##                if self.entry.startswith("-"):
+##                    self.entry = self.entry[1:]           # quitar '-' (siempre entra)
+##                else:
+##                    self.entry = "-" + self.entry         # v1.4.14: siempre agrega '-'
+##                self._log(f"chs() typing: {val} -> entry={self.entry}")
+##            self._set_display(self.entry)   # aplica a ambas ramas (exp y mantisa)
+##        else:
+##            self._log(f"chs() X: X={self.stack.X}")
+##            self.stack.lastx = self.stack.X
+##            self.stack.X = -self.stack.X
+##            self.refresh()
 
     def backspace(self):
-        # Caso C: ALFA → borra 1 char de self.entry (buffer ALFA interactivo)
-        if self.flag_alpha:
-            self.entry = self.entry[:-1]
-            self._log(f"backspace alpha: entry={self.entry!r}")
-            self._set_display(self.entry)
-            return
-        # Caso B: tipeando → borra 1 char; si queda vacío, sale de typing
-        if self.typing:
-            self.entry = self.entry[:-1]
-            if self.entry == "":
-                # HP-41C pura: sale de typing, X original intacto
-                self.typing = False
-                self._log("backspace: entry vacío → salgo de typing (X original intacto)")
-            else:
-                self._log(f"backspace: entry={self.entry}")
-            self.refresh()
-            return
-        # Caso A: modo normal sin typing → CLX (delegado a clear_x)
-        self.clear_x()
+        self._apply_actions(self.input_controller.backspace())
+
+##    def backspace(self):
+##        # Caso C: ALFA → borra 1 char de self.entry (buffer ALFA interactivo)
+##        if self.flag_alpha:
+##            self.entry = self.entry[:-1]
+##            self._log(f"backspace alpha: entry={self.entry!r}")
+##            self._set_display(self.entry)
+##            return
+##        # Caso B: tipeando → borra 1 char; si queda vacío, sale de typing
+##        if self.typing:
+##            self.entry = self.entry[:-1]
+##            if self.entry == "":
+##                # HP-41C pura: sale de typing, X original intacto
+##                self.typing = False
+##                self._log("backspace: entry vacío → salgo de typing (X original intacto)")
+##            else:
+##                self._log(f"backspace: entry={self.entry}")
+##            self.refresh()
+##            return
+##        # Caso A: modo normal sin typing → CLX (delegado a clear_x)
+##        self.clear_x()
 
     def clear_x(self):
         self.stack.lastx = self.stack.X
@@ -968,11 +968,14 @@ class MainWindow(QMainWindow):
         self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
         return True
 
-    def _clear_entry(self):
-        """Limpia el entry y sale de typing."""
-        self.entry = ""
-        self.typing = False
+##    def _clear_entry(self):
+##        """Limpia el entry y sale de typing."""
+##        self.entry = ""
+##        self.typing = False
 
+    def _clear_entry(self):
+        self.input_controller.clear_entry()
+        
     def _show(self, text: str):
         """Muestra texto en el display y actualiza annunciators."""
         self._set_display(text)
@@ -2151,43 +2154,46 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def eex(self):
-        if "e" in self.entry.lower():
-            return   # no-op silencioso
-        self._log(f"EEX llamado, entry={self.entry}")
-        if not self.typing:
-            self.entry = "1"
+        self._apply_actions(self.input_controller.eex())
 
-        if "e" in self.entry.lower():
-            # Ya hay exponente, no hacer nada
-            return
-
-        # v1.4.12: si el entry es entero (sin punto) y ya tiene >= 8 dígitos,
-        # NO aceptar EEX (HP-41C: no hay lugar para el exponente)
-        tiene_punto = "." in self.entry
-        ndigits = sum(c.isdigit() for c in self.entry)
-
-        if not tiene_punto and ndigits >= 8:
-            self._log(f"eex(): entrada entera con {ndigits} dígitos, EEX bloqueado")
-            return   # no se agrega 'e', el entry queda igual
-
-        # v1.4.12: si tiene punto, truncar mantisa a 8 dígitos significativos
-        if tiene_punto:
-            digits_seen = 0
-            truncated = ""
-            for ch in self.entry:
-                if ch.isdigit():
-                    if digits_seen >= 8:
-                        continue   # saltar dígitos de más
-                    digits_seen += 1
-                truncated += ch
-            if truncated != self.entry:
-                self._log(f"eex: mantisa truncada de '{self.entry}' a '{truncated}'")
-                self.entry = truncated
-
-        self.entry += "e"
-        self.typing = True
-        mant = self.entry.split("e")[0]
-        self._set_display(f"{mant}   --")
+##    def eex(self):
+##        if "e" in self.entry.lower():
+##            return   # no-op silencioso
+##        self._log(f"EEX llamado, entry={self.entry}")
+##        if not self.typing:
+##            self.entry = "1"
+##
+##        if "e" in self.entry.lower():
+##            # Ya hay exponente, no hacer nada
+##            return
+##
+##        # v1.4.12: si el entry es entero (sin punto) y ya tiene >= 8 dígitos,
+##        # NO aceptar EEX (HP-41C: no hay lugar para el exponente)
+##        tiene_punto = "." in self.entry
+##        ndigits = sum(c.isdigit() for c in self.entry)
+##
+##        if not tiene_punto and ndigits >= 8:
+##            self._log(f"eex(): entrada entera con {ndigits} dígitos, EEX bloqueado")
+##            return   # no se agrega 'e', el entry queda igual
+##
+##        # v1.4.12: si tiene punto, truncar mantisa a 8 dígitos significativos
+##        if tiene_punto:
+##            digits_seen = 0
+##            truncated = ""
+##            for ch in self.entry:
+##                if ch.isdigit():
+##                    if digits_seen >= 8:
+##                        continue   # saltar dígitos de más
+##                    digits_seen += 1
+##                truncated += ch
+##            if truncated != self.entry:
+##                self._log(f"eex: mantisa truncada de '{self.entry}' a '{truncated}'")
+##                self.entry = truncated
+##
+##        self.entry += "e"
+##        self.typing = True
+##        mant = self.entry.split("e")[0]
+##        self._set_display(f"{mant}   --")
 
     def pi_key(self):
         self.stack.push(math.pi)
@@ -2496,6 +2502,13 @@ class MainWindow(QMainWindow):
                 self._clear_entry()
             elif isinstance(action, SetNumericFlag):
                 self.flags_numeric[action.digit] = action.value
+            elif isinstance(action, SetLastX):
+                self.stack.lastx = action.value
+            elif isinstance(action, NegateX):
+                self.stack.lastx = self.stack.X
+                self.stack.X = -self.stack.X
+            elif isinstance(action, ClearX):
+                self.clear_x()
 
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
