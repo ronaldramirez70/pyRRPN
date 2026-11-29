@@ -4,7 +4,7 @@
 # =========================================================
 
 from PySide6.QtWidgets import QMainWindow, QDialog, QMessageBox, QInputDialog
-from PySide6.QtCore import Qt
+#from PySide6.QtCore import Qt
 
 import math
 import re
@@ -15,7 +15,7 @@ from core.operators import OPERATORS
 from core.program import Instruction, Op, Program, VMContext, save_program, load_program, MODULE_FUNCTIONS
 from core.stats import StatsBlock
 from typing import Optional
-from gui.assets import bmp
+#from gui.assets import bmp
 from gui.input_controller import (
     Backspace,
     ClearEntry,
@@ -649,11 +649,6 @@ class MainWindow(QMainWindow):
     def _clear_entry(self):
         self.input_controller.clear_entry()
         
-##    def _show(self, text: str):
-##        """Muestra texto en el display y actualiza annunciators."""
-##        self._set_display(text)
-##        self.refresh_annunciators()
-
     def _dispatch_pymath(self, cname: Optional[str]) -> bool:
         """Si Flag 9 (modo complejo) está activo y PyMATH provee `cname`, lo ejecuta."""
         if not self.flags_numeric.get(9, False) or cname is None:
@@ -1098,8 +1093,6 @@ class MainWindow(QMainWindow):
     # =====================================================
     # FASE 13.2 — PROGRAMACIÓN (Sesión B: PRGM handlers)
     # =====================================================
-
-
     def _handle_rs_key(self):
         """R/S: programa si hay, enter si no. Reanuda PROMPT con R/S."""
         # Si estamos en run_mode esperando PROMPT, R/S reanuda
@@ -1230,8 +1223,6 @@ class MainWindow(QMainWindow):
     def xeq_view(self):
         """XEQ VIEW nn: muestra registers[n] en el display. Usa pending de 2 dígitos."""
         self.set_pending("VIEW")
-
-
 
     # =====================================================
     # FASE 22++++++ — RCL/VIEW DE REGISTROS DE PILA
@@ -1454,7 +1445,6 @@ class MainWindow(QMainWindow):
                 # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
-
         elif op == "CF":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.FLAG, f"CF:{digit:02d}"))
@@ -1465,7 +1455,6 @@ class MainWindow(QMainWindow):
                     # Fase 20.4: persistir flags 00-10
                 if 0 <= digit <= 10:
                     self._save_flags()
-
         elif op == "FS?":
             if self.flag_prgm and self.program is not None:
                 self.program.append(Instruction(Op.FLAG, f"FS?:{digit:02d}"))
@@ -1496,7 +1485,6 @@ class MainWindow(QMainWindow):
                 print(f"CATALOG {digit}: catálogo inexistente (use 1-5)")
             else:
                 fn()
-
         elif op == "FIX":
             self.display_mode = "FIX"
             self.fix_digits = digit
@@ -1853,11 +1841,6 @@ class MainWindow(QMainWindow):
                 self.refresh_annunciators()
             elif isinstance(action, ShowStackX):
                 self._set_display(self.format_number(self.stack.X))
-            elif isinstance(action, RecordInstruction):
-                if self.program is None:
-                    self.program = Program()
-                self.program.append(action.instruction)
-                self.program.pc = self.program.size - 1
             elif isinstance(action, ExecuteXeq):
                 self.execute_xeq()
             elif isinstance(action, ToggleAlpha):
