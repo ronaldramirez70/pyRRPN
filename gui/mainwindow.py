@@ -47,6 +47,15 @@ from core.math_engine import (
     eval_unary,
     to_radians as _to_radians,
 )
+from core.catalog_builder import (
+    build_extensions_catalog,
+    build_flags_catalog,
+    build_programs_catalog,
+    build_registers_catalog,
+    build_standard_functions_catalog,
+)
+from core.flags_store import load_numeric_flags, save_numeric_flags
+
 
 
 
@@ -756,26 +765,26 @@ class MainWindow(QMainWindow):
     # FASE 20.1 — CATALOG 1: PROGRAMAS
     # =====================================================
 
-    def catalog_programs(self):
-        programs_dir = self._ensure_programs_dir()
-        prgms = sorted(programs_dir.glob("*.prgm"))
-        items = []
-        for path in prgms:
-            try:
-                n = path.read_text(encoding="utf-8").count('"op"')
-            except OSError:
-                n = -1
-            items.append(f"{path.name} ({n})")
-        self._catalog_print_all("Programas", items)
-        self._start_catalog("Programas", items)
+##    def catalog_programs(self):
+##        programs_dir = self._ensure_programs_dir()
+##        prgms = sorted(programs_dir.glob("*.prgm"))
+##        items = []
+##        for path in prgms:
+##            try:
+##                n = path.read_text(encoding="utf-8").count('"op"')
+##            except OSError:
+##                n = -1
+##            items.append(f"{path.name} ({n})")
+##        self._catalog_print_all("Programas", items)
+##        self._start_catalog("Programas", items)
 
-    def catalog_extensions(self):
-        items = []
-        for name, mod in self.pymodules.items():
-            funcs = self.pymodule_catalog.get(name, [])
-            items.append(f"{name} ({len(funcs)})")
-        self._catalog_print_all("Extensiones", items)
-        self._start_catalog("Extensiones", items)
+##    def catalog_extensions(self):
+##        items = []
+##        for name, mod in self.pymodules.items():
+##            funcs = self.pymodule_catalog.get(name, [])
+##            items.append(f"{name} ({len(funcs)})")
+##        self._catalog_print_all("Extensiones", items)
+##        self._start_catalog("Extensiones", items)
 
     def catalog_pymodules(self):
         print("PyModules cargados:")
@@ -806,71 +815,103 @@ class MainWindow(QMainWindow):
             )
             print(f"Regs:     {regs}")
 
+##    def catalog_standard_functions(self):
+##        exclude = {
+##            "CATALOG", "CATALOG 1", "CATALOG 2", "CATALOG 3",
+##            "CATALOG 4", "CATALOG 5",
+##        }
+##        items = sorted(k for k in self.xeq_registry.keys() if k not in exclude)
+##        self._catalog_print_all("Funciones estándar", items)
+##        self._start_catalog("Funciones estándar", items)
+
+    def catalog_programs(self):
+        items = build_programs_catalog(self._ensure_programs_dir())
+        self._catalog_print_all("Programas", items)
+        self._start_catalog("Programas", items)
+
+    def catalog_extensions(self):
+        items = build_extensions_catalog(self.pymodules, self.pymodule_catalog)
+        self._catalog_print_all("Extensiones", items)
+        self._start_catalog("Extensiones", items)
+
     def catalog_standard_functions(self):
-        exclude = {
-            "CATALOG", "CATALOG 1", "CATALOG 2", "CATALOG 3",
-            "CATALOG 4", "CATALOG 5",
-        }
-        items = sorted(k for k in self.xeq_registry.keys() if k not in exclude)
+        items = build_standard_functions_catalog(self.xeq_registry)
         self._catalog_print_all("Funciones estándar", items)
         self._start_catalog("Funciones estándar", items)
+
+    def catalog_registers(self):
+        items = build_registers_catalog(self.registers)
+        self._catalog_print_all("Registros", items)
+        self._start_catalog("Registros", items)
+
+    def catalog_flags(self):
+        items = build_flags_catalog(self.flags_numeric)
+        self._catalog_print_all("Flags activos", items)
+        self._start_catalog("Flags activos", items)
 
 
     # =====================================================
     # FASE 20.3 — CATALOG 2: REGISTROS
     # =====================================================
-    def catalog_registers(self):
-        items = []
-        for k in sorted(self.registers, key=lambda k: (isinstance(k, str), str(k))):
-            items.append(f"{k!s:>2} = {self.registers[k]!r}")
-        self._catalog_print_all("Registros", items)
-        self._start_catalog("Registros", items)
+##    def catalog_registers(self):
+##        items = []
+##        for k in sorted(self.registers, key=lambda k: (isinstance(k, str), str(k))):
+##            items.append(f"{k!s:>2} = {self.registers[k]!r}")
+##        self._catalog_print_all("Registros", items)
+##        self._start_catalog("Registros", items)
 
     # =====================================================
     # FASE 20.3 — CATALOG 3: FLAGS ACTIVOS
     # =====================================================
-    def catalog_flags(self):
-        items = [f"{i:02d}" for i in range(56) if self.flags_numeric.get(i, False)]
-        self._catalog_print_all("Flags activos", items)
-        self._start_catalog("Flags activos", items)
+##    def catalog_flags(self):
+##        items = [f"{i:02d}" for i in range(56) if self.flags_numeric.get(i, False)]
+##        self._catalog_print_all("Flags activos", items)
+##        self._start_catalog("Flags activos", items)
 
     # =====================================================
     # FASE 20.4 — PERSISTENCIA DE FLAGS 00-10
     # =====================================================
+##    def _load_flags(self):
+##        """Carga flags 00-10 desde config/flags.json si existe."""
+##        try:
+##            text = self._flags_path.read_text(encoding="utf-8")
+##        except (FileNotFoundError, OSError):
+##            return
+##        try:
+##            import json
+##            data = json.loads(text)
+##        except (ValueError, TypeError):
+##            return
+##        flags = data.get("flags", {})
+##        if not isinstance(flags, dict):
+##            return
+##        for i in range(11):
+##            key = f"{i:02d}"
+##            if key in flags:
+##                self.flags_numeric[i] = bool(flags[key])
+##
+##    def _save_flags(self):
+##        """Guarda flags 00-10 en config/flags.json (crea dir si falta)."""
+##        import json
+##        self._flags_path.parent.mkdir(parents=True, exist_ok=True)
+##        data = {
+##            "version": 1,
+##            "flags": {f"{i:02d}": bool(self.flags_numeric.get(i, False)) for i in range(11)},
+##        }
+##        try:
+##            self._flags_path.write_text(
+##                json.dumps(data, ensure_ascii=False, indent=2),
+##                encoding="utf-8",
+##            )
+##        except OSError as exc:
+##            self._log(f"FLAGS: no se pudo guardar: {exc}")
     def _load_flags(self):
-        """Carga flags 00-10 desde config/flags.json si existe."""
-        try:
-            text = self._flags_path.read_text(encoding="utf-8")
-        except (FileNotFoundError, OSError):
-            return
-        try:
-            import json
-            data = json.loads(text)
-        except (ValueError, TypeError):
-            return
-        flags = data.get("flags", {})
-        if not isinstance(flags, dict):
-            return
-        for i in range(11):
-            key = f"{i:02d}"
-            if key in flags:
-                self.flags_numeric[i] = bool(flags[key])
+        load_numeric_flags(self._flags_path, self.flags_numeric)
 
     def _save_flags(self):
-        """Guarda flags 00-10 en config/flags.json (crea dir si falta)."""
-        import json
-        self._flags_path.parent.mkdir(parents=True, exist_ok=True)
-        data = {
-            "version": 1,
-            "flags": {f"{i:02d}": bool(self.flags_numeric.get(i, False)) for i in range(11)},
-        }
-        try:
-            self._flags_path.write_text(
-                json.dumps(data, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except OSError as exc:
-            self._log(f"FLAGS: no se pudo guardar: {exc}")
+        err = save_numeric_flags(self._flags_path, self.flags_numeric)
+        if err is not None:
+            self._log(f"FLAGS: no se pudo guardar: {err}")
 
     def _log(self, *args, **kwargs):
         if not self.quiet:
