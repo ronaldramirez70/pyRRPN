@@ -18,6 +18,13 @@ from core.stats import StatsBlock
 from typing import Optional
 from gui.assets import bmp
 from gui.input_controller import InputController
+from gui.input_controller import (
+    InputController,
+    RefreshAnnunciators,
+    RefreshDisplay,
+    SetDisplay,
+    ShowStackX,
+)
 
 class MainWindow(QMainWindow):
 
@@ -720,40 +727,53 @@ class MainWindow(QMainWindow):
     # =========================================================
     # Fase 20.6 — visor secuencial de CATALOG
     # =========================================================
+
     def _start_catalog(self, title: str, items: list):
-        if not items:
-            self._set_display(f"CAT: {title} vacío")
-            self.catalog_active = False
-            return
-        self.catalog_title = title
-        self.catalog_list = list(items)
-        self.catalog_index = 0
-        self.catalog_active = True
-        self._set_display(self.catalog_list[0])
-        self.refresh_annunciators()
+        self._apply_actions(self.input_controller.start_catalog(title, items))
 
     def _catalog_next(self):
-        if not self.catalog_active:
-            return
-        if self.catalog_index + 1 < len(self.catalog_list):
-            self.catalog_index += 1
-            self._set_display(self.catalog_list[self.catalog_index])
+        self._apply_actions(self.input_controller.catalog_next())
 
     def _catalog_prev(self):
-        if not self.catalog_active:
-            return
-        if self.catalog_index > 0:
-            self.catalog_index -= 1
-            self._set_display(self.catalog_list[self.catalog_index])
+        self._apply_actions(self.input_controller.catalog_prev())
 
     def _catalog_exit(self):
-        if not self.catalog_active:
-            return
-        self.catalog_active = False
-        self.catalog_list = []
-        self.catalog_index = 0
-        self.catalog_title = ""
-        self._set_display(self.format_number(self.stack.X))
+        self._apply_actions(self.input_controller.catalog_exit())
+
+##    def _start_catalog(self, title: str, items: list):
+##        if not items:
+##            self._set_display(f"CAT: {title} vacío")
+##            self.catalog_active = False
+##            return
+##        self.catalog_title = title
+##        self.catalog_list = list(items)
+##        self.catalog_index = 0
+##        self.catalog_active = True
+##        self._set_display(self.catalog_list[0])
+##        self.refresh_annunciators()
+
+##    def _catalog_next(self):
+##        if not self.catalog_active:
+##            return
+##        if self.catalog_index + 1 < len(self.catalog_list):
+##            self.catalog_index += 1
+##            self._set_display(self.catalog_list[self.catalog_index])
+##
+##    def _catalog_prev(self):
+##        if not self.catalog_active:
+##            return
+##        if self.catalog_index > 0:
+##            self.catalog_index -= 1
+##            self._set_display(self.catalog_list[self.catalog_index])
+##
+##    def _catalog_exit(self):
+##        if not self.catalog_active:
+##            return
+##        self.catalog_active = False
+##        self.catalog_list = []
+##        self.catalog_index = 0
+##        self.catalog_title = ""
+##        self._set_display(self.format_number(self.stack.X))
 
     def _catalog_print_all(self, title: str, items: list):
         """Modo legacy: imprime todo a consola (si quiet=False)."""
@@ -776,10 +796,6 @@ class MainWindow(QMainWindow):
             self._log(f"PRGM: grabado RTN (size={self.program.size})")
         else:
             self._log("RTN: no-op fuera de programa")
-
-
-
-
 
     # =====================================================
     # FASE 20.1 — CATALOG 1: PROGRAMAS
@@ -2420,24 +2436,39 @@ class MainWindow(QMainWindow):
     # KEY DISPATCHER
     # =====================================================
 
+    def _apply_actions(self, actions):
+        for action in actions:
+            if isinstance(action, SetDisplay):
+                self._set_display(action.text)
+            elif isinstance(action, RefreshDisplay):
+                self.refresh()
+            elif isinstance(action, RefreshAnnunciators):
+                self.refresh_annunciators()
+            elif isinstance(action, ShowStackX):
+                self._set_display(self.format_number(self.stack.X))
+
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
         # Fase 20.6: si estamos en CATALOG, R/S/SST/BST/CLX controlan el visor
-        if self.catalog_active:
-            if key_id == "tecla84":                            # R/S → pausa (sin timer)
-                self._log("CATALOG: R/S (pausa/reanuda, sin timer)")
-                return
-            if key_id == "tecla35" and not self.flag_shift:   # SST → avanzar
-                self._catalog_next()
-                return
-            if key_id == "tecla35" and self.flag_shift:        # BST → retroceder
-                self.flag_shift = False
-                self._catalog_prev()
-                return
-            if key_id == "tecla44" and self.flag_shift:        # CLX → terminar
-                self.flag_shift = False
-                self._catalog_exit()
-                return
+        actions = self.input_controller.handle_catalog_key(key_id)
+        if actions is not None:
+            self._apply_actions(actions)
+            return
+##        if self.catalog_active:
+##            if key_id == "tecla84":                            # R/S → pausa (sin timer)
+##                self._log("CATALOG: R/S (pausa/reanuda, sin timer)")
+##                return
+##            if key_id == "tecla35" and not self.flag_shift:   # SST → avanzar
+##                self._catalog_next()
+##                return
+##            if key_id == "tecla35" and self.flag_shift:        # BST → retroceder
+##                self.flag_shift = False
+##                self._catalog_prev()
+##                return
+##            if key_id == "tecla44" and self.flag_shift:        # CLX → terminar
+##                self.flag_shift = False
+##                self._catalog_exit()
+##                return
 
         if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
             self.toggle_alpha()
