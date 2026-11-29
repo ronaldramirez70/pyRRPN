@@ -46,6 +46,40 @@ ALPHA_KEYMAP = {
     "tecla83": {"alpha": ","},
 }
 
+PRGM_KEYMAP = {
+    "teclaprgm": {"prgm": ("prgm_toggle",)},
+    "tecla12": {
+        "prgm": ("unary_prgm", "inv"),
+        "prgm_shift": ("binary_prgm", "pow"),
+    },
+    "tecla13": {
+        "prgm": ("unary_prgm", "sqrt"),
+        "prgm_shift": ("unary_prgm", "square"),
+    },
+    "tecla14": {
+        "prgm": ("unary_prgm", "log"),
+        "prgm_shift": ("unary_prgm", "exp10"),
+    },
+    "tecla15": {
+        "prgm": ("unary_prgm", "ln"),
+        "prgm_shift": ("unary_prgm", "exp"),
+    },
+    "tecla21": {"prgm": ("roll_prgm", "X<>Y")},
+    "tecla22": {"prgm": ("roll_prgm", "RDN")},
+    "tecla23": {"prgm": ("unary_prgm", "sin")},
+    "tecla32": {"prgm": ("xeq_prgm",)},
+    "tecla33": {"prgm": ("sto_lbl_prgm",)},
+    "tecla34": {"prgm": ("rcl_gto_prgm",)},
+    "tecla35": {"prgm": ("sst",), "prgm_shift": ("bst",)},
+    "tecla41": {"prgm": ("enter_prgm",)},
+    "tecla42": {"prgm": ("isg_prgm",)},
+    "tecla43": {"prgm": ("rtn_prgm",)},
+    "tecla51": {"prgm": ("rpn_prgm", "-")},
+    "tecla61": {"prgm": ("rpn_prgm", "+")},
+    "tecla71": {"prgm": ("rpn_prgm", "*")},
+    "tecla81": {"prgm": ("rpn_prgm", "/")},
+}
+
 def build_keymap(win):
     """Construye el keymap HP-41C.
 

@@ -32,8 +32,12 @@ from gui.input_controller import (
     SetDisplay,
     SetLastX,
     SetNumericFlag,
+    SetPending,
+    SetProgramPc,
+    ShowProgramLine,
     ShowStackX,
     ToggleAlpha,
+    TogglePrgm,
 )
 
 
@@ -2509,6 +2513,15 @@ class MainWindow(QMainWindow):
                 self.stack.X = -self.stack.X
             elif isinstance(action, ClearX):
                 self.clear_x()
+            elif isinstance(action, SetPending):
+                self.set_pending(action.op)
+            elif isinstance(action, SetProgramPc):
+                if self.program is not None:
+                    self.program.pc = action.pc
+            elif isinstance(action, ShowProgramLine):
+                self._show_program_line()
+            elif isinstance(action, TogglePrgm):
+                self._handle_prgm_toggle()
 
     def press_key(self, key_id):
         self._log(f"press_key({key_id}) shift={self.flag_shift} alpha={self.flag_alpha} pending={self.pending}")
@@ -2536,32 +2549,42 @@ class MainWindow(QMainWindow):
         if key_id == "teclaalpha" and self.pending is None and self._pending_lbl_alpha is None:
             self.toggle_alpha()
             return
-        # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
-        if self.flag_prgm and self.flag_shift and key_id == "tecla33":
-            self._handle_sto_lbl_prgm()
+        
+        actions = self.input_controller.handle_prgm_key(
+            key_id,
+            has_program=self.program is not None,
+            program_size=self.program.size if self.program is not None else 0,
+            program_pc=self.program.pc if self.program is not None else 0,
+        )
+        if actions is not None:
+            self._apply_actions(actions)
             return
-        # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
-        if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
-            if self.flag_shift and key_id == "tecla31":
-                self.flag_shift = False
-                self.refresh()
-                return
-            if self.flag_shift:
-                prgm_action = self.keymap[key_id].get("prgm_shift")
-                if prgm_action is None and key_id == "tecla35":
-                    prgm_action = self._handle_bst
-            else:
-                prgm_action = self.keymap[key_id].get("prgm")
-            self._log(f"PRGM dispatch: key={key_id}, shift={self.flag_shift}, action={prgm_action}")
-            if callable(prgm_action):
-                was_shift = self.flag_shift
-                self.flag_shift = False
-                prgm_action()
-                if key_id != "tecla35" and self.pending is None:
-                    self.refresh()
-                elif was_shift:
-                    self.refresh_annunciators()
-                return
+        # Fase 16.7: LBL alfabético con SHIFT+tecla33 (prioridad sobre ALPHA)
+##        if self.flag_prgm and self.flag_shift and key_id == "tecla33":
+##            self._handle_sto_lbl_prgm()
+##            return
+##        # v1.4.2: PRGM (SST/BST/etc.) ANTES de pending y _pending_lbl_alpha
+##        if self.flag_prgm and not self.flag_alpha and key_id in self.keymap:
+##            if self.flag_shift and key_id == "tecla31":
+##                self.flag_shift = False
+##                self.refresh()
+##                return
+##            if self.flag_shift:
+##                prgm_action = self.keymap[key_id].get("prgm_shift")
+##                if prgm_action is None and key_id == "tecla35":
+##                    prgm_action = self._handle_bst
+##            else:
+##                prgm_action = self.keymap[key_id].get("prgm")
+##            self._log(f"PRGM dispatch: key={key_id}, shift={self.flag_shift}, action={prgm_action}")
+##            if callable(prgm_action):
+##                was_shift = self.flag_shift
+##                self.flag_shift = False
+##                prgm_action()
+##                if key_id != "tecla35" and self.pending is None:
+##                    self.refresh()
+##                elif was_shift:
+##                    self.refresh_annunciators()
+##                return
             
         
         # Fase 16.7: captura de label alfabético (ANTES del pending)

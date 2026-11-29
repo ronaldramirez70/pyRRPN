@@ -12,6 +12,10 @@ from typing import Any, List, Optional
 
 from core.program import Instruction, Op
 from gui.keymap import ALPHA_KEYMAP
+from gui.keymap import ALPHA_KEYMAP, PRGM_KEYMAP
+
+from typing import Any, List, Optional, Tuple
+
 
 _PENDING_DIGIT_MAP = {
     "tecla52": "7", "tecla53": "8", "tecla54": "9",
@@ -130,6 +134,27 @@ class NegateX(Action):
 @dataclass(frozen=True)
 class ClearX(Action):
     pass
+
+@dataclass(frozen=True)
+class SetPending(Action):
+    op: str
+
+
+@dataclass(frozen=True)
+class SetProgramPc(Action):
+    pc: int
+
+
+@dataclass(frozen=True)
+class ShowProgramLine(Action):
+    pass
+
+
+@dataclass(frozen=True)
+class TogglePrgm(Action):
+    pass
+
+
 
 
 
@@ -455,6 +480,109 @@ class InputController:
                 self.state.typing = False
             return [RefreshDisplay()]
         return [ClearX()]
+
+    def _enter_prgm_actions(self, has_program: bool) -> Tuple[List[Action], bool]:
+        """Construye acciones de ENTER en PRGM. Devuelve (acciones, ok)."""
+        if not self.state.typing:
+            actions: List[Action] = []
+            if has_program:
+                actions.append(RecordInstruction(Instruction(Op.ENTER)))
+            return actions, True
+        try:
+            value = float(self.state.entry)
+        except ValueError:
+            return [], False
+        actions = []
+        if has_program:
+            actions.append(RecordInstruction(Instruction(Op.PUSH, str(value))))
+        self.clear_entry()
+        return actions, True
+
+    def handle_prgm_key(
+        self,
+        key_id: str,
+        *,
+        has_program: bool,
+        program_size: int,
+        program_pc: int,
+    ) -> Optional[List[Action]]:
+        """Maneja teclas en PRGM (y SHIFT+tecla33). Devuelve None si no consumió."""
+        if self.state.flag_prgm and self.state.flag_shift and key_id == "tecla33":
+            self.state.flag_shift = False
+            if self.state.flag_alpha:
+                self.state._pending_lbl_alpha = ""
+                return [SetDisplay("LBL _")]
+            return [SetPending("LBL")]
+
+        if not (self.state.flag_prgm and not self.state.flag_alpha):
+            return None
+        if key_id not in PRGM_KEYMAP:
+            return None
+
+        if self.state.flag_shift and key_id == "tecla31":
+            self.state.flag_shift = False
+            return [RefreshDisplay()]
+
+        was_shift = self.state.flag_shift
+        spec = PRGM_KEYMAP[key_id].get("prgm_shift" if was_shift else "prgm")
+        if spec is None:
+            return None
+
+        self.state.flag_shift = False
+        kind = spec[0]
+        actions: List[Action] = []
+        opened_pending = False
+
+        if kind == "prgm_toggle":
+            return [TogglePrgm()]
+        elif kind == "sst":
+            if has_program:
+                new_pc = (program_pc + 1) % program_size if program_size > 0 else program_pc
+                actions.extend([SetProgramPc(new_pc), ShowProgramLine()])
+        elif kind == "bst":
+            if has_program:
+                new_pc = (program_pc - 1) % program_size if program_size > 0 else program_pc
+                actions.extend([SetProgramPc(new_pc), ShowProgramLine()])
+        elif kind == "enter_prgm":
+            enter_actions, ok = self._enter_prgm_actions(has_program)
+            if not ok:
+                return []
+            actions.extend(enter_actions)
+        elif kind == "unary_prgm":
+            if has_program:
+                actions.append(RecordInstruction(Instruction(Op.UNARY, spec[1])))
+        elif kind == "binary_prgm":
+            if has_program and self.state.typing:
+                enter_actions, _ = self._enter_prgm_actions(has_program)
+                actions.extend(enter_actions)
+            if has_program:
+                actions.append(RecordInstruction(Instruction(Op.BINARY, spec[1])))
+        elif kind == "roll_prgm":
+            if has_program:
+                actions.append(RecordInstruction(Instruction(Op.ROLL, spec[1])))
+        elif kind == "rpn_prgm":
+            if self.state.typing:
+                enter_actions, _ = self._enter_prgm_actions(has_program)
+                actions.extend(enter_actions)
+            if has_program:
+                actions.append(RecordInstruction(Instruction(Op.RPN, spec[1])))
+        elif kind == "xeq_prgm":
+            actions.append(SetPending("XEQ"))
+            opened_pending = True
+        elif kind == "sto_lbl_prgm":
+            actions.append(SetPending("STO"))
+            opened_pending = True
+        elif kind == "rcl_gto_prgm":
+            actions.append(SetPending("RCL"))
+            opened_pending = True
+        elif kind in ("isg_prgm", "rtn_prgm"):
+            pass  # sin shift previo, _handle_isg_prgm / _handle_rtn_prgm no hacen nada
+
+        if key_id != "tecla35" and not opened_pending:
+            actions.append(RefreshDisplay())
+        elif was_shift:
+            actions.append(RefreshAnnunciators())
+        return actions
 
     
 
