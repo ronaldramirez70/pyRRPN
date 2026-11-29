@@ -1,3 +1,8 @@
+# pyRRPN
+
+Emulador de **HP-41C** en Python con interfaz **PySide6**, máquina virtual de programas, módulos de extensión (`PyMATH`) y núcleo lógico desacoplado de Qt (*Functional Core, Imperative Shell*).
+
+
 # pyRRPN — Emulador de HP-41C
 
 > **Versión**: v1.11.1
@@ -6,6 +11,7 @@
 > **Estado**: ✅ Proyecto estable, Math Pac (PyMATH) + Flag 9/CZ + VFD configurable
 
 ---
+
 
 ## 📖 Descripción
 
@@ -194,48 +200,62 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 📁 Estructura del proyecto
 
-```
-C:\\pyRRPN\\
-├── main.py                      # Punto de entrada (QApplication + MainWindow)
-├── pyRRPN.spec                  # Spec de PyInstaller (build .exe)
-├── README.md                    # Este archivo
-├── pyrrpn_env\\                  # venv
-├── config\\
-│   ├── flags.json               # Persistencia flags 00-10
-│   ├── programs\\                # Programas .prgm y .hp41
-│   └── pymodules.json           # Config de módulos + VFD (enabled/port/baud)
-├── vfd\\
-│   └── vfd.py                   # Bridge serial a VFD física (Dynapos 2×20)
-├── core\\                        # Lógica pura (sin Qt)
-│   ├── stack.py                 # Pila X/Y/Z/T + LASTX
-│   ├── operators.py             # Diccionario OPERATORS
-│   ├── program.py               # Instruction, Op, Program, VMContext, VM + MODULE_FUNCTIONS
-│   ├── stats.py                 # StatsBlock (Σ+ / Σ- / media / regresión)
-│   ├── modules\\                 # PyMATH (60 comandos)
-│   ├── bridges\\                 # BaseBridge + MathBridge (numpy/scipy)
-│   └── hp41_translator.py       # to_hp41 / from_hp41 / save_hp41 / load_hp41
-├── gui\\                         # Interfaz Qt
-│   ├── mainwindow.py            # MainWindow (orquestador) + _set_display + _push_vfd
-│   ├── ui_builder.py            # Construcción de widgets
-│   ├── keymap.py                # Mapeo tecla → {normal, shift, alpha, alpha_shift, prgm}
-│   ├── hp_button.py             # HPButton (QLabel clickeable con BMP)
+## Arquitectura
+
+El proyecto separa la lógica pura del emulador (sin dependencias de `PySide6`) del shell gráfico:
+
+```text
+pyRRPN/
+├── main.py                      # Punto de entrada de la aplicación
+├── core/                        # Núcleo puro (sin Qt)
+│   ├── program.py               # VM de programas (Program, Instruction, Op, VMContext)
+│   ├── stack.py                 # Pila RPN (X, Y, Z, T, LASTX)
+│   ├── operators.py             # Operadores binarios base
+│   ├── stats.py                 # Acumuladores estadísticos Σ (StatsBlock)
+│   ├── math_engine.py           # Operaciones unarias puras, conversión angular y mapeo complejo
+│   ├── keytables.py             # Tablas puras ALPHA_KEYMAP y PRGM_KEYMAP
+│   ├── flags_store.py           # Persistencia JSON de flags numéricos 00–10
+│   ├── catalog_builder.py       # Constructores puros de listas de catálogos
+│   ├── hp41_translator.py       # Formato e intercambio HP-41C (to_hp41)
+│   ├── modules/                 # Extensiones virtuales (ej. PyMATH para complejos/matrices)
+│   └── bridges/                 # Puentes opcionales (BaseBridge)
+├── gui/                         # Adaptador gráfico (PySide6)
+│   ├── input_controller.py      # Máquina de estados de teclado pura (InputState, Action, InputController)
+│   ├── keymap.py                # Fábrica de bindings de ventana (build_keymap)
+│   ├── mainwindow.py            # Shell Qt: press_key() + _apply_actions(), display LCD y VFD
+│   ├── ui_builder.py            # Construcción de interfaz
 │   ├── xeq_registry.py          # Registro de comandos XEQ
-│   ├── assets.py                # bmp() → ruta a gui/assets/bmp/*.bmp
-│   ├── config_loader.py         # load_config / save_config (incluye sección vfd)
-│   ├── module_config_dialog.py  # Diálogo de config de módulos + VFD
-│   └── assets\\                  # BMPs y fuente 41chrset.ttf
-├── docs\\                        # Documentación
-│   ├── MODULE_FUNCTIONS.md      # Módulos externos (XROM)
-│   ├── HEXDEC2.md               # Programa funcional decimal → hex
-│   ├── ERROR_MESSAGES.md        # Mensajes de error HP-41C
-│   ├── hexdec_bug.md            # Bug del hexdec.hp41 original
-│   └── ANALISIS_PROYECTO.md     # Análisis integral (técnico, gerencial, procesos)
-└── tests\\                       # Suite unittest (735 tests)
-```
+│   ├── config_loader.py         # Carga/guardado de configuración
+│   └── module_config_dialog.py  # Diálogo de módulos y VFD
+├── config/
+│   └── flags.json               # Estado persistente de flags 00–10
+└── tests/                       # Suite de regresión (904 tests)
 
 ---
+
+## Flujo de entrada (InputController → MainWindow)
+    MainWindow.press_key(key_id) delega el estado de teclado a InputController (gui/input_controller.py), que evalúa los modos en orden explícito de precedencia:
+
+      catalog_active (visor secuencial SST/BST/CLX)
+
+      Toggle ALPHA
+
+      PRGM (SHIFT+tecla33 → LBL, navegación circular SST/BST, grabación de instrucciones)
+
+      Captura de etiqueta alfabética (_pending_lbl_alpha)
+
+      Módulos pendientes (pymodules)
+
+      Comandos pending (XEQ _, LBL, acumuladores numéricos STO/RCL/SF/CF/GTO)
+
+      Entrada alfabética (flag_alpha), flag_shift y despacho normal
+
+      InputController devuelve una lista ordenada de acciones declarativas (SetDisplay, RefreshDisplay, RefreshAnnunciators, RecordInstruction, SetProgramPc, ExecutePendingOp, etc.).
+
+      MainWindow._apply_actions() ejecuta esas acciones sobre la vista, la pila y la VM.
+
+
 
 ## 🔌 VFD (display externo)
 
@@ -474,7 +494,20 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 
 `v1.11.1` (`876` tests)
 
-### v1.6.0 — Detalle
+| `1.13.0` | (extracción de núcleo funcional):
+
+              Extracción de press_key(), entrada numérica (EEX, CHS, backspace), ALPHA, CATALOG, pending y PRGM a InputController.
+
+              Extracción de lógica matemática unaria y angular a core/math_engine.py.
+
+              Extracción de persistencia de flags 00–10 a core/flags_store.py y catálogos a core/catalog_builder.py.
+
+              Separación de tablas puras ALPHA_KEYMAP y PRGM_KEYMAP en core/keytables.py.
+
+              Limpieza de métodos legacy sin uso en gui/mainwindow.py y gui/keymap.py. test `904`
+
+
+### v1.6.0 — Detalles
 
 - `feat(vfd)`: integrar VFD física (COM3, 9600)
 - `refactor(vfd)`: helper `_set_display` (display + VFD atómicos)
@@ -505,3 +538,4 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 ---
 
 **Fin del README**
+
