@@ -8,13 +8,11 @@
 # =========================================================
 
 from dataclasses import dataclass, field
-from typing import Any, List, Optional
-
+from typing import Any, List, Optional, Tuple
 from core.program import Instruction, Op
-from gui.keymap import ALPHA_KEYMAP
 from gui.keymap import ALPHA_KEYMAP, PRGM_KEYMAP
 
-from typing import Any, List, Optional, Tuple
+
 
 
 _PENDING_DIGIT_MAP = {
