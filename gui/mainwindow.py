@@ -3,8 +3,9 @@
 # Archivo: gui/mainwindow.py
 # =========================================================
 
-from PySide6.QtWidgets import QMainWindow, QLabel, QWidget, QDialog, QMessageBox, QInputDialog
-from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QMainWindow, QDialog, QMessageBox, QInputDialog
+#from PySide6.QtWidgets import QMainWindow, QLabel, QWidget, QDialog, QMessageBox, QInputDialog
+#from PySide6.QtGui import QPixmap
 from PySide6.QtCore import Qt
 
 import math
@@ -650,10 +651,10 @@ class MainWindow(QMainWindow):
     def _clear_entry(self):
         self.input_controller.clear_entry()
         
-    def _show(self, text: str):
-        """Muestra texto en el display y actualiza annunciators."""
-        self._set_display(text)
-        self.refresh_annunciators()
+##    def _show(self, text: str):
+##        """Muestra texto en el display y actualiza annunciators."""
+##        self._set_display(text)
+##        self.refresh_annunciators()
 
     def _dispatch_pymath(self, cname: Optional[str]) -> bool:
         """Si Flag 9 (modo complejo) está activo y PyMATH provee `cname`, lo ejecuta."""
@@ -945,33 +946,33 @@ class MainWindow(QMainWindow):
             return
         self.program.pc = max(0, self.program.pc - 1)
         self.refresh()
-    def _handle_lbl(self, label: str):
-        """LBL nn: graba si PRGM; salta si no."""
-        if self._append_if_prgm(Op.LBL, label):
-            return
-        if self.program is not None:
-            idx = self.program.find_label(label)
-            if idx is not None:
-                self.program.pc = idx
-                self.run_mode = True
-                self.refresh()
+##    def _handle_lbl(self, label: str):
+##        """LBL nn: graba si PRGM; salta si no."""
+##        if self._append_if_prgm(Op.LBL, label):
+##            return
+##        if self.program is not None:
+##            idx = self.program.find_label(label)
+##            if idx is not None:
+##                self.program.pc = idx
+##                self.run_mode = True
+##                self.refresh()
 
-    def _handle_gto(self, label: str):
-        """GTO nn: graba si PRGM; salta si no."""
-        if self._append_if_prgm(Op.GTO, label):
-            return
-        if self.program is not None:
-            idx = self.program.find_label(label)
-            if idx is not None:
-                self.program.pc = idx
-                self.run_mode = True
-                self.refresh()
+##    def _handle_gto(self, label: str):
+##        """GTO nn: graba si PRGM; salta si no."""
+##        if self._append_if_prgm(Op.GTO, label):
+##            return
+##        if self.program is not None:
+##            idx = self.program.find_label(label)
+##            if idx is not None:
+##                self.program.pc = idx
+##                self.run_mode = True
+##                self.refresh()
 
     def _handle_end(self):
         self._append_if_prgm(Op.END)
 
-    def _handle_stop(self):
-        self._append_if_prgm(Op.STOP)
+##    def _handle_stop(self):
+##        self._append_if_prgm(Op.STOP)
 
     def _unary_dispatch_vm(self, op: str, ctx):
         """Dispatcher de operaciones unarias para la VM.
@@ -1354,24 +1355,24 @@ class MainWindow(QMainWindow):
         self.flag_shift = False
         self.set_pending("ISG")
 
-    def _isg_dse_execute(self, op: str, reg: int) -> None:
-        raw = self.registers.get(reg, 0.0)
-        try:
-            s = f"{float(raw):.5f}"
-        except (TypeError, ValueError):
-            s = "0.00000"
-        if "." in s:
-            int_part_str, frac_part_str = s.split(".")
-        else:
-            int_part_str, frac_part_str = s, "00000"
-        frac_part_str = (frac_part_str + "00000")[:5]
-        ii = int(frac_part_str[:2])
-        ccc = int(frac_part_str[2:])
-        fff = float(int_part_str)
-        nuevo = fff + ii if op == "ISG" else fff - ii
-        self.registers[reg] = nuevo + ii / 100.0 + ccc / 100000.0
-        self._log(f"{op} {reg:02d}: {fff} → {nuevo} (inc={ii}, lim={ccc})")
-        self.refresh()
+##    def _isg_dse_execute(self, op: str, reg: int) -> None:
+##        raw = self.registers.get(reg, 0.0)
+##        try:
+##            s = f"{float(raw):.5f}"
+##        except (TypeError, ValueError):
+##            s = "0.00000"
+##        if "." in s:
+##            int_part_str, frac_part_str = s.split(".")
+##        else:
+##            int_part_str, frac_part_str = s, "00000"
+##        frac_part_str = (frac_part_str + "00000")[:5]
+##        ii = int(frac_part_str[:2])
+##        ccc = int(frac_part_str[2:])
+##        fff = float(int_part_str)
+##        nuevo = fff + ii if op == "ISG" else fff - ii
+##        self.registers[reg] = nuevo + ii / 100.0 + ccc / 100000.0
+##        self._log(f"{op} {reg:02d}: {fff} → {nuevo} (inc={ii}, lim={ccc})")
+##        self.refresh()
 
     def _handle_dse_prgm(self):
         """Graba Op.DSE con pending de 2 dígitos."""
