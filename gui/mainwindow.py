@@ -618,8 +618,7 @@ class MainWindow(QMainWindow):
     # =====================================================
     def rtn(self):
         """RTN fuera de programa: no-op (no hay subrutina que retornar).
-
-        En PRGM, el handler _handle_rtn_prgm ya graba Op.RTN.
+        En PRGM, PRGM_KEYMAP graba Op.RTN vía InputController.
         """
         if self.flag_prgm and self.program is not None:
             self.program.append(Instruction(Op.RTN))
@@ -1189,81 +1188,7 @@ class MainWindow(QMainWindow):
     # =====================================================
     # FASE 13.2 — PROGRAMACIÓN (Sesión B: PRGM handlers)
     # =====================================================
-    def _handle_xeq_prgm(self):
-        """XEQ en PRGM: graba Instruction(Op.XEQ, label) usando pending XEQ."""
-        self.set_pending("XEQ")
 
-    def _handle_sto_lbl_prgm(self):
-        """tecla33 en PRGM: STO sin shift, LBL con shift.
-        LBL con shift: si ALPHA está activo, captura label alfabético.
-        Si no, pending de 2 dígitos (label numérico).
-        """
-        if self.flag_shift:
-            self.flag_shift = False
-            if self.flag_alpha:
-                self._pending_lbl_alpha = ""
-                self._set_display("LBL _")
-            else:
-                self.set_pending("LBL")
-        else:
-            self.set_pending("STO")
-
-    def _handle_rcl_gto_prgm(self):
-        """tecla34 en PRGM: RCL sin shift, GTO con shift."""
-        if self.flag_shift:
-            self.flag_shift = False
-            self.set_pending("GTO")
-        else:
-            self.set_pending("RCL")
-
-    def _handle_flag_prgm(self):
-        """tecla52/53/54 en PRGM con shift: SF/CF/FS?/FC? nn.
-
-        El shift de tecla52/53/54 ya está mapeado a SF/CF/FS?.
-        Este handler unifica: si flag_shift, usa el pending correspondiente.
-        """
-        # En PRGM, el pending de SF/CF/FS?/FC? ya está en set_pending.
-        # Pero necesitamos grabar Op.FLAG en vez de ejecutar.
-        # El pending actual (SF/CF/FS?) graba Op.FLAG vía execute_pending.
-        pass
-
-
-    def _handle_rtn_prgm(self):
-        """RTN en PRGM: tecla43 + shift → graba RTN."""
-        if not self.flag_shift:
-            return
-        self.flag_shift = False
-        self.rtn()
-
-    def _handle_rtn(self):
-        self._append_if_prgm(Op.RTN)
-
-    def _handle_enter_prgm(self):
-        """ENTER en PRGM: graba el valor actual del entry como PUSH, o Op.ENTER si no hay typing."""
-        if not self.typing:
-            self._append_if_prgm(Op.ENTER)
-            self.refresh()
-            return
-        try:
-            value = float(self.entry)
-        except ValueError:
-            self._log(f"PRGM: entry={self.entry} no es float, no graba")
-            return
-        self._append_if_prgm(Op.PUSH, str(value))
-        self._clear_entry()
-        self.refresh()
-
-    def _handle_digit_prgm(self, d: str):
-        """Dígito en PRGM: acumula en entry (se graba con ENTER)."""
-        self._log(f"PRGM: dígito {d}")
-        self.input_digit(d)
-
-    def _handle_rpn_prgm(self, op: str):
-        """Operador (+,-,*,/) en PRGM: graba Instruction(Op.RPN, op)."""
-        if self.typing:
-            self._handle_enter_prgm()
-        self._append_if_prgm(Op.RPN, op)
-        self.refresh()
 
     def _handle_rs_key(self):
         """R/S: programa si hay, enter si no. Reanuda PROMPT con R/S."""
@@ -1284,14 +1209,6 @@ class MainWindow(QMainWindow):
             self._log(f"PRGM: END ignorado (flag_prgm={self.flag_prgm}, program={self.program is not None})")
         else:
             self.refresh()
-
-    def _handle_sto_prgm(self):
-        """STO nn en PRGM: graba Op.STO "nn"."""
-        self.set_pending("STO")
-
-    def _handle_rcl_prgm(self):
-        """RCL nn en PRGM: graba Op.RCL "nn"."""
-        self.set_pending("RCL")
 
     # =====================================================
     # FASE 13.3 — PSE / PROMPT
@@ -1494,39 +1411,6 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Error", f"No existe: {safe}")
         except ValueError as exc:
             QMessageBox.warning(self, "Error", f"Archivo inválido: {exc}")
-
-
-    def _handle_unary_prgm(self, op_name: str):
-        """Graba Op.UNARY con op_name en PRGM."""
-        if self._is_prgm() and self.typing:
-            self._handle_enter_prgm()
-        if not self._append_if_prgm(Op.UNARY, op_name):
-            self.unary(op_name)
-        else:
-            self.refresh()
-
-    def _handle_binary_prgm(self, op_name: str):
-        """Graba Op.BINARY con op_name en PRGM."""
-        if self._is_prgm() and self.typing:
-            self._handle_enter_prgm()
-        if not self._append_if_prgm(Op.BINARY, op_name):
-            if op_name == "pow":
-                self.power()
-        else:
-            self.refresh()
-
-    def _handle_roll_prgm(self, roll_op: str):
-        """Graba Op.ROLL con roll_op en PRGM."""
-        if not self._append_if_prgm(Op.ROLL, roll_op):
-            if roll_op == "RDN":
-                self.roll_down()
-            elif roll_op == "RUP" or roll_op == "R^":
-                self.roll_up()
-            elif roll_op == "X<>Y":
-                self.do_swap()
-        else:
-            self.refresh()
-
 
     def _handle_isg_prgm(self):
         """ISG en PRGM (shift de tecla42). Graba Op.ISG."""
