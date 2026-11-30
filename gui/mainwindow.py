@@ -1272,6 +1272,20 @@ class MainWindow(QMainWindow):
         """XEQ ASTO nn: guarda Alpha en registro nn (o graba Op.ASTO en PRGM)."""
         self.set_pending("ASTO")
 
+    def xeq_xtoa(self):
+        """XEQ XTOA: añade carácter ASCII/HP-41 (o string) al registro ALPHA."""
+        from core.alpha_ops import xtoa_append
+        if self._append_if_prgm(Op.XEQ, "XTOA"):
+            self.refresh()
+            return
+        self._ensure_not_typing()
+        nuevo, tone7 = xtoa_append(self.stack.X, self.alpha_buffer)
+        self.alpha_buffer = nuevo
+        self.entry = nuevo
+        if tone7:
+            self.beep()
+        self._set_display(self.alpha_buffer)
+
     def xeq_export_hp41(self):
         """XEQ EXPORT: exporta self.program a config/programs/<nombre>.hp41."""
         if self.program is None or self.program.size == 0:
