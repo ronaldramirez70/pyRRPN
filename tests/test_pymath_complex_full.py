@@ -258,6 +258,10 @@ class TestFlag9Off_UV(PyMATHComplexBase):
         self.assertEqual(self.w.registers.get(0), 5.0)
         self.assertEqual(self.w.registers.get(1, 0.0), 0.0)
 
+    def test_z1n_41chrset_aliases(self):
+        funcs = self.m.functions()
+        self.assertEqual(funcs["Z^1/N"], funcs["Z1/N"])
+
 
 # =========================================================
 # 2. CIN / CVIEW: sin U/V
