@@ -258,9 +258,18 @@ class TestFlag9Off_UV(PyMATHComplexBase):
         self.assertEqual(self.w.registers.get(0), 5.0)
         self.assertEqual(self.w.registers.get(1, 0.0), 0.0)
 
-    def test_z1n_41chrset_aliases(self):
-        funcs = self.m.functions()
-        self.assertEqual(funcs["Z^1/N"], funcs["Z1/N"])
+    def test_pymath_41chrset_aliases(self):
+            funcs = self.m.functions()
+            pairs = [
+                ("ZN",   "Z^N"),
+                ("Z1/N", "Z^1/N"),
+                ("EZ",   "E^Z"),
+                ("AZ",   "A^Z"),
+                ("ZW",   "Z^W"),
+                ("Z1/W", "Z^1/W"),
+            ]
+            for base, alias in pairs:
+                self.assertEqual(funcs[alias], funcs[base], msg=alias)
 
 
 # =========================================================
