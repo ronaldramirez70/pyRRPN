@@ -139,6 +139,7 @@ def build_xeq_registry(win):
         # ALPHA
         "CLA":  win.xeq_cla,
         "ASTO": win.xeq_asto,
+        "XTOA": win.xeq_xtoa,
 
         # Varios
         "BEEP":  win.beep,
