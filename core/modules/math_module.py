@@ -1516,15 +1516,23 @@ class PyMATH(PyModule):
         for k in range(n):
             root = r ** (1.0 / n) * cmath.exp(1j * (theta + 2 * math.pi * k) / n)
             roots.append(root)
-
         result = roots[0]
         self._emit_complex_to_stack((result.real, result.imag))
-        self._present_uv("Z1/N", (result.real, result.imag))
-        if not self._uv_mode():
+        if self._uv_mode():
+            labels = []
+            values = []
+            for i, root in enumerate(roots, start=1):
+                re, im = self._emit_complex_to_uv((root.real, root.imag))
+                self._print_complex(f"Z1/N (raíz {i})", (re, im))
+                labels.extend(["U", "V"])
+                values.extend([re, im])
+            self.cplx_z = (values[0], values[1])
+            self._start_output(labels=labels, values=values)
+        else:
             self._print_complex("Z1/N (raíz 1)", (result.real, result.imag))
-        for i, root in enumerate(roots[1:], start=2):
-            sign = "+" if root.imag >= 0 else "-"
-            print(f"  raíz {i}: {root.real} {sign} {abs(root.imag)}i")
+            for i, root in enumerate(roots[1:], start=2):
+                sign = "+" if root.imag >= 0 else "-"
+                print(f"  raíz {i}: {root.real} {sign} {abs(root.imag)}i")
 
     def ez(self):
         """Exponencial compleja: e^z. Lee complejo de Y=imag, X=real."""

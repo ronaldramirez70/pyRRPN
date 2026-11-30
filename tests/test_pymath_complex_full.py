@@ -199,11 +199,11 @@ class TestFlag9Off_UV(PyMATHComplexBase):
         self.assert_stack(x=-3.0, y=4.0)
 
     def test_z1n(self):
-        # n=X=2, z=1+2i (Y=1, Z=2) → raíz 2
+        # n=X=2, z=1+2i (Y=1, Z=2) → 2 raíces cuadradas en U/V
         self.set_stack(x=2.0, y=1.0, z=2.0)
         self.m.z1n()
         r = cmath.exp(cmath.log(complex(1, 2)) / 2)
-        self.assert_uv(["U", "V"], [r.real, r.imag])
+        self.assert_uv(["U", "V", "U", "V"], [r.real, r.imag, -r.real, -r.imag])
 
     def test_z1n_invalid_n(self):
         self.set_stack(x=0.0, y=1.0, z=2.0)
