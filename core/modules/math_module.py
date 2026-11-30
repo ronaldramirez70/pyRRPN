@@ -252,6 +252,7 @@ class PyMATH(PyModule):
             "MAGZ":     self.magz,
             "ZN":       self.zn,
             "Z1/N":     self.z1n,
+            "Z^1/N":    self.z1n,
             "EZ":       self.ez,
             "LNZ":      self.lnz,
             "AZ":       self.az,
