@@ -320,20 +320,39 @@ def _line_to_instruction(line: str) -> Instruction | None:
     if s_upper.startswith("IND "):
         return Instruction(Op.XEQ, s_upper)
 
-    # LBL <nombre>  (v1.4.2: quitar comillas de LBL "NAME" → LBL NAME)
+##    # LBL <nombre>  (v1.4.2: quitar comillas de LBL "NAME" → LBL NAME)
+##    if s_upper.startswith("LBL "):
+##        label = s[4:].strip()
+##        if label.startswith('"') and label.endswith('"') and len(label) >= 2:
+##            label = label[1:-1]
+##        return Instruction(Op.LBL, label)
+##
+##    # GTO <label>
+##    if s_upper.startswith("GTO "):
+##        return Instruction(Op.GTO, s[4:].strip())
+##
+##    # XEQ <nombre>
+##    if s_upper.startswith("XEQ "):
+##        return Instruction(Op.XEQ, s[4:].strip())
+
+    # LBL / GTO / XEQ <nombre> (quitar comillas de "NAME" → NAME)
     if s_upper.startswith("LBL "):
         label = s[4:].strip()
         if label.startswith('"') and label.endswith('"') and len(label) >= 2:
             label = label[1:-1]
         return Instruction(Op.LBL, label)
 
-    # GTO <label>
     if s_upper.startswith("GTO "):
-        return Instruction(Op.GTO, s[4:].strip())
+        label = s[4:].strip()
+        if label.startswith('"') and label.endswith('"') and len(label) >= 2:
+            label = label[1:-1]
+        return Instruction(Op.GTO, label)
 
-    # XEQ <nombre>
     if s_upper.startswith("XEQ "):
-        return Instruction(Op.XEQ, s[4:].strip())
+        label = s[4:].strip()
+        if label.startswith('"') and label.endswith('"') and len(label) >= 2:
+            label = label[1:-1]
+        return Instruction(Op.XEQ, label)
 
     # TEST
     if s in _HP41_TO_TEST:
