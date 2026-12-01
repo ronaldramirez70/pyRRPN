@@ -60,6 +60,9 @@ class PyMATH(PyModule):
         self.matrix_state = {}
         self._pending = None
         self.matrix_regs = {}
+        self.cmatrices = {}
+        self.cmatrix_counter = 0
+        self.cmatrix_state = {}
         self.cplx_z = (0.0, 0.0)
         self.cplx_t = (0.0, 0.0)
         self.output_state = None
@@ -279,6 +282,23 @@ class PyMATH(PyModule):
             "POLY":  self.poly,
             "ROOTS": self.roots,
             "SOLVE": self.solve,
+            "CMATRIX":  self.cmatrix,
+            "CMVEC":    self.cmvec,
+            "CMLIST":   self.cmlist,
+            "CMVIEW":   self.cmview,
+            "CMDEL":    self.cmdel,
+            "CMADD":    self.cmadd,
+            "CM+":      self.cmadd,
+            "CMSUB":    self.cmsub,
+            "CM-":      self.cmsub,
+            "CMMUL":    self.cmmul,
+            "CM*":      self.cmmul,
+            "CMDET":    self.cmdet,
+            "CMINV":    self.cminv,
+            "CMSOLVE":  self.cmsolve,
+            "CMTRN":    self.cmtrn,
+            "CMH":      self.cmh,
+            "CMCONJ":   self.cmconj,
         }
 
     def categories(self):
@@ -293,6 +313,9 @@ class PyMATH(PyModule):
             "Complejos":           ["CIN", "CVIEW", "C+", "C-", "C*", "C/", "CINV", "MAGZ"],
             "Complejos avanzados": ["ZN", "Z1/N", "EZ", "LNZ", "AZ", "LOGZ",
                                     "ZW", "Z1/W", "SINZ", "COSZ", "TANZ"],
+            "Matrices complejas": ["CMATRIX", "CMVEC", "CMLIST", "CMVIEW", "CMDEL",
+                                "CMADD", "CMSUB", "CMMUL", "CMDET", "CMINV",
+                                "CMSOLVE", "CMTRN", "CMH", "CMCONJ"],
             "Triángulos":          ["SSS", "SAA", "ASA", "SAS", "SSA"],
             "Ecuaciones":          ["POLY", "ROOTS", "SOLVE"],
         }
@@ -563,6 +586,8 @@ class PyMATH(PyModule):
             self._roots_input(value)
         elif self._pending in ("SOLVE_A", "SOLVE_B"):
             self._solve_input(value)
+        elif self._pending.startswith("CM"):
+             self._cm_pending_input(value)
 
     # =====================================================
     # MATRIX
@@ -2360,5 +2385,258 @@ class PyMATH(PyModule):
             return None
         center = (a + b) / 2.0
         return min(real_in_range, key=lambda r: abs(r - center))
+
+    # =====================================================
+    # MATRICES COMPLEJAS (NumPy via core/complex_matrix.py)
+    # =====================================================
+
+    def _next_cmatrix_name(self) -> str:
+        while f"CM{self.cmatrix_counter}" in self.cmatrices:
+            self.cmatrix_counter += 1
+        name = f"CM{self.cmatrix_counter}"
+        self.cmatrix_counter += 1
+        return name
+
+    def _cm_show_output(self, m):
+        labels = []
+        values = []
+        for i in range(m.rows):
+            for j in range(m.cols):
+                z = complex(m.get(i, j))
+                labels.extend([f"a{i+1}{j+1}.r", f"a{i+1}{j+1}.i"])
+                values.extend([float(z.real), float(z.imag)])
+        self._start_output(labels=labels, values=values)
+
+    def _cm_reset_pending(self):
+        self._pending = None
+        self.cmatrix_state = {}
+        self.w.refresh()
+
+    def cmatrix(self):
+        self.cmatrix_state = {"rows": None, "cols": None, "step": 0, "re": None, "values": []}
+        self._pending = "CMATRIX"
+        self.w._set_display("N?")
+
+    def cmvec(self):
+        self.cmatrix_state = {"rows": None, "cols": 1, "step": 0, "re": None, "values": []}
+        self._pending = "CMVEC"
+        self.w._set_display("N?")
+
+    def cmlist(self):
+        if not self.cmatrices:
+            print("CMLIST: no hay matrices complejas")
+            return
+        print("CMLIST:")
+        for name, m in self.cmatrices.items():
+            print(f"  {name} ({m.rows}x{m.cols}) = {m.to_list()}")
+
+    def cmview(self):
+        self._pending = "CMVIEW"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cmdel(self):
+        self._pending = "CMDEL"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cmadd(self):
+        self._pending = "CMADD_A"
+        self.cmatrix_state = {}
+        self.w._set_display("CA?")
+
+    def cmsub(self):
+        self._pending = "CMSUB_A"
+        self.cmatrix_state = {}
+        self.w._set_display("CA?")
+
+    def cmmul(self):
+        self._pending = "CMMUL_A"
+        self.cmatrix_state = {}
+        self.w._set_display("CA?")
+
+    def cmdet(self):
+        self._pending = "CMDET"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cminv(self):
+        self._pending = "CMINV"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cmsolve(self):
+        self._pending = "CMSOLVE_A"
+        self.cmatrix_state = {}
+        self.w._set_display("CA?")
+
+    def cmtrn(self):
+        self._pending = "CMTRN"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cmh(self):
+        self._pending = "CMH"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def cmconj(self):
+        self._pending = "CMCONJ"
+        self.cmatrix_state = {}
+        self.w._set_display("CM?")
+
+    def _cm_pending_input(self, value):
+        from core.complex_matrix import (
+            cmatrix_add,
+            cmatrix_conjugate,
+            cmatrix_det,
+            cmatrix_hermitian,
+            cmatrix_inv,
+            cmatrix_mul,
+            cmatrix_solve,
+            cmatrix_sub,
+            cmatrix_transpose,
+        )
+        from core.matrix import Matrix
+
+        st = self.cmatrix_state
+        p = self._pending
+
+        if p in ("CMATRIX", "CMVEC"):
+            if st["rows"] is None:
+                n = int(value)
+                if n < 1 or n > 14:
+                    print(f"{p}: N debe estar entre 1 y 14")
+                    self._cm_reset_pending()
+                    return
+                st["rows"] = n
+                if st["cols"] is None:
+                    st["cols"] = n
+                self.w._set_display("r11?")
+                return
+            if st["re"] is None:
+                st["re"] = float(value)
+                i = st["step"] // st["cols"] + 1
+                j = st["step"] % st["cols"] + 1
+                self.w._set_display(f"i{i}{j}?")
+                return
+            st["values"].append(complex(st["re"], float(value)))
+            st["re"] = None
+            st["step"] += 1
+            total = st["rows"] * st["cols"]
+            if st["step"] < total:
+                i = st["step"] // st["cols"] + 1
+                j = st["step"] % st["cols"] + 1
+                self.w._set_display(f"r{i}{j}?")
+                return
+            rows, cols = st["rows"], st["cols"]
+            data = [st["values"][r * cols:(r + 1) * cols] for r in range(rows)]
+            name = self._next_cmatrix_name()
+            self.cmatrices[name] = Matrix(rows, cols, data, name=name)
+            print(f"{p}: creada {name} ({rows}x{cols})")
+            self._cm_reset_pending()
+            return
+
+        if p in ("CMVIEW", "CMDEL", "CMDET", "CMINV", "CMTRN", "CMH", "CMCONJ"):
+            name = f"CM{int(value)}"
+            if name not in self.cmatrices:
+                print(f"{p}: {name} no existe")
+                self._cm_reset_pending()
+                return
+            A = self.cmatrices[name]
+            if p == "CMDEL":
+                del self.cmatrices[name]
+                print(f"CMDEL: {name} borrada")
+                self._cm_reset_pending()
+                return
+            if p == "CMVIEW":
+                self._cm_show_output(A)
+                self.cmatrix_state = {}
+                self.w.refresh()
+                return
+            if p == "CMDET":
+                try:
+                    det = cmatrix_det(A)
+                except ValueError as exc:
+                    print(f"CMDET: {exc}")
+                    self._cm_reset_pending()
+                    return
+                self._pending = None
+                self.cmatrix_state = {}
+                self._emit_complex_to_stack((det.real, det.imag))
+                self._present_uv("CMDET", (det.real, det.imag))
+                return
+            out_name = self._next_cmatrix_name()
+            try:
+                if p == "CMINV":
+                    res = cmatrix_inv(A, out_name)
+                elif p == "CMTRN":
+                    res = cmatrix_transpose(A, out_name)
+                elif p == "CMH":
+                    res = cmatrix_hermitian(A, out_name)
+                else:
+                    res = cmatrix_conjugate(A, out_name)
+            except ValueError as exc:
+                self.cmatrix_counter -= 1
+                print(f"{p}: {exc}")
+                self._cm_reset_pending()
+                return
+            if res is None:
+                self.cmatrix_counter -= 1
+                print(f"{p}: {name} singular")
+                self._cm_reset_pending()
+                return
+            self.cmatrices[out_name] = res
+            print(f"{p}: {name} → {out_name}")
+            self._cm_show_output(res)
+            self.cmatrix_state = {}
+            self.w.refresh()
+            return
+
+        if p in ("CMADD_A", "CMSUB_A", "CMMUL_A", "CMSOLVE_A"):
+            a_name = f"CM{int(value)}"
+            if a_name not in self.cmatrices:
+                print(f"{p}: {a_name} no existe")
+                self._cm_reset_pending()
+                return
+            st["a"] = a_name
+            self._pending = p[:-2] + "_B"
+            self.w._set_display("CB?")
+            return
+
+        if p in ("CMADD_B", "CMSUB_B", "CMMUL_B", "CMSOLVE_B"):
+            a_name = st["a"]
+            b_name = f"CM{int(value)}"
+            if b_name not in self.cmatrices:
+                print(f"{p}: {b_name} no existe")
+                self._cm_reset_pending()
+                return
+            A = self.cmatrices[a_name]
+            B = self.cmatrices[b_name]
+            out_name = self._next_cmatrix_name()
+            try:
+                if p == "CMADD_B":
+                    res = cmatrix_add(A, B, out_name)
+                elif p == "CMSUB_B":
+                    res = cmatrix_sub(A, B, out_name)
+                elif p == "CMMUL_B":
+                    res = cmatrix_mul(A, B, out_name)
+                else:
+                    res = cmatrix_solve(A, B, out_name)
+            except ValueError as exc:
+                self.cmatrix_counter -= 1
+                print(f"{p}: {exc}")
+                self._cm_reset_pending()
+                return
+            if res is None:
+                self.cmatrix_counter -= 1
+                print(f"{p}: sistema singular")
+                self._cm_reset_pending()
+                return
+            self.cmatrices[out_name] = res
+            print(f"{p[:-2]}: {a_name}, {b_name} → {out_name}")
+            self._cm_show_output(res)
+            self.cmatrix_state = {}
+            self.w.refresh()
 
 
