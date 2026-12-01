@@ -110,9 +110,10 @@ class TestComplexMatrixPyMath(unittest.TestCase):
             self.m._pending_input(v)
 
     def test_cmatrix_cmdet_cminv_and_cmsolve(self):
-        # Crear CM0 = [[1+1j, 0], [0, 2-1j]]
+        # Crear CM0 = [[1+1j, 0], [0, 2-1j]] usando flujo HP (imag ENTER real R/S)
         self.m.cmatrix()
-        self._feed(2, 1, 1, 0, 0, 0, 0, 2, -1)
+        self._feed(2)
+        self._feed(1 + 1j, 0 + 0j, 0 + 0j, 2 - 1j)
         self.assertIn("CM0", self.m.cmatrices)
         self.assertEqual(self.m.cmatrices["CM0"].get(0, 0), 1 + 1j)
 
@@ -131,13 +132,35 @@ class TestComplexMatrixPyMath(unittest.TestCase):
 
         # CMVEC CM2 = [[1+0j], [0+1j]] y CMSOLVE CM0 * z = CM2 -> CM3
         self.m.cmvec()
-        self._feed(2, 1, 0, 0, 1)
+        self._feed(2, 1 + 0j, 0 + 1j)
         self.m.cmsolve()
         self._feed(0, 2)
         self.assertIn("CM3", self.m.cmatrices)
         self.assertAlmostEqual(self.m.cmatrices["CM3"].get(0, 0), 1 / (1 + 1j))
         self.assertAlmostEqual(self.m.cmatrices["CM3"].get(1, 0), 1j / (2 - 1j))
 
+    def test_cmatrix_keyboard_hp_stack_entry(self):
+        # 2 ENTER (N=2), luego 1 ENTER 1 R/S -> 1+1j, etc.
+        self.m.cmatrix()
+        for k in ("tecla73", "tecla41"):  # 2 ENTER
+            self.w.press_key(k)
+        self.assertEqual(self.w.display.text(), "z11?")
 
+        # 1 ENTER 1 R/S -> z11 = 1 + 1j
+        for k in ("tecla72", "tecla41", "tecla72", "tecla84"):
+            self.w.press_key(k)
+        # 0 ENTER 0 R/S -> z12 = 0
+        for k in ("tecla82", "tecla41", "tecla82", "tecla84"):
+            self.w.press_key(k)
+        # 0 ENTER 0 R/S -> z21 = 0
+        for k in ("tecla82", "tecla41", "tecla82", "tecla84"):
+            self.w.press_key(k)
+        # -1 ENTER 2 R/S -> z22 = 2 - 1j
+        for k in ("tecla72", "tecla42", "tecla41", "tecla73", "tecla84"):
+            self.w.press_key(k)
+
+        self.assertIn("CM0", self.m.cmatrices)
+        self.assertEqual(self.m.cmatrices["CM0"].get(0, 0), 1 + 1j)
+        self.assertEqual(self.m.cmatrices["CM0"].get(1, 1), 2 - 1j)
 if __name__ == "__main__":
     unittest.main()
