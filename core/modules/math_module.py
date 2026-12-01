@@ -506,6 +506,18 @@ class PyMATH(PyModule):
                 self._next_output()
                 return True
             return False
+        
+        if self._pending in ("CMATRIX", "CMVEC") and self.cmatrix_state.get("rows") is not None:
+             if key_id == "tecla84":  # R/S confirma z = (X=real, Y=imag)
+                 if typing and entry not in ("", "-"):
+                     real = float(entry)
+                     imag = float(self.w.stack.X)
+                 else:
+                     real = float(self.w.stack.X)
+                     imag = float(self.w.stack.Y)
+                 self._cm_pending_input(complex(real, imag))
+                 return True
+             return False  # deja pasar ENTER y dígitos al stack normal
 
         if key_id in ("tecla41", "tecla84"):
             value = float(entry) if typing and entry not in ("", "-") else 0.0
@@ -587,7 +599,7 @@ class PyMATH(PyModule):
         elif self._pending in ("SOLVE_A", "SOLVE_B"):
             self._solve_input(value)
         elif self._pending.startswith("CM"):
-             self._cm_pending_input(value)
+            self._cm_pending_input(value)
 
     # =====================================================
     # MATRIX
@@ -2413,12 +2425,12 @@ class PyMATH(PyModule):
         self.w.refresh()
 
     def cmatrix(self):
-        self.cmatrix_state = {"rows": None, "cols": None, "step": 0, "re": None, "values": []}
+        self.cmatrix_state = {"rows": None, "cols": None, "step": 0, "values": []}
         self._pending = "CMATRIX"
         self.w._set_display("N?")
 
     def cmvec(self):
-        self.cmatrix_state = {"rows": None, "cols": 1, "step": 0, "re": None, "values": []}
+        self.cmatrix_state = {"rows": None, "cols": 1, "step": 0, "values": []}
         self._pending = "CMVEC"
         self.w._set_display("N?")
 
@@ -2503,39 +2515,33 @@ class PyMATH(PyModule):
         p = self._pending
 
         if p in ("CMATRIX", "CMVEC"):
-            if st["rows"] is None:
-                n = int(value)
-                if n < 1 or n > 14:
-                    print(f"{p}: N debe estar entre 1 y 14")
-                    self._cm_reset_pending()
-                    return
-                st["rows"] = n
-                if st["cols"] is None:
-                    st["cols"] = n
-                self.w._set_display("r11?")
-                return
-            if st["re"] is None:
-                st["re"] = float(value)
-                i = st["step"] // st["cols"] + 1
-                j = st["step"] % st["cols"] + 1
-                self.w._set_display(f"i{i}{j}?")
-                return
-            st["values"].append(complex(st["re"], float(value)))
-            st["re"] = None
-            st["step"] += 1
-            total = st["rows"] * st["cols"]
-            if st["step"] < total:
-                i = st["step"] // st["cols"] + 1
-                j = st["step"] % st["cols"] + 1
-                self.w._set_display(f"r{i}{j}?")
-                return
-            rows, cols = st["rows"], st["cols"]
-            data = [st["values"][r * cols:(r + 1) * cols] for r in range(rows)]
-            name = self._next_cmatrix_name()
-            self.cmatrices[name] = Matrix(rows, cols, data, name=name)
-            print(f"{p}: creada {name} ({rows}x{cols})")
-            self._cm_reset_pending()
-            return
+               if st["rows"] is None:
+                   n = int(value)
+                   if n < 1 or n > 14:
+                       print(f"{p}: N debe estar entre 1 y 14")
+                       self._cm_reset_pending()
+                       return
+                   st["rows"] = n
+                   if st["cols"] is None:
+                       st["cols"] = n
+                   self.w._set_display("z11?")
+                   return
+               z = complex(value)
+               st["values"].append(z)
+               st["step"] += 1
+               total = st["rows"] * st["cols"]
+               if st["step"] < total:
+                   i = st["step"] // st["cols"] + 1
+                   j = st["step"] % st["cols"] + 1
+                   self.w._set_display(f"z{i}{j}?")
+                   return
+               rows, cols = st["rows"], st["cols"]
+               data = [st["values"][r * cols:(r + 1) * cols] for r in range(rows)]
+               name = self._next_cmatrix_name()
+               self.cmatrices[name] = Matrix(rows, cols, data, name=name)
+               print(f"{p}: creada {name} ({rows}x{cols})")
+               self._cm_reset_pending()
+               return
 
         if p in ("CMVIEW", "CMDEL", "CMDET", "CMINV", "CMTRN", "CMH", "CMCONJ"):
             name = f"CM{int(value)}"
