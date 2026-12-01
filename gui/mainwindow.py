@@ -21,6 +21,7 @@ from gui.input_controller import (
     ClearEntry,
     ClearShift,
     ClearX,
+    DeleteProgramInstruction,
     DispatchNormalKey,
     DispatchShiftKey,
     ExecutePendingOp,
@@ -541,7 +542,7 @@ class MainWindow(QMainWindow):
         En PRGM, PRGM_KEYMAP graba Op.RTN vía InputController.
         """
         if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.RTN))
+            self.program.insert_after_pc(Instruction(Op.RTN))
             self._log(f"PRGM: grabado RTN (size={self.program.size})")
         else:
             self._log("RTN: no-op fuera de programa")
@@ -641,8 +642,9 @@ class MainWindow(QMainWindow):
         if not self._is_prgm():
             return False
         instr = Instruction(op, arg) if arg is not None else Instruction(op)
-        self.program.append(instr)
-        self.program.pc = self.program.size - 1
+        #self.program.append(instr)
+        #self.program.pc = self.program.size - 1
+        self.program.insert_after_pc(instr)
         self._log(f"PRGM: grabado {op.name} {arg!r} (size={self.program.size})")
         return True
 
@@ -1435,17 +1437,17 @@ class MainWindow(QMainWindow):
     def execute_pending(self, op, digit):
         if op == "STO":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO, f"{digit:02d}"))
             else:
                 self.sto(digit)
         elif op == "RCL":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.RCL, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.RCL, f"{digit:02d}"))
             else:
                 self.rcl(digit)
         elif op == "SF":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.FLAG, f"SF:{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.FLAG, f"SF:{digit:02d}"))
             else:
                 self.flags_numeric[digit] = True
                 if digit == 28:
@@ -1461,7 +1463,7 @@ class MainWindow(QMainWindow):
                     self._save_flags()
         elif op == "CF":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.FLAG, f"CF:{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.FLAG, f"CF:{digit:02d}"))
             else:
                 self.flags_numeric[digit] = False
                 if digit in (42, 43):
@@ -1471,17 +1473,17 @@ class MainWindow(QMainWindow):
                     self._save_flags()
         elif op == "FS?":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.FLAG, f"FS?:{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.FLAG, f"FS?:{digit:02d}"))
             else:
                 print(f"FS? {digit} = {self.flags_numeric.get(digit, False)}")
         elif op == "FC?":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.FLAG, f"FC?:{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.FLAG, f"FC?:{digit:02d}"))
             else:
                 print(f"FC? {digit} = {not self.flags_numeric.get(digit, False)}")
         elif op == "FC?C":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.FLAG, f"FC?C:{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.FLAG, f"FC?C:{digit:02d}"))
             else:
                 was_set = self.flags_numeric.get(digit, False)
                 self.flags_numeric[digit] = False   # siempre borra
@@ -1510,29 +1512,29 @@ class MainWindow(QMainWindow):
             self.fix_digits = digit
         elif op == "LBL":
             if self.program is not None and self.flag_prgm:
-                self.program.append(Instruction(Op.LBL, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.LBL, f"{digit:02d}"))
         elif op == "GTO":
             if self.program is not None and self.flag_prgm:
-                self.program.append(Instruction(Op.GTO, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.GTO, f"{digit:02d}"))
         # Fase 15.3 — registros XEQ (con grabación en PRGM)
         elif op == "ST+":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO_ADD, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO_ADD, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.registers.get(digit, 0.0) + self.stack.X
         elif op == "ST-":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO_SUB, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO_SUB, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.registers.get(digit, 0.0) - self.stack.X
         elif op == "ST*":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO_MUL, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO_MUL, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.registers.get(digit, 0.0) * self.stack.X
         elif op == "ST/":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO_DIV, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO_DIV, f"{digit:02d}"))
             else:
                 if self.stack.X == 0:
                     self.registers[digit] = float("nan")
@@ -1548,44 +1550,44 @@ class MainWindow(QMainWindow):
 
         elif op == "ASTO":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.ASTO, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.ASTO, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.entry
                 self._clear_entry()
         elif op == "ASTO IND":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.ASTO_IND, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.ASTO_IND, f"{digit:02d}"))
             else:
                 idx = int(self.registers.get(digit, 0))
                 self.registers[idx] = self.entry
                 self._clear_entry()
         elif op == "ISG":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.ISG, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.registers.get(digit, 0.0) + 1
                 self._log(f"ISG {digit:02d}: +1 → {self.registers[digit]}")
         elif op == "DSE":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.DSE, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.DSE, f"{digit:02d}"))
             else:
                 self.registers[digit] = self.registers.get(digit, 0.0) - 1
                 self._log(f"DSE {digit:02d}: -1 → {self.registers[digit]}")
         elif op == "RTN":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.RTN))
+                self.program.insert_after_pc(Instruction(Op.RTN))
             else:
                 self._log("RTN: no-op fuera de programa")
         elif op == "RCL IND":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.RCL_IND, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.RCL_IND, f"{digit:02d}"))
             else:
                 idx = int(self.registers.get(digit, 0))
                 self.stack.push(self.registers.get(idx, 0.0))
                 self.refresh()
         elif op == "STO IND":
             if self.flag_prgm and self.program is not None:
-                self.program.append(Instruction(Op.STO_IND, f"{digit:02d}"))
+                self.program.insert_after_pc(Instruction(Op.STO_IND, f"{digit:02d}"))
             else:
                 idx = int(self.registers.get(digit, 0))
                 self.registers[idx] = self.stack.X
@@ -1606,7 +1608,7 @@ class MainWindow(QMainWindow):
 
     def _execute_xeq_label(self, label: str):
         if self.flag_prgm and self.program is not None:
-            self.program.append(Instruction(Op.XEQ, label))
+            self.program.insert_after_pc(Instruction(Op.XEQ, label))
             self._log(f"PRGM: grabado XEQ {label}")
         elif self.program is not None:
             idx = self.program.find_label(label)
@@ -1866,9 +1868,13 @@ class MainWindow(QMainWindow):
                     if not action.create_if_none:
                         continue
                     self.program = Program()
-                self.program.append(action.instruction)
                 if action.set_pc:
-                    self.program.pc = self.program.size - 1
+                    self.program.insert_after_pc(action.instruction)
+                else:
+                    self.program.insert_after_pc(action.instruction)
+            elif isinstance(action, DeleteProgramInstruction):
+                if self.program is not None:
+                    self.program.delete_at_pc()
             elif isinstance(action, Backspace):
                 self.backspace()
             elif isinstance(action, ClearEntry):

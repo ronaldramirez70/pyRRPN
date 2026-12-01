@@ -242,6 +242,32 @@ class Program:
         self._halted = False
         self._call_stack.clear()
 
+    def insert_after_pc(self, instr: Instruction) -> int:
+        """Inserta `instr` después del `pc` actual (semántica HP-41C) y avanza `pc`."""
+        if not self._instructions:
+            self._instructions.append(instr)
+            self._pc = 0
+            return 0
+        if self._pc >= self.size:
+            self._instructions.append(instr)
+            self._pc = self.size - 1
+            return self._pc
+        pos = self._pc + 1
+        self._instructions.insert(pos, instr)
+        self._pc = pos
+        return pos
+
+    def delete_at_pc(self) -> Optional[Instruction]:
+        """Elimina la instrucción en `pc` (← en PRGM) y ajusta `pc`."""
+        if not self._instructions or self._pc >= self.size:
+            return None
+        removed = self._instructions.pop(self._pc)
+        if not self._instructions:
+            self._pc = 0
+        elif self._pc > 0:
+            self._pc -= 1
+        return removed
+
     # --- Inspección -----------------------------------------------------
     @property
     def pc(self) -> int:
@@ -397,39 +423,7 @@ class Program:
                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
 
             # --- Flags ----------------------------------------------
-##            elif instr.op is Op.FLAG:
-##                flag_arg = instr.arg or ""
-##                if ":" not in flag_arg:
-##                    raise ValueError(f"invalid FLAG arg: {flag_arg}")
-##                kind, num_str = flag_arg.split(":", 1)
-##                n = int(num_str)
-##                if kind == "SF":
-##                    ctx.flags[n] = True
-##                elif kind == "CF":
-##                    ctx.flags[n] = False
-##                elif kind == "FS?":
-##                    if not ctx.flags.get(n, False):
-##                        next_pc = self._pc + 2   # salta siguiente
-##                elif kind == "FS?C":
-##                    if ctx.flags.get(n, False):   # ← fix: salta si flag SETEADO
-##                        next_pc = self._pc + 2
-##                    ctx.flags[n] = False
-##                elif kind == "FC?":
-##                    if ctx.flags.get(n, False):      # salta si flag SETEADO
-##                     next_pc = self._pc + 2
-##                elif kind == "FC?C":
-##                    if ctx.flags.get(n, False):      # salta si flag SETEADO
-##                         next_pc = self._pc + 2
-##                    ctx.flags[n] = False
-####                elif kind == "FC?":
-####                    if not ctx.flags.get(n, False):   # ← FC? salta si flag LIMPIO
-####                        next_pc = self._pc + 2
-####                elif kind == "FC?C":
-####                    if not ctx.flags.get(n, False):   # ← fix: salta si flag LIMPIO
-####                        next_pc = self._pc + 2
-####                    ctx.flags[n] = False
-####                else:
-####                    raise ValueError(f"unknown FLAG kind: {kind}")
+
             elif instr.op is Op.FLAG:
                 flag_arg = instr.arg or ""
                 if ":" not in flag_arg:
