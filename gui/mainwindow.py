@@ -65,6 +65,11 @@ from core.display_formatter import (
     format_sci_explicit,
 )
 
+from core.program import (
+    Instruction, Op, Program, VMContext,
+    save_program, load_program, MODULE_FUNCTIONS, step_isg_dse,
+)
+
 
 class MainWindow(QMainWindow):
 
@@ -1561,18 +1566,32 @@ class MainWindow(QMainWindow):
                 idx = int(self.registers.get(digit, 0))
                 self.registers[idx] = self.entry
                 self._clear_entry()
+##        elif op == "ISG":
+##            if self.flag_prgm and self.program is not None:
+##                self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))
+##            else:
+##                self.registers[digit] = self.registers.get(digit, 0.0) + 1
+##                self._log(f"ISG {digit:02d}: +1 → {self.registers[digit]}")
+##        elif op == "DSE":
+##            if self.flag_prgm and self.program is not None:
+##                self.program.insert_after_pc(Instruction(Op.DSE, f"{digit:02d}"))
+##            else:
+##                self.registers[digit] = self.registers.get(digit, 0.0) - 1
+##                self._log(f"DSE {digit:02d}: -1 → {self.registers[digit]}")
         elif op == "ISG":
-            if self.flag_prgm and self.program is not None:
-                self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))
-            else:
-                self.registers[digit] = self.registers.get(digit, 0.0) + 1
-                self._log(f"ISG {digit:02d}: +1 → {self.registers[digit]}")
+             if self.flag_prgm and self.program is not None:
+                 self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))
+             else:
+                 new_val, _ = step_isg_dse(self.registers.get(digit, 0.0), is_isg=True)
+                 self.registers[digit] = new_val
+                 self._log(f"ISG {digit:02d}: → {new_val}")
         elif op == "DSE":
-            if self.flag_prgm and self.program is not None:
-                self.program.insert_after_pc(Instruction(Op.DSE, f"{digit:02d}"))
-            else:
-                self.registers[digit] = self.registers.get(digit, 0.0) - 1
-                self._log(f"DSE {digit:02d}: -1 → {self.registers[digit]}")
+             if self.flag_prgm and self.program is not None:
+                 self.program.insert_after_pc(Instruction(Op.DSE, f"{digit:02d}"))
+             else:
+                 new_val, _ = step_isg_dse(self.registers.get(digit, 0.0), is_isg=False)
+                 self.registers[digit] = new_val
+                 self._log(f"DSE {digit:02d}: → {new_val}")
         elif op == "RTN":
             if self.flag_prgm and self.program is not None:
                 self.program.insert_after_pc(Instruction(Op.RTN))

@@ -209,6 +209,21 @@ class RunResult:
 XeqDispatch = Callable[[str, object], None]
 
 
+def step_isg_dse(val: float, is_isg: bool) -> tuple[float, bool]:
+    """Aplica un paso ISG/DSE en formato fff.iiicc.
+
+    Devuelve `(nuevo_valor, debe_saltar)`.
+    """
+    int_part = int(val)
+    dec_full = round((abs(val) - abs(int_part)) * 100000)
+    step = (dec_full // 1000) or 1
+    limit = dec_full % 1000
+    new_int = int_part + step if is_isg else int_part - step
+    new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
+    should_skip = (new_int > limit) if is_isg else (new_int < limit)
+    return new_val, should_skip
+
+
 # ---------------------------------------------------------------------------
 # Program
 # ---------------------------------------------------------------------------
@@ -323,8 +338,9 @@ class Program:
             elif instr.op is Op.GTO:
                 idx = self.find_label(instr.arg or "")
                 if idx is None:
-                    return self._error(f"label not found: {instr.arg}")
+                    raise ValueError(f"label not found: {instr.arg}")
                 next_pc = idx
+            
 
             elif instr.op is Op.XEQ:
                 label = instr.arg or ""
@@ -516,39 +532,20 @@ class Program:
                 else:
                     raise ValueError(f"unknown ROLL arg: {roll_arg}")
 
-##            elif instr.op is Op.ISG:
-##                n = int(instr.arg or 0)
-##                val = ctx.registers.get(n, 0.0)
-##                int_part = int(val)
-####                dec_full = round((val - int_part) * 100000)
-####                limit = dec_full // 100
-####                step = dec_full % 100
-##                dec_full = round((val - int_part) * 100000)
-##                step  = dec_full // 1000         # ii  = primeros 2 decimales
-##                limit = dec_full % 1000          # ccc = últimos 3 decimales
-##                new_int = int_part + step
-####                new_val = new_int + dec_full / 100000.0
-##                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-##                ctx.registers[n] = new_val
-##                if new_int > limit:
-##                    next_pc = self._pc + 2
-##
-##            elif instr.op is Op.DSE:
-##                n = int(instr.arg or 0)
-##                val = ctx.registers.get(n, 0.0)
-##                int_part = int(val)
-####                dec_full = round((val - int_part) * 100000)
-####                limit = dec_full // 100
-####                step = dec_full % 100
-##                dec_full = round((val - int_part) * 100000)
-##                step  = dec_full // 1000         # ii  = primeros 2 decimales
-##                limit = dec_full % 1000          # ccc = últimos 3 decimales
-##                new_int = int_part - step
-####                new_val = new_int + dec_full / 100000.0
-##                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-##                ctx.registers[n] = new_val
-##                if new_int < limit:
-##                    next_pc = self._pc + 2
+            elif instr.op is Op.ISG:
+                   n = int(instr.arg or 0)
+                   new_val, skip = step_isg_dse(ctx.registers.get(n, 0.0), is_isg=True)
+                   ctx.registers[n] = new_val
+                   if skip:
+                       next_pc = self._pc + 2
+
+            elif instr.op is Op.DSE:
+                  n = int(instr.arg or 0)
+                  new_val, skip = step_isg_dse(ctx.registers.get(n, 0.0), is_isg=False)
+                  ctx.registers[n] = new_val
+                  if skip:
+                       next_pc = self._pc + 2
+               
             elif instr.op is Op.ISG:
                  n = int(instr.arg or 0)
                  val = ctx.registers.get(n, 0.0)
@@ -643,6 +640,8 @@ class Program:
                 self._pc = next_pc
                 return StepResult("ok", message=msg)
 
+            
+
             # --- Misceláneas ----------------------------------------
             elif instr.op is Op.CLR:
                 ctx.alpha_buffer = ""
@@ -679,11 +678,21 @@ class Program:
             # v1.5.0: funciones HP-41C nativas (Alta prioridad)
             # ============================================================
 
+##            elif instr.op is Op.AVIEW:
+##                msg = ctx.alpha_buffer or "(alpha)"
+##                if ctx.on_display:
+##                    ctx.on_display(f"AVIEW: {msg}")
+##                self._pc = next_pc
+##                return StepResult("ok", message=msg)
+
             elif instr.op is Op.AVIEW:
                 msg = ctx.alpha_buffer or "(alpha)"
                 if ctx.on_display:
                     ctx.on_display(f"AVIEW: {msg}")
                 self._pc = next_pc
+                if ctx.flags.get(21, False):
+                    self._halted = True
+                    return StepResult("halted", message=msg)
                 return StepResult("ok", message=msg)
 
             elif instr.op is Op.CLRG:
@@ -703,18 +712,6 @@ class Program:
 
             elif instr.op is Op.GRAD:
                 ctx.angle_mode = "GRAD"
-
-##            elif instr.op is Op.P_R:
-##                r = ctx.stack.Y
-##                theta = ctx.stack.X
-##                ctx.stack.Y = r * math.cos(theta)
-##                ctx.stack.X = r * math.sin(theta)
-##
-##            elif instr.op is Op.R_P:
-##                x = ctx.stack.Y
-##                y = ctx.stack.X
-##                ctx.stack.Y = math.sqrt(x * x + y * y)
-##                ctx.stack.X = math.atan2(y, x)
 
             elif instr.op is Op.P_R:
                  from core.math_engine import to_radians
@@ -746,29 +743,17 @@ class Program:
                 else:
                     ctx.stack.X = (ctx.stack.X - ctx.stack.Y) / ctx.stack.Y * 100.0
 
+##        except Exception as exc:  # noqa: BLE001
+##            return self._error(str(exc))
         except Exception as exc:  # noqa: BLE001
-            return self._error(str(exc))
+               if ctx.flags.get(25, False):
+                   ctx.flags[25] = False
+                   self._pc = next_pc
+                   return StepResult("ok", message=f"[ERR IGNORED: {exc}]")
+               return self._error(str(exc))
 
         self._pc = next_pc
         return StepResult("ok", message=self._describe(instr))
-
-##    def run(self, ctx: VMContext, max_steps: Optional[int] = None) -> RunResult:
-##        limit = max_steps if max_steps is not None else self.MAX_STEPS
-##        steps = 0
-##        last_msg = ""
-##        display_msg = ""                          # v1.4.2: último mensaje de VIEW
-##        while steps < limit:
-##            res = self.step(ctx)
-##            steps += 1
-##            last_msg = res.message
-##            # v1.4.2: retener el último VIEW para que llegue al display
-##            if res.message and res.message.startswith("VIEW"):
-##                display_msg = res.message
-##            if res.status == "error":
-##                return RunResult("error", steps, last_msg, res.error)
-##            if res.status in ("halted", "completed", "prompt", "pse"):
-##                return RunResult(res.status, steps, display_msg or last_msg)
-##        return RunResult("max_steps", steps, display_msg or last_msg)
 
     def run(self, ctx: VMContext, max_steps: Optional[int] = None) -> RunResult:
         limit = max_steps if max_steps is not None else self.MAX_STEPS

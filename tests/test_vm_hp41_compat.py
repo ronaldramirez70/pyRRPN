@@ -81,6 +81,56 @@ class TestVmHp41Compatibility(unittest.TestCase):
         self.assertAlmostEqual(ctx.stack.Y, 10.0, places=5)
         self.assertAlmostEqual(ctx.stack.X, 30.0, places=5)
 
+    def test_flag25_ignores_one_error_and_clears_itself(self):
+        # Con Flag 25 activo, GTO inexistente se ignora, limpia Flag 25 y continúa
+        _, ctx, res = _run(
+            [
+                Instruction(Op.FLAG, "SF:25"),
+                Instruction(Op.GTO, "NOEXISTE"),
+                Instruction(Op.PUSH, "88"),
+                Instruction(Op.END),
+            ]
+        )
+        self.assertEqual(res.status, "completed")
+        self.assertFalse(ctx.flags[25])
+        self.assertEqual(ctx.stack.X, 88.0)
+
+        # Un segundo error sin reactivar Flag 25 sí detiene con status="error"
+        _, _, res2 = _run(
+            [
+                Instruction(Op.FLAG, "SF:25"),
+                Instruction(Op.GTO, "NOEXISTE_1"),
+                Instruction(Op.GTO, "NOEXISTE_2"),
+                Instruction(Op.END),
+            ]
+        )
+        self.assertEqual(res2.status, "error")
+
+    def test_flag21_pauses_aview_and_resumes_on_next_line(self):
+        shown = []
+        p = Program()
+        p.append(Instruction(Op.AVIEW))
+        p.append(Instruction(Op.PUSH, "42"))
+        p.append(Instruction(Op.END))
+        ctx = VMContext(
+            stack=Stack(),
+            registers={},
+            flags={21: True},
+            alpha_buffer="PAUSA",
+            dispatch=lambda lbl, _c: None,
+            on_display=lambda msg: shown.append(msg),
+        )
+        res1 = p.run(ctx)
+        self.assertEqual(res1.status, "halted")
+        self.assertEqual(shown, ["AVIEW: PAUSA"])
+        self.assertEqual(p.pc, 1)
+
+        # Reanudar tras la pausa
+        p._halted = False
+        res2 = p.run(ctx)
+        self.assertEqual(res2.status, "completed")
+        self.assertEqual(ctx.stack.X, 42.0)
+
 
 if __name__ == "__main__":
     unittest.main()
