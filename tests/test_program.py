@@ -564,16 +564,26 @@ class TestProgramCore(unittest.TestCase):
         self.assertEqual(res.status, "completed")
         self.assertEqual(ctx.stack.X, 0.0)  # PUSH 7 no se ejecutó
 
+##    def test_fc_question(self):
+##        """Op.FLAG 'FC?:01' salta si flag 1 está LIMPIO."""
+##        p = Program()
+##        p.append(Instruction(Op.FLAG, "FC?:01"))
+##        p.append(Instruction(Op.PUSH, "7"))
+##        p.append(Instruction(Op.END))
+##        ctx = self._ctx()
+##        ctx.flags[1] = False   # flag LIMPIO → salta
+##        res = p.run(ctx)
+##        self.assertEqual(ctx.stack.X, 0.0)   # salta, no ejecuta PUSH 7
     def test_fc_question(self):
-        """Op.FLAG 'FC?:01' salta si flag 1 está LIMPIO."""
-        p = Program()
-        p.append(Instruction(Op.FLAG, "FC?:01"))
-        p.append(Instruction(Op.PUSH, "7"))
-        p.append(Instruction(Op.END))
-        ctx = self._ctx()
-        ctx.flags[1] = False   # flag LIMPIO → salta
-        res = p.run(ctx)
-        self.assertEqual(ctx.stack.X, 0.0)   # salta, no ejecuta PUSH 7
+            """Op.FLAG 'FC?:01' ejecuta siguiente si flag 1 está limpio, salta si está seteado."""
+            p = Program()
+            p.append(Instruction(Op.FLAG, "FC?:01"))
+            p.append(Instruction(Op.PUSH, "7"))
+            p.append(Instruction(Op.END))
+            ctx = self._ctx(flags={1: False})   # flag LIMPIO → ejecuta PUSH 7
+            res = p.run(ctx)
+            self.assertEqual(res.status, "completed")
+            self.assertEqual(ctx.stack.X, 7.0)
 
     # --- Fase 16.3: Op.ALPHA / ALPHA_APPEND / CLA / ASTO ----------------
 

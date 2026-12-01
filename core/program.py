@@ -397,6 +397,39 @@ class Program:
                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
 
             # --- Flags ----------------------------------------------
+##            elif instr.op is Op.FLAG:
+##                flag_arg = instr.arg or ""
+##                if ":" not in flag_arg:
+##                    raise ValueError(f"invalid FLAG arg: {flag_arg}")
+##                kind, num_str = flag_arg.split(":", 1)
+##                n = int(num_str)
+##                if kind == "SF":
+##                    ctx.flags[n] = True
+##                elif kind == "CF":
+##                    ctx.flags[n] = False
+##                elif kind == "FS?":
+##                    if not ctx.flags.get(n, False):
+##                        next_pc = self._pc + 2   # salta siguiente
+##                elif kind == "FS?C":
+##                    if ctx.flags.get(n, False):   # ← fix: salta si flag SETEADO
+##                        next_pc = self._pc + 2
+##                    ctx.flags[n] = False
+##                elif kind == "FC?":
+##                    if ctx.flags.get(n, False):      # salta si flag SETEADO
+##                     next_pc = self._pc + 2
+##                elif kind == "FC?C":
+##                    if ctx.flags.get(n, False):      # salta si flag SETEADO
+##                         next_pc = self._pc + 2
+##                    ctx.flags[n] = False
+####                elif kind == "FC?":
+####                    if not ctx.flags.get(n, False):   # ← FC? salta si flag LIMPIO
+####                        next_pc = self._pc + 2
+####                elif kind == "FC?C":
+####                    if not ctx.flags.get(n, False):   # ← fix: salta si flag LIMPIO
+####                        next_pc = self._pc + 2
+####                    ctx.flags[n] = False
+####                else:
+####                    raise ValueError(f"unknown FLAG kind: {kind}")
             elif instr.op is Op.FLAG:
                 flag_arg = instr.arg or ""
                 if ":" not in flag_arg:
@@ -409,16 +442,16 @@ class Program:
                     ctx.flags[n] = False
                 elif kind == "FS?":
                     if not ctx.flags.get(n, False):
-                        next_pc = self._pc + 2   # salta siguiente
+                        next_pc = self._pc + 2
                 elif kind == "FS?C":
-                    if ctx.flags.get(n, False):   # ← fix: salta si flag SETEADO
+                    if ctx.flags.get(n, False):
                         next_pc = self._pc + 2
                     ctx.flags[n] = False
                 elif kind == "FC?":
-                    if not ctx.flags.get(n, False):   # ← FC? salta si flag LIMPIO
+                    if ctx.flags.get(n, False):
                         next_pc = self._pc + 2
                 elif kind == "FC?C":
-                    if not ctx.flags.get(n, False):   # ← fix: salta si flag LIMPIO
+                    if ctx.flags.get(n, False):
                         next_pc = self._pc + 2
                     ctx.flags[n] = False
                 else:
@@ -489,39 +522,64 @@ class Program:
                 else:
                     raise ValueError(f"unknown ROLL arg: {roll_arg}")
 
-            elif instr.op is Op.ISG:
-                n = int(instr.arg or 0)
-                val = ctx.registers.get(n, 0.0)
-                int_part = int(val)
+##            elif instr.op is Op.ISG:
+##                n = int(instr.arg or 0)
+##                val = ctx.registers.get(n, 0.0)
+##                int_part = int(val)
+####                dec_full = round((val - int_part) * 100000)
+####                limit = dec_full // 100
+####                step = dec_full % 100
 ##                dec_full = round((val - int_part) * 100000)
-##                limit = dec_full // 100
-##                step = dec_full % 100
-                dec_full = round((val - int_part) * 100000)
-                step  = dec_full // 1000         # ii  = primeros 2 decimales
-                limit = dec_full % 1000          # ccc = últimos 3 decimales
-                new_int = int_part + step
-##                new_val = new_int + dec_full / 100000.0
-                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-                ctx.registers[n] = new_val
-                if new_int > limit:
-                    next_pc = self._pc + 2
+##                step  = dec_full // 1000         # ii  = primeros 2 decimales
+##                limit = dec_full % 1000          # ccc = últimos 3 decimales
+##                new_int = int_part + step
+####                new_val = new_int + dec_full / 100000.0
+##                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
+##                ctx.registers[n] = new_val
+##                if new_int > limit:
+##                    next_pc = self._pc + 2
+##
+##            elif instr.op is Op.DSE:
+##                n = int(instr.arg or 0)
+##                val = ctx.registers.get(n, 0.0)
+##                int_part = int(val)
+####                dec_full = round((val - int_part) * 100000)
+####                limit = dec_full // 100
+####                step = dec_full % 100
+##                dec_full = round((val - int_part) * 100000)
+##                step  = dec_full // 1000         # ii  = primeros 2 decimales
+##                limit = dec_full % 1000          # ccc = últimos 3 decimales
+##                new_int = int_part - step
+####                new_val = new_int + dec_full / 100000.0
+##                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
+##                ctx.registers[n] = new_val
+##                if new_int < limit:
+##                    next_pc = self._pc + 2
+            elif instr.op is Op.ISG:
+                 n = int(instr.arg or 0)
+                 val = ctx.registers.get(n, 0.0)
+                 int_part = int(val)
+                 dec_full = round((abs(val) - abs(int_part)) * 100000)
+                 step = (dec_full // 1000) or 1
+                 limit = dec_full % 1000
+                 new_int = int_part + step
+                 new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
+                 ctx.registers[n] = new_val
+                 if new_int > limit:
+                     next_pc = self._pc + 2
 
             elif instr.op is Op.DSE:
-                n = int(instr.arg or 0)
-                val = ctx.registers.get(n, 0.0)
-                int_part = int(val)
-##                dec_full = round((val - int_part) * 100000)
-##                limit = dec_full // 100
-##                step = dec_full % 100
-                dec_full = round((val - int_part) * 100000)
-                step  = dec_full // 1000         # ii  = primeros 2 decimales
-                limit = dec_full % 1000          # ccc = últimos 3 decimales
-                new_int = int_part - step
-##                new_val = new_int + dec_full / 100000.0
-                new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-                ctx.registers[n] = new_val
-                if new_int < limit:
-                    next_pc = self._pc + 2
+                 n = int(instr.arg or 0)
+                 val = ctx.registers.get(n, 0.0)
+                 int_part = int(val)
+                 dec_full = round((abs(val) - abs(int_part)) * 100000)
+                 step = (dec_full // 1000) or 1
+                 limit = dec_full % 1000
+                 new_int = int_part - step
+                 new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
+                 ctx.registers[n] = new_val
+                 if new_int < limit:
+                     next_pc = self._pc + 2
 
             # --- Registros indirectos -------------------------------
             elif instr.op is Op.RCL_IND:
@@ -652,17 +710,35 @@ class Program:
             elif instr.op is Op.GRAD:
                 ctx.angle_mode = "GRAD"
 
+##            elif instr.op is Op.P_R:
+##                r = ctx.stack.Y
+##                theta = ctx.stack.X
+##                ctx.stack.Y = r * math.cos(theta)
+##                ctx.stack.X = r * math.sin(theta)
+##
+##            elif instr.op is Op.R_P:
+##                x = ctx.stack.Y
+##                y = ctx.stack.X
+##                ctx.stack.Y = math.sqrt(x * x + y * y)
+##                ctx.stack.X = math.atan2(y, x)
+
             elif instr.op is Op.P_R:
-                r = ctx.stack.Y
-                theta = ctx.stack.X
-                ctx.stack.Y = r * math.cos(theta)
-                ctx.stack.X = r * math.sin(theta)
+                 from core.math_engine import to_radians
+                 r = ctx.stack.Y
+                 theta = to_radians(ctx.stack.X, ctx.angle_mode)
+                 ctx.stack.Y = r * math.cos(theta)
+                 ctx.stack.X = r * math.sin(theta)
 
             elif instr.op is Op.R_P:
-                x = ctx.stack.Y
-                y = ctx.stack.X
-                ctx.stack.Y = math.sqrt(x * x + y * y)
-                ctx.stack.X = math.atan2(y, x)
+                 x = ctx.stack.Y
+                 y = ctx.stack.X
+                 ctx.stack.Y = math.sqrt(x * x + y * y)
+                 ang = math.atan2(y, x)
+                 if ctx.angle_mode == "DEG":
+                     ang = math.degrees(ang)
+                 elif ctx.angle_mode == "GRAD":
+                     ang = ang * 200.0 / math.pi
+                 ctx.stack.X = ang
 
             elif instr.op is Op.D_R:
                 ctx.stack.X = ctx.stack.X * math.pi / 180.0
