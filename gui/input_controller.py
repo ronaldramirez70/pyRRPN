@@ -167,6 +167,10 @@ class DispatchShiftKey(Action):
 class DispatchNormalKey(Action):
     key_id: str
 
+@dataclass(frozen=True)
+class DeleteProgramInstruction(Action):
+    pass
+
 
 
 
@@ -587,8 +591,24 @@ class InputController:
         elif kind == "rcl_gto_prgm":
             actions.append(SetPending("RCL"))
             opened_pending = True
-        elif kind in ("isg_prgm", "rtn_prgm"):
-            pass  # sin shift previo, _handle_isg_prgm / _handle_rtn_prgm no hacen nada
+        elif kind == "delete_prgm":
+             if self.state.typing:
+                 return self.backspace()
+             if has_program and program_size > 0:
+                 actions.append(DeleteProgramInstruction())
+        elif kind == "test_prgm":
+             if has_program:
+                 actions.append(RecordInstruction(Instruction(Op.TEST, spec[1])))
+        elif kind == "op_prgm":
+             if has_program:
+                 actions.append(RecordInstruction(Instruction(Op[spec[1]])))
+        elif kind == "isg_prgm":
+             if was_shift:
+                 actions.append(SetPending("ISG"))
+                 opened_pending = True
+        elif kind == "rtn_prgm":
+             if was_shift and has_program:
+                 actions.append(RecordInstruction(Instruction(Op.RTN)))
 
         if key_id != "tecla35" and not opened_pending:
             actions.append(RefreshDisplay())
