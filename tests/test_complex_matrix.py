@@ -88,6 +88,56 @@ class TestComplexMatrixCore(unittest.TestCase):
         with self.assertRaises(ValueError):
             cmatrix_det(A)
 
+class TestComplexMatrixPyMath(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import os
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from core.modules.math_module import PyMATH
+        from gui.mainwindow import MainWindow
+        self.w = MainWindow(pymodules={"PyMATH": PyMATH})
+        self.m = self.w.pymodules["PyMATH"]
+
+    def tearDown(self):
+        self.w.close()
+
+    def _feed(self, *vals):
+        for v in vals:
+            self.m._pending_input(v)
+
+    def test_cmatrix_cmdet_cminv_and_cmsolve(self):
+        # Crear CM0 = [[1+1j, 0], [0, 2-1j]]
+        self.m.cmatrix()
+        self._feed(2, 1, 1, 0, 0, 0, 0, 2, -1)
+        self.assertIn("CM0", self.m.cmatrices)
+        self.assertEqual(self.m.cmatrices["CM0"].get(0, 0), 1 + 1j)
+
+        # CMDET CM0 -> (1+1j)*(2-1j) = 3 + 1j en pila (X=real, Y=imag)
+        self.m.cmdet()
+        self._feed(0)
+        self.assertAlmostEqual(self.w.stack.X, 3.0)
+        self.assertAlmostEqual(self.w.stack.Y, 1.0)
+
+        # CMINV CM0 -> CM1
+        self.m.cminv()
+        self._feed(0)
+        self.assertIn("CM1", self.m.cmatrices)
+        self.assertEqual(self.m._pending, "OUTPUT")
+        self.m._pending = None
+
+        # CMVEC CM2 = [[1+0j], [0+1j]] y CMSOLVE CM0 * z = CM2 -> CM3
+        self.m.cmvec()
+        self._feed(2, 1, 0, 0, 1)
+        self.m.cmsolve()
+        self._feed(0, 2)
+        self.assertIn("CM3", self.m.cmatrices)
+        self.assertAlmostEqual(self.m.cmatrices["CM3"].get(0, 0), 1 / (1 + 1j))
+        self.assertAlmostEqual(self.m.cmatrices["CM3"].get(1, 0), 1j / (2 - 1j))
+
 
 if __name__ == "__main__":
     unittest.main()
