@@ -1332,10 +1332,10 @@ class TestProgramCore(unittest.TestCase):
         self.assertEqual(ctx.angle_mode, "GRAD")
 
     def test_op_p_r(self):
-        """Op.P_R: (r=1, θ=0) → (x=0, y=1)."""
+        """Op.P_R: (Y=theta=0, X=r=1) -> (X=x=1, Y=y=0)."""
         p = Program()
-        p.append(Instruction(Op.PUSH, "1"))
         p.append(Instruction(Op.PUSH, "0"))
+        p.append(Instruction(Op.PUSH, "1"))
         p.append(Instruction(Op.P_R))
         p.append(Instruction(Op.END))
         stack = Stack()
@@ -1347,15 +1347,14 @@ class TestProgramCore(unittest.TestCase):
             dispatch=lambda label, ctx: None,
         )
         p.run(ctx)
-        self.assertAlmostEqual(stack.X, 0.0, places=6)
-        self.assertAlmostEqual(stack.Y, 1.0, places=6)
-
+        self.assertAlmostEqual(stack.X, 1.0, places=6)
+        self.assertAlmostEqual(stack.Y, 0.0, places=6)
 
     def test_op_r_p(self):
-        """Op.R_P: (x=1, y=0) → (r=1, θ=0)."""
+        """Op.R_P: (Y=y=0, X=x=1) -> (X=r=1, Y=theta=0)."""
         p = Program()
-        p.append(Instruction(Op.PUSH, "1"))   # Y=1 (será x)
-        p.append(Instruction(Op.PUSH, "0"))   # X=0 (será y)
+        p.append(Instruction(Op.PUSH, "0"))
+        p.append(Instruction(Op.PUSH, "1"))
         p.append(Instruction(Op.R_P))
         p.append(Instruction(Op.END))
         stack = Stack()
@@ -1367,8 +1366,8 @@ class TestProgramCore(unittest.TestCase):
             dispatch=lambda label, ctx: None,
         )
         p.run(ctx)
-        self.assertAlmostEqual(stack.X, 0.0, places=6)      # θ=0
-        self.assertAlmostEqual(stack.Y, 1.0, places=6)      # r=1
+        self.assertAlmostEqual(stack.X, 1.0, places=6)
+        self.assertAlmostEqual(stack.Y, 0.0, places=6)
 
     def test_op_d_r(self):
         """Op.D_R: 180 grados → π radianes."""
@@ -1424,10 +1423,10 @@ class TestProgramCore(unittest.TestCase):
         self.assertAlmostEqual(stack.X, 20.0)
 
     def test_op_r_p_angulo_90(self):
-        """Op.R_P: (x=0, y=1) → (r=1, θ=π/2) según convención HP-41C."""
+        """Op.R_P: (Y=y=1, X=x=0) -> (X=r=1, Y=theta=pi/2) segun HP-41C."""
         p = Program()
-        p.append(Instruction(Op.PUSH, "0"))   # Y=0 (será x)
-        p.append(Instruction(Op.PUSH, "1"))   # X=1 (será y)
+        p.append(Instruction(Op.PUSH, "1"))
+        p.append(Instruction(Op.PUSH, "0"))
         p.append(Instruction(Op.R_P))
         p.append(Instruction(Op.END))
         stack = Stack()
@@ -1439,9 +1438,9 @@ class TestProgramCore(unittest.TestCase):
             dispatch=lambda label, ctx: None,
         )
         p.run(ctx)
-        self.assertAlmostEqual(stack.X, math.pi / 2, places=6)   # θ = π/2
-        self.assertAlmostEqual(stack.Y, 1.0, places=6)           # r = 1
+        self.assertAlmostEqual(stack.X, 1.0, places=6)
+        self.assertAlmostEqual(stack.Y, math.pi / 2, places=6)
 
-    
+
 if __name__ == "__main__":
     unittest.main()

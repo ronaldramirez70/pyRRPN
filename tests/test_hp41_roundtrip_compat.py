@@ -86,8 +86,8 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         source = """
         LBL "POLAR"
         DEG
-        10
         30
+        10
         P-R
         R-P
         END
@@ -97,8 +97,8 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         res = prog.run(ctx)
         self.assertEqual(res.status, "completed")
         self.assertEqual(ctx.angle_mode, "DEG")
-        self.assertAlmostEqual(ctx.stack.Y, 10.0, places=5)
-        self.assertAlmostEqual(ctx.stack.X, 30.0, places=5)
+        self.assertAlmostEqual(ctx.stack.Y, 30.0, places=5)
+        self.assertAlmostEqual(ctx.stack.X, 10.0, places=5)
 
     def test_alpha_message_and_lastx_program(self):
         """Construcción ALPHA (CLA, >, ARCL, ASTO) + LASTX + SQRT."""

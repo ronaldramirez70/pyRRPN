@@ -913,24 +913,25 @@ class TestCalculator(unittest.TestCase):
         self.assertAlmostEqual(self.X(), 180.0)
 
     def test_xeq_p2r(self):
-        """XEQ P-R: (r, theta) → (x, y)."""
-        self.type_number("1")
-        self.press("tecla41")
+        """XEQ P-R: (Y=theta=0, X=r=1) -> (X=x=1, Y=y=0)."""
         self.type_number("0")
+        self.press("tecla41")
+        self.type_number("1")
         self.press("tecla41")
         self.xeq("P-R")
-        self.assertAlmostEqual(self.X(), 0.0)
-        self.assertAlmostEqual(self.Y(), 1.0)
+        self.assertAlmostEqual(self.X(), 1.0)
+        self.assertAlmostEqual(self.Y(), 0.0)
 
     def test_xeq_r2p(self):
-        """XEQ R-P: (x, y) → (r, theta)."""
-        self.type_number("1")
+        """XEQ R-P: (Y=y=3, X=x=4) -> (X=r=5, Y=theta=atan2(3,4))."""
+        import math
+        self.type_number("3")
         self.press("tecla41")
-        self.type_number("0")
+        self.type_number("4")
         self.press("tecla41")
         self.xeq("R-P")
-        self.assertAlmostEqual(self.X(), 0.0)
-        self.assertAlmostEqual(self.Y(), 1.0)
+        self.assertAlmostEqual(self.X(), 5.0)
+        self.assertAlmostEqual(self.Y(), math.atan2(3.0, 4.0))
 
     # =====================================================
     # FASE 15.2 — ALIAS UNARIOS HP-41C CON ^

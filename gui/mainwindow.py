@@ -707,23 +707,23 @@ class MainWindow(QMainWindow):
 
     def p2r(self):
         self._ensure_not_typing()
-        r = self.stack.Y
-        theta = self.to_radians(self.stack.X)
-        self.stack.Y = r * math.cos(theta)
-        self.stack.X = r * math.sin(theta)
+        theta = self.to_radians(self.stack.Y)
+        r = self.stack.X
+        self.stack.Y = r * math.sin(theta)
+        self.stack.X = r * math.cos(theta)
         self.refresh()
 
     def r2p(self):
         self._ensure_not_typing()
-        x = self.stack.Y
-        y = self.stack.X
-        self.stack.Y = math.sqrt(x * x + y * y)
+        y = self.stack.Y
+        x = self.stack.X
         ang = math.atan2(y, x)
         if self.angle_mode == "DEG":
             ang = math.degrees(ang)
         elif self.angle_mode == "GRAD":
             ang = ang * 200.0 / math.pi
-        self.stack.X = ang
+        self.stack.Y = ang
+        self.stack.X = math.hypot(x, y)
         self.refresh()
 
     # =====================================================
