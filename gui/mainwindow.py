@@ -434,17 +434,9 @@ class MainWindow(QMainWindow):
     def unary(self, s):
         if self._dispatch_pymath(self.COMPLEX_UNARY_OPS.get(s)):
             return
+        self._ensure_not_typing()
         try:
-            if self.typing:
-                try:
-                    x = float(self.entry)
-                except ValueError:
-                    self._log(f"unary({s}): entry inválido '{self.entry}', ignorado")
-                    self._clear_entry()
-                    self.refresh()
-                    return
-            else:
-                x = self.stack.X
+            x = self.stack.X
 
             # v1.4.2: no-op silencioso si X es string (HP-41C fiel)
             if isinstance(x, str):

@@ -1988,5 +1988,19 @@ class TestProgramGui(unittest.TestCase):
         self.assertEqual(self.w.display.text(), "01")
 
 
+    def test_unary_lifts_stack_after_enter(self):
+        """7 ENTER 3 1/X Y^X -> Y=7, X=1/3, LASTX=3 -> 7^(1/3)."""
+        self.w.press_key("tecla52")   # 7
+        self.w.press_key("tecla41")   # ENTER
+        self.w.press_key("tecla74")   # 3
+        self.w.press_key("tecla12")   # 1/X
+        self.assertAlmostEqual(self.w.stack.X, 1.0 / 3.0, places=6)
+        self.assertAlmostEqual(self.w.stack.Y, 7.0, places=6)
+        self.assertAlmostEqual(self.w.stack.lastx, 3.0, places=6)
+        self.w.press_key("tecla31")   # SHIFT
+        self.w.press_key("tecla12")   # Y^X
+        self.assertAlmostEqual(self.w.stack.X, 7.0 ** (1.0 / 3.0), places=6)
+
+
 if __name__ == "__main__":
     unittest.main()
