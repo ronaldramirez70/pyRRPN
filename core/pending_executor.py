@@ -1,0 +1,146 @@
+# =========================================================
+# pyRRPN - Ejecutor de comandos pending (sin Qt)
+# Archivo: core/pending_executor.py
+# =========================================================
+
+from typing import Optional
+
+from core.program import Instruction, Op, step_isg_dse
+
+_PRGM_ARG_OP_MAP = {
+    "STO": Op.STO,
+    "RCL": Op.RCL,
+    "LBL": Op.LBL,
+    "GTO": Op.GTO,
+    "ST+": Op.STO_ADD,
+    "ST-": Op.STO_SUB,
+    "ST*": Op.STO_MUL,
+    "ST/": Op.STO_DIV,
+    "ASTO": Op.ASTO,
+    "ASTO IND": Op.ASTO_IND,
+    "ISG": Op.ISG,
+    "DSE": Op.DSE,
+    "RCL IND": Op.RCL_IND,
+    "STO IND": Op.STO_IND,
+}
+
+_PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FC?", "FC?C"}
+
+
+def build_prgm_pending_instruction(op: str, digit: int) -> Optional[Instruction]:
+    """Construye la Instruction para grabar `op` con `digit` en modo PRGM."""
+    if op in _PRGM_ARG_OP_MAP:
+        return Instruction(_PRGM_ARG_OP_MAP[op], f"{digit:02d}")
+    if op in _PRGM_FLAG_OPS:
+        return Instruction(Op.FLAG, f"{op}:{digit:02d}")
+    if op == "RTN":
+        return Instruction(Op.RTN)
+    return None
+
+
+def execute_pending_op(win, op: str, digit: int) -> None:
+    """Ejecuta o graba (si PRGM activo) un comando pending de `MainWindow`."""
+    if win.flag_prgm and win.program is not None:
+        instr = build_prgm_pending_instruction(op, digit)
+        if instr is not None:
+            win.program.insert_after_pc(instr)
+            return
+
+    if op == "STO":
+        win.sto(digit)
+    elif op == "RCL":
+        win.rcl(digit)
+    elif op == "SF":
+        win.flags_numeric[digit] = True
+        if digit == 28:
+            win.refresh()
+        if digit == 42:
+            win.flags_numeric[43] = False
+        elif digit == 43:
+            win.flags_numeric[42] = False
+        if digit in (42, 43):
+            win._sync_angle_from_flags()
+        if 0 <= digit <= 10:
+            win._save_flags()
+    elif op == "CF":
+        win.flags_numeric[digit] = False
+        if digit in (42, 43):
+            win._sync_angle_from_flags()
+        if 0 <= digit <= 10:
+            win._save_flags()
+    elif op == "FS?":
+        print(f"FS? {digit} = {win.flags_numeric.get(digit, False)}")
+    elif op == "FC?":
+        print(f"FC? {digit} = {not win.flags_numeric.get(digit, False)}")
+    elif op == "FC?C":
+        was_set = win.flags_numeric.get(digit, False)
+        win.flags_numeric[digit] = False
+        print(f"FC?C {digit} = {was_set}")
+    elif op == "CATALOG":
+        dispatch = {
+            1: win.catalog_programs,
+            2: win.catalog_extensions,
+            3: win.catalog_standard_functions,
+            4: win.catalog_registers,
+            5: win.catalog_flags,
+        }
+        fn = dispatch.get(digit)
+        if fn is None:
+            print(f"CATALOG {digit}: catálogo inexistente (use 1-5)")
+        else:
+            fn()
+    elif op in ("FIX", "SCI", "ENG"):
+        win.display_mode = op
+        win.fix_digits = digit
+    elif op == "ST+":
+        win.registers[digit] = win.registers.get(digit, 0.0) + win.stack.X
+    elif op == "ST-":
+        win.registers[digit] = win.registers.get(digit, 0.0) - win.stack.X
+    elif op == "ST*":
+        win.registers[digit] = win.registers.get(digit, 0.0) * win.stack.X
+    elif op == "ST/":
+        if win.stack.X == 0:
+            win.registers[digit] = float("nan")
+        else:
+            win.registers[digit] = win.registers.get(digit, 0.0) / win.stack.X
+    elif op == "ARCL":
+        value = win.registers.get(digit, 0.0)
+        win.entry += str(value)
+        win._set_display(win.entry)
+    elif op == "VIEW":
+        value = win.registers.get(digit, 0.0)
+        win._set_display(win.format_number(value))
+    elif op == "ASTO":
+        win.registers[digit] = win.entry
+        win._clear_entry()
+    elif op == "ASTO IND":
+        idx = int(win.registers.get(digit, 0))
+        win.registers[idx] = win.entry
+        win._clear_entry()
+    elif op == "ISG":
+        new_val, _ = step_isg_dse(win.registers.get(digit, 0.0), is_isg=True)
+        win.registers[digit] = new_val
+        win._log(f"ISG {digit:02d}: → {new_val}")
+    elif op == "DSE":
+        new_val, _ = step_isg_dse(win.registers.get(digit, 0.0), is_isg=False)
+        win.registers[digit] = new_val
+        win._log(f"DSE {digit:02d}: → {new_val}")
+    elif op == "RTN":
+        win._log("RTN: no-op fuera de programa")
+    elif op == "RCL IND":
+        idx = int(win.registers.get(digit, 0))
+        win.stack.push(win.registers.get(idx, 0.0))
+        win.refresh()
+    elif op == "STO IND":
+        idx = int(win.registers.get(digit, 0))
+        win.registers[idx] = win.stack.X
+    elif op == "SREG":
+        win.stats.set_base(digit)
+        win._set_display(f"SREG {digit:02d}")
+        win._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
+    elif op == "GTO_LINE":
+        if win.program is not None:
+            win.program.pc = min(digit, win.program.size)
+    elif op == "GTO_END":
+        if win.program is not None:
+            win.program.pc = win.program.size

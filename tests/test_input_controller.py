@@ -6,7 +6,7 @@
 import unittest
 
 from core.program import Instruction, Op
-from gui.input_controller import (
+from core.input_controller import (
     ClearShift,
     ClearX,
     DispatchNormalKey,
