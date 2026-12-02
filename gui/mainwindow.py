@@ -1238,6 +1238,20 @@ class MainWindow(QMainWindow):
         """XEQ VIEW nn: muestra registers[n] en el display. Usa pending de 2 dígitos."""
         self.set_pending("VIEW")
 
+    def xeq_aview(self):
+        """XEQ AVIEW: graba Op.AVIEW en PRGM o muestra alpha_buffer."""
+        if self._append_if_prgm(Op.AVIEW):
+            self.refresh()
+            return
+        msg = self.alpha_buffer or self.entry or "(alpha)"
+        self._set_display(f"AVIEW: {msg}")
+
+    def xeq_tone(self):
+        """XEQ TONE n: pide dígito 0-9 y graba TONE nn en PRGM."""
+        self.set_pending("TONE")
+
+
+
     # =====================================================
     # FASE 22++++++ — RCL/VIEW DE REGISTROS DE PILA
     # =====================================================
@@ -1460,8 +1474,12 @@ class MainWindow(QMainWindow):
 
     def _execute_xeq_label(self, label: str):
         if self.flag_prgm and self.program is not None:
-            self.program.insert_after_pc(Instruction(Op.XEQ, label))
-            self._log(f"PRGM: grabado XEQ {label}")
+            if label == "AVIEW":
+                self.program.insert_after_pc(Instruction(Op.AVIEW))
+                self._log("PRGM: grabado AVIEW")
+            else:
+                self.program.insert_after_pc(Instruction(Op.XEQ, label))
+                self._log(f"PRGM: grabado XEQ {label}")
         elif self.program is not None:
             idx = self.program.find_label(label)
             if idx is not None:

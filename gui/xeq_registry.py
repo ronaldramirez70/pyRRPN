@@ -135,14 +135,18 @@ def build_xeq_registry(win):
         "VIEW Z":   lambda: win._view_register("Z"),
         "VIEW T":   lambda: win._view_register("T"),
         "VIEW L":   lambda: win._view_register("L"),
+        "AVIEW": win.xeq_aview,
+        
 
         # ALPHA
         "CLA":  win.xeq_cla,
         "ASTO": win.xeq_asto,
         "XTOA": win.xeq_xtoa,
+        "AVIEW": win.xeq_aview,
 
         # Varios
         "BEEP":  win.beep,
+        "TONE":  win.xeq_tone,
         "CLX":   win.clear_x,
         "LASTX": win.lastx,
         "PI":    win.pi_key,
