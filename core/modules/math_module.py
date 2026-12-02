@@ -87,6 +87,26 @@ class PyMATH(PyModule):
         vm_ctx = getattr(self.w, 'vm_context', None)
         return vm_ctx is not None and getattr(vm_ctx, 'executing', False)
 
+    def _reject_if_program_mode(self, cmd: str) -> None:
+         """Evita abrir prompts interactivos (_pending) cuando corre un programa."""
+         if self._is_program_mode():
+             raise RuntimeError(f"{cmd}: interactive prompt not supported inside program")
+
+    _INTERACTIVE_COMMANDS = {
+     "MATRIX", "CMATRIX", "CMVEC", "MVIEW", "CMVIEW", "MDEL", "CMDEL",
+     "MEDIT", "MDET", "CMDET", "MINV", "CMINV", "MADD", "CMADD", "CM+",
+     "MSUB", "CMSUB", "CM-", "MMUL", "CMMUL", "CM*", "MTRN", "CMTRN",
+     "CMH", "CMCONJ", "MSOLVE", "CMSOLVE", "SIMEQ", "MSTO", "MRCL",
+     "VCOL", "VMAT", "PVT", "TRANS", "POLY", "ROOTS", "SOLVE",
+     "SSS", "SAA", "ASA", "SAS", "SSA",
+     }
+
+    def _wrap_interactive(self, name: str, fn):
+        def guarded():
+            self._reject_if_program_mode(name)
+            return fn()
+        return guarded
+
     def _is_number(self, v) -> bool:
         """True si v es un número real finito (no None, no nan, no '')."""
         try:
@@ -215,7 +235,7 @@ class PyMATH(PyModule):
             self._present_uv(name, nan)
 
     def functions(self):
-        return {
+        raw = {
             "MATRIZ":   self.matriz,
             "INVERSA":  self.inversa,
             "DET":      self.det,
@@ -300,6 +320,10 @@ class PyMATH(PyModule):
             "CMH":      self.cmh,
             "CMCONJ":   self.cmconj,
         }
+        return {
+         k: (self._wrap_interactive(k, v) if k in self._INTERACTIVE_COMMANDS else v)
+         for k, v in raw.items()
+         }
 
     def categories(self):
         return {

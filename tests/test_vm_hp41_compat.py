@@ -144,6 +144,38 @@ class TestVmHp41Compatibility(unittest.TestCase):
         self.assertEqual(len(ctx.alpha_buffer), 24)
         self.assertEqual(ctx.alpha_buffer, "A" * 20 + "1234")
 
+class TestXromProgramGuard(unittest.TestCase):
+    def test_interactive_pymath_blocked_inside_program(self):
+        import os
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PySide6.QtWidgets import QApplication
+        from core.modules.math_module import PyMATH
+        from gui.mainwindow import MainWindow
+
+        app = QApplication.instance() or QApplication([])
+        w = MainWindow(pymodules={"PyMATH": PyMATH})
+        try:
+            p = Program()
+            p.append(Instruction(Op.XEQ, "MATRIX"))
+            p.append(Instruction(Op.END))
+            res = p.run(w.vm_context)
+            self.assertEqual(res.status, "error")
+            self.assertIn("not supported inside program", res.error)
+            self.assertIsNone(w.pymodules["PyMATH"]._pending)
+
+            # Con Flag 25 activo, el error se ignora y limpia Flag 25
+            p2 = Program()
+            p2.append(Instruction(Op.FLAG, "SF:25"))
+            p2.append(Instruction(Op.XEQ, "CMATRIX"))
+            p2.append(Instruction(Op.PUSH, "77"))
+            p2.append(Instruction(Op.END))
+            res2 = p2.run(w.vm_context)
+            self.assertEqual(res2.status, "completed")
+            self.assertFalse(w.flags_numeric[25])
+            self.assertEqual(w.stack.X, 77.0)
+        finally:
+            w.close()
+
 
 if __name__ == "__main__":
     unittest.main()
