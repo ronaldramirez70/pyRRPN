@@ -40,7 +40,7 @@ _PRGM_ARG_OP_MAP = {
     "X<> IND": Op.X_SWAP_IND,
 }
 
-_PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FC?", "FC?C"}
+_PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FS?C", "FC?", "FC?C"}
 
 
 def build_prgm_pending_instruction(op: str, digit) -> Optional[Instruction]:
@@ -122,7 +122,7 @@ def execute_pending_op(win, op: str, digit: int) -> None:
     if op in (
         "ST+ IND", "ST- IND", "ST* IND", "ST/ IND",
         "VIEW IND", "ARCL IND", "ASTO IND",
-        "SF IND", "CF IND", "FS? IND", "FC? IND", "FC?C IND",
+        "SF IND", "CF IND", "FS? IND", "FS?C IND", "FC? IND", "FC?C IND",
         "FIX IND", "SCI IND", "ENG IND", "ISG IND", "DSE IND",
         "TONE IND", "SREG IND", "X<> IND",
     ):
@@ -178,20 +178,42 @@ def execute_pending_op(win, op: str, digit: int) -> None:
             win._sync_angle_from_flags()
         if 0 <= digit <= 10:
             win._save_flags()
+        if (0 <= digit <= 4 or digit == 9) and hasattr(win, "refresh_annunciators"):
+            win.refresh_annunciators()
     elif op == "CF":
         win.flags_numeric[digit] = False
         if digit in (42, 43):
             win._sync_angle_from_flags()
         if 0 <= digit <= 10:
             win._save_flags()
+        if (0 <= digit <= 4 or digit == 9) and hasattr(win, "refresh_annunciators"):
+            win.refresh_annunciators()
     elif op == "FS?":
-        print(f"FS? {digit} = {win.flags_numeric.get(digit, False)}")
-    elif op == "FC?":
-        print(f"FC? {digit} = {not win.flags_numeric.get(digit, False)}")
-    elif op == "FC?C":
-        was_set = win.flags_numeric.get(digit, False)
+        is_set = bool(win.flags_numeric.get(digit, False))
+        win._set_display("YES" if is_set else "NO")
+    elif op == "FS?C":
+        was_set = bool(win.flags_numeric.get(digit, False))
         win.flags_numeric[digit] = False
-        print(f"FC?C {digit} = {was_set}")
+        if digit in (42, 43):
+            win._sync_angle_from_flags()
+        if 0 <= digit <= 10:
+            win._save_flags()
+        if (0 <= digit <= 4 or digit == 9) and hasattr(win, "refresh_annunciators"):
+            win.refresh_annunciators()
+        win._set_display("YES" if was_set else "NO")
+    elif op == "FC?":
+        is_clear = not bool(win.flags_numeric.get(digit, False))
+        win._set_display("YES" if is_clear else "NO")
+    elif op == "FC?C":
+        was_clear = not bool(win.flags_numeric.get(digit, False))
+        win.flags_numeric[digit] = False
+        if digit in (42, 43):
+            win._sync_angle_from_flags()
+        if 0 <= digit <= 10:
+            win._save_flags()
+        if (0 <= digit <= 4 or digit == 9) and hasattr(win, "refresh_annunciators"):
+            win.refresh_annunciators()
+        win._set_display("YES" if was_clear else "NO")
     elif op == "CATALOG":
         dispatch = {
             1: win.catalog_programs,

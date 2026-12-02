@@ -23,7 +23,7 @@ _PENDING_DIGIT_MAP = {
 }
 
 _IND_CAPABLE_PENDING = {
-    "STO", "RCL", "SF", "CF", "FS?", "FC?", "FC?C",
+    "STO", "RCL", "SF", "CF", "FS?", "FS?C", "FC?", "FC?C",
     "GTO", "XEQ", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
     "FIX", "SCI", "ENG", "ISG", "DSE", "TONE", "SREG", "X<>",
 }
@@ -38,6 +38,11 @@ _STACK_REG_KEY_MAP = {
 
 _STACK_CAPABLE_PENDING = {
     "STO", "RCL", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO", "X<>",
+}
+
+_DISPLAY_HOLD_PENDING = {
+    "VIEW", "VIEW IND", "ARCL", "ARCL IND", "SREG", "SREG IND",
+    "FS?", "FS? IND", "FC?", "FC? IND", "FS?C", "FS?C IND", "FC?C", "FC?C IND",
 }
 
 
@@ -362,6 +367,8 @@ class InputController:
                 op = self.state.pending
                 self.state.pending = None
                 self.state.pending_digits = ""
+                if not self.state.flag_prgm and op in _DISPLAY_HOLD_PENDING:
+                    return [ExecutePendingOp(op, reg), RefreshAnnunciators()]
                 return [ExecutePendingOp(op, reg), RefreshDisplay()]
             self.state.pending = None
             self.state.pending_digits = ""
@@ -388,6 +395,8 @@ class InputController:
             op = self.state.pending
             self.state.pending = None
             self.state.pending_digits = ""
+            if not self.state.flag_prgm and op in _DISPLAY_HOLD_PENDING:
+                return [ExecutePendingOp(op, digit), RefreshAnnunciators()]
             return [ExecutePendingOp(op, digit), RefreshDisplay()]
 
         self.state.pending = None
