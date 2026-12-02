@@ -27,6 +27,18 @@ _IND_CAPABLE_PENDING = {
     "GTO", "XEQ", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
 }
 
+_STACK_REG_KEY_MAP = {
+    "tecla64": "X",
+    "tecla71": "Y",
+    "tecla72": "Z",
+    "tecla54": "T",
+    "tecla33": "L",
+}
+
+_STACK_CAPABLE_PENDING = {
+    "STO", "RCL", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
+}
+
 
 @dataclass
 class InputState:
@@ -342,6 +354,29 @@ class InputController:
            self.state.pending = None
            self.state.pending_digits = ""
            return [RefreshDisplay()]
+
+        if self.state.pending_digits == ".":
+            if key_id in _STACK_REG_KEY_MAP:
+                reg = _STACK_REG_KEY_MAP[key_id]
+                op = self.state.pending
+                self.state.pending = None
+                self.state.pending_digits = ""
+                return [ExecutePendingOp(op, reg), RefreshDisplay()]
+            self.state.pending = None
+            self.state.pending_digits = ""
+            return [RefreshDisplay()]
+
+        if (
+            key_id == "tecla83"
+            and not self.state.pending_digits
+            and self.state.pending is not None
+            and (
+                self.state.pending in _STACK_CAPABLE_PENDING
+                or self.state.pending.endswith(" IND")
+            )
+        ):
+            self.state.pending_digits = "."
+            return [SetDisplay(f"{self.state.pending} . _")]
 
         if key_id in _PENDING_DIGIT_MAP:
             self.state.pending_digits += _PENDING_DIGIT_MAP[key_id]
