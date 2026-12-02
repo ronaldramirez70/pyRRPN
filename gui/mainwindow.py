@@ -374,6 +374,7 @@ class MainWindow(QMainWindow):
             self.stack.push(self.stack.X)
 
         self._clear_entry()
+        self._log(f"ENTER: X={self.stack.X}, Y={self.stack.Y}")
         self.refresh()
 
     # =====================================================
@@ -421,6 +422,7 @@ class MainWindow(QMainWindow):
         self._ensure_not_typing()
         try:
             self.stack.binary_op(OPERATORS[s])
+            self._log(f"OP {s}: X={self.stack.X}, Y={self.stack.Y}, lastx={self.stack.lastx}")
         except Exception as e:
             print("ERROR OP:", e)
         self.refresh()
@@ -452,6 +454,7 @@ class MainWindow(QMainWindow):
 
             self.stack.lastx = self.stack.X
             self.stack.X = result
+            self._log(f"UNARY {s}: X={self.stack.X}, Y={self.stack.Y}, lastx={self.stack.lastx}")
             self._clear_entry()
         except Exception as e:
             print("ERROR UNARY:", e)
@@ -1560,6 +1563,7 @@ class MainWindow(QMainWindow):
             return
         self._ensure_not_typing()
         self.stack.binary_op(OPERATORS["pow"])
+        self._log(f"Y^X: X={self.stack.X}, Y={self.stack.Y}, lastx={self.stack.lastx}")
         self.refresh()
 
     # =====================================================
