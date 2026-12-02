@@ -117,9 +117,20 @@ def execute_pending_op(win, op: str, digit: int) -> None:
             win.registers[digit] = float("nan")
         else:
             win.registers[digit] = win.registers.get(digit, 0.0) / win.stack.X
+##    elif op == "ARCL":
+##        value = win.registers.get(digit, 0.0)
+##        win.entry += str(value)
+##        win._set_display(win.entry)
     elif op == "ARCL":
-        value = win.registers.get(digit, 0.0)
-        win.entry += str(value)
+          value = win.registers.get(digit, 0.0)
+          formatted = value if isinstance(value, str) else win.format_number(value).lstrip()
+          win.entry += formatted
+          win._set_display(win.entry)
+    elif op == "ARCL IND":
+        idx = int(win.registers.get(digit, 0))
+        value = win.registers.get(idx, 0.0)
+        formatted = value if isinstance(value, str) else win.format_number(value).lstrip()
+        win.entry += formatted
         win._set_display(win.entry)
     elif op == "VIEW":
         value = win.registers.get(digit, 0.0)

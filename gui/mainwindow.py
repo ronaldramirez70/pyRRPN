@@ -984,6 +984,8 @@ class MainWindow(QMainWindow):
     def _sync_vm_context_in(self):
         """GUI → VM: sincroniza alpha_buffer antes de run()."""
         self.vm_context.alpha_buffer = self.alpha_buffer
+        self.vm_context.display_mode = self.display_mode
+        self.vm_context.fix_digits = self.fix_digits
 
     def _sync_vm_context_out(self):
         """VM → GUI: sincroniza alpha_buffer después de run()."""

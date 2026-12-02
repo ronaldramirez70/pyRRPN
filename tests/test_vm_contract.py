@@ -815,7 +815,7 @@ class TestOpAlphaContract(unittest.TestCase):
             instr(Op.ARCL, "10"),
             instr(Op.END),
         ], ctx=ctx)
-        self.assertEqual(ctx.alpha_buffer, "42.0")
+        self.assertEqual(ctx.alpha_buffer, "42.0000")
 
 
     def test_ASHF_no_op(self):

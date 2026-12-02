@@ -1018,7 +1018,7 @@ class TestCalculator(unittest.TestCase):
         self.w.registers[1] = 42.0
         self.xeq("ARCL")
         self.type_number("01")
-        self.assertEqual(self.w.entry, "42.0")
+        self.assertEqual(self.w.entry, "42.0000")
 
     def test_xeq_clrg(self):
         """XEQ CLRG: limpia todos los registros."""

@@ -1042,7 +1042,7 @@ class TestProgramCore(unittest.TestCase):
         p.append(Instruction(Op.END))
         ctx = self._ctx(registers={10: 42.0})
         res = p.run(ctx)
-        self.assertEqual(ctx.alpha_buffer, "42.0")
+        self.assertEqual(ctx.alpha_buffer, "42.0000")
 
     def test_asto_ind_x(self):
         """Op.ASTO_IND_X guarda alpha_buffer en registers[registers['X']]."""

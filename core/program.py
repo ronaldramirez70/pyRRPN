@@ -95,6 +95,8 @@ class VMContext:
     angle_mode: str = "RAD"   # "DEG" | "RAD" | "GRAD"
     # v1.11.0: indicador de ejecución de programa (para XROM)
     executing: bool = False
+    display_mode: str = "FIX"
+    fix_digits: int = 4
 
 class Op(Enum):
     """Operaciones que una instrucción puede representar."""
@@ -245,6 +247,19 @@ def _append_vm_alpha(ctx: VMContext, text: str, max_len: int = 24) -> None:
     space = max_len - len(ctx.alpha_buffer)
     if space > 0:
         ctx.alpha_buffer += text[:space]
+
+def _format_vm_arcl(ctx: VMContext, val: object) -> str:
+    if isinstance(val, str):
+        return val
+    from core.display_formatter import format_hp41_number
+    return format_hp41_number(
+        val,
+        display_mode=ctx.display_mode,
+        fix_digits=ctx.fix_digits,
+        comma_radix=ctx.flags.get(28, False),
+    ).lstrip()
+
+
 
 
 # ---------------------------------------------------------------------------
@@ -506,11 +521,11 @@ class Program:
                  else:
                      xeq_dispatch(lbl, ctx)
 
-            elif instr.op is Op.ARCL_IND:
-                 idx = _resolve_ind_index(ctx, instr.arg or "0")
-                 val = ctx.registers.get(idx, 0.0)
-                 _append_vm_alpha(ctx, str(val))
-                     
+##            elif instr.op is Op.ARCL_IND:
+##                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+##                 val = ctx.registers.get(idx, 0.0)
+##                 _append_vm_alpha(ctx, str(val))
+##                     
             # --- Registros directos ----------------------------------
             elif instr.op is Op.FLAG_IND:
                  flag_arg = instr.arg or ""
@@ -719,24 +734,24 @@ class Program:
                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
 
             # v1.4.2: ARCL IND X (usa stack.X como índice)
-            elif instr.op is Op.ARCL_IND_X:
-                 x_val = ctx.stack.X
-                 try:
-                     idx = int(x_val) if not isinstance(x_val, str) else int(x_val)
-                 except (TypeError, ValueError):
-                     idx = 0
-                 value = ctx.registers.get(idx, "")
-                 _append_vm_alpha(ctx, str(value))
+##            elif instr.op is Op.ARCL_IND_X:
+##                 x_val = ctx.stack.X
+##                 try:
+##                     idx = int(x_val) if not isinstance(x_val, str) else int(x_val)
+##                 except (TypeError, ValueError):
+##                     idx = 0
+##                 value = ctx.registers.get(idx, "")
+##                 _append_vm_alpha(ctx, str(value))
 
             # --- ARCL / VIEW ----------------------------------------
-            elif instr.op is Op.ARCL:
-                 arg = instr.arg or "0"
-                 if arg in ("X", "Y", "Z", "T", "L"):
-                     val = ctx.registers.get(arg, 0.0)
-                 else:
-                     n = int(arg)
-                     val = ctx.registers.get(n, 0.0)
-                 _append_vm_alpha(ctx, str(val))
+##            elif instr.op is Op.ARCL:
+##                 arg = instr.arg or "0"
+##                 if arg in ("X", "Y", "Z", "T", "L"):
+##                     val = ctx.registers.get(arg, 0.0)
+##                 else:
+##                     n = int(arg)
+##                     val = ctx.registers.get(n, 0.0)
+##                 _append_vm_alpha(ctx, str(val))
 
             elif instr.op is Op.VIEW:
                 arg = instr.arg or "0"
@@ -750,6 +765,30 @@ class Program:
                     ctx.on_display(msg)          # ← escribe en el display
                 self._pc = next_pc
                 return StepResult("ok", message=msg)
+
+            elif instr.op is Op.ARCL_IND_X:
+                x_val = ctx.stack.X
+                try:
+                    idx = int(x_val) if not isinstance(x_val, str) else int(x_val)
+                except (TypeError, ValueError):
+                    idx = 0
+                value = ctx.registers.get(idx, "")
+                _append_vm_alpha(ctx, _format_vm_arcl(ctx, value))
+
+            elif instr.op is Op.ARCL_IND:
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                val = ctx.registers.get(idx, 0.0)
+                _append_vm_alpha(ctx, _format_vm_arcl(ctx, val))
+
+            elif instr.op is Op.ARCL:
+                arg = instr.arg or "0"
+                if arg in ("X", "Y", "Z", "T", "L"):
+                    val = ctx.registers.get(arg, 0.0)
+                else:
+                    n = int(arg)
+                    val = ctx.registers.get(n, 0.0)
+                _append_vm_alpha(ctx, _format_vm_arcl(ctx, val))
+        
 
             
 
