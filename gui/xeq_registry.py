@@ -107,6 +107,7 @@ def build_xeq_registry(win):
         "SF":    win.xeq_sf,
         "CF":    win.xeq_cf,
         "FS?":   win.xeq_fs_question,
+        "FS?C":  win.xeq_fs_question_c,
         "FC?":   win.xeq_fc_question,
         "FC?C":  win.xeq_fc_question_c,
 

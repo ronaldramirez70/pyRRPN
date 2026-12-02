@@ -1448,7 +1448,7 @@ class MainWindow(QMainWindow):
         self.pending_digits = ""
         # LBL, GTO, STO, RCL, SF, CF, FS?, ST+, ST-, ST*, ST/, ARCL, VIEW, ASTO → 2 dígitos
         self.pending_required = 2 if op in (
-            "STO", "RCL", "SF", "CF", "FS?", "FC?", "FC?C", "LBL", "GTO",
+            "STO", "RCL", "SF", "CF", "FS?", "FS?C", "FC?", "FC?C", "LBL", "GTO",
             "ST+", "ST-", "ST*", "ST/", "ARCL", "VIEW", "ASTO",
             "ISG", "DSE", "RCL IND", "STO IND", "ASTO IND", "X<>",
             "SREG",   # Fase 21: SREG n (base del bloque Σ)
@@ -1829,6 +1829,10 @@ class MainWindow(QMainWindow):
     def xeq_fs_question(self):
         """XEQ FS? nn: verifica flag set. Usa pending de 2 dígitos."""
         self.set_pending("FS?")
+
+    def xeq_fs_question_c(self):
+        """XEQ FS?C nn: verifica flag set y lo borra. Usa pending de 2 digitos."""
+        self.set_pending("FS?C")
 
     def closeEvent(self, event):
         if self.vfd is not None:

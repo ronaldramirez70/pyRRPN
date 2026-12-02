@@ -223,5 +223,43 @@ class TestRemainingIndOpcodes(unittest.TestCase):
         self.assertEqual(win.registers[3], 99.0)
 
 
+
+
+class TestFlagInteractiveYesNoAndAnnunciators(unittest.TestCase):
+    def test_fsc_yes_no_display_and_annunciators(self):
+        from core.input_controller import InputController, ExecutePendingOp, RefreshAnnunciators
+        from core.pending_executor import execute_pending_op
+
+        ic = InputController()
+        ic.state.pending = "FS?C"
+        ic.state.pending_required = 2
+        ic.handle_pending_key("tecla82")  # 0
+        actions = ic.handle_pending_key("tecla72")  # 1 -> FS?C 01
+        self.assertEqual(actions, [ExecutePendingOp("FS?C", 1), RefreshAnnunciators()])
+        self.assertEqual(build_prgm_pending_instruction("FS?C", 1), Instruction(Op.FLAG, "FS?C:01"))
+        self.assertEqual(build_prgm_pending_instruction("FS?C IND", 2), Instruction(Op.FLAG_IND, "FS?C:02"))
+
+        win = _FakeWin()
+        win.ann_refreshes = 0
+        win.refresh_annunciators = lambda: setattr(win, "ann_refreshes", win.ann_refreshes + 1)
+
+        execute_pending_op(win, "SF", 0)
+        self.assertTrue(win.flags_numeric[0])
+        self.assertEqual(win.ann_refreshes, 1)
+
+        execute_pending_op(win, "FS?", 0)
+        self.assertEqual(win.last_display, "YES")
+        execute_pending_op(win, "FC?", 0)
+        self.assertEqual(win.last_display, "NO")
+
+        execute_pending_op(win, "FS?C", 0)
+        self.assertEqual(win.last_display, "YES")
+        self.assertFalse(win.flags_numeric[0])
+        self.assertEqual(win.ann_refreshes, 2)
+
+        execute_pending_op(win, "FC?C", 0)
+        self.assertEqual(win.last_display, "YES")
+
+
 if __name__ == "__main__":
     unittest.main()
