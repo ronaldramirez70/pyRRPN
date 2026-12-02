@@ -271,6 +271,32 @@ class TestFlag9Off_UV(PyMATHComplexBase):
             for base, alias in pairs:
                 self.assertEqual(funcs[alias], funcs[base], msg=alias)
 
+    def test_lastx_preserved_in_complex_ops_and_z1n_uv(self):
+        # Unaria (CINV): lastx guarda X previo (real=2.0)
+        self.set_stack(x=2.0, y=1.0)
+        self.m.cinv()
+        self.assertEqual(self.w.stack.lastx, 2.0)
+
+        # Binaria (C+): lastx guarda X previo (3.0)
+        self.set_stack(x=3.0, y=4.0, z=1.0, t=2.0)
+        self.m.cadd()
+        self.assertEqual(self.w.stack.lastx, 3.0)
+
+        # Z1/N en modo U/V: lastx guarda n (2.0)
+        self.set_stack(x=2.0, y=1.0, z=2.0)
+        self.m.z1n()
+        self.assertEqual(self.w.stack.lastx, 2.0)
+
+        # MAGZ y COMPLEX: lastx guarda X previo (4.0)
+        self.set_stack(x=4.0, y=3.0)
+        self.m.magz()
+        self.assertEqual(self.w.stack.lastx, 4.0)
+
+        self.set_stack(x=4.0, y=3.0)
+        self.m.complex()
+        self.assertEqual(self.w.stack.lastx, 4.0)
+        self.assertAlmostEqual(self.w.stack.X, 5.0)
+
 
 # =========================================================
 # 2. CIN / CVIEW: sin U/V
