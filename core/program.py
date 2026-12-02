@@ -156,6 +156,14 @@ class Op(Enum):
     FLAG_IND    = auto()
     VIEW_IND    = auto()
     ARCL_IND    = auto()
+    ISG_IND     = auto()
+    DSE_IND     = auto()
+    FIX_IND     = auto()
+    SCI_IND     = auto()
+    ENG_IND     = auto()
+    TONE_IND    = auto()
+    SREG_IND    = auto()
+    X_SWAP_IND  = auto()
 
     # Registros de pila (ASTO X/Y)
     ASTO_X = auto()   # ASTO a registros["X"]
@@ -660,6 +668,38 @@ class Program:
                     ctx.stack.swap()
                 else:
                     raise ValueError(f"unknown ROLL arg: {roll_arg}")
+
+            elif instr.op in (Op.ISG_IND, Op.DSE_IND):
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                new_val, skip = step_isg_dse(
+                    ctx.registers.get(idx, 0.0),
+                    is_isg=(instr.op is Op.ISG_IND),
+                )
+                ctx.registers[idx] = new_val
+                if skip:
+                    next_pc += 1
+
+            elif instr.op in (Op.FIX_IND, Op.SCI_IND, Op.ENG_IND):
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                mode = {Op.FIX_IND: "FIX", Op.SCI_IND: "SCI", Op.ENG_IND: "ENG"}[instr.op]
+                ctx.display_mode = mode
+                ctx.fix_digits = max(0, min(9, idx))
+
+            elif instr.op is Op.TONE_IND:
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                if xeq_dispatch is not None:
+                    xeq_dispatch(f"TONE {idx:02d}", ctx)
+
+            elif instr.op is Op.SREG_IND:
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                if xeq_dispatch is not None:
+                    xeq_dispatch(f"SREG {idx:02d}", ctx)
+
+            elif instr.op is Op.X_SWAP_IND:
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
+                old_x = ctx.stack.X
+                ctx.stack.X = ctx.registers.get(idx, 0.0)
+                ctx.registers[idx] = old_x
 
             elif instr.op is Op.ISG:
                    n = int(instr.arg or 0)

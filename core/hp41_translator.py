@@ -132,6 +132,22 @@ def _instruction_to_hp41(instr: Instruction) -> str:
         return f"ISG {arg}"
     if op is Op.DSE:
         return f"DSE {arg}"
+    if op is Op.ISG_IND:
+        return f"ISG IND {arg}"
+    if op is Op.DSE_IND:
+        return f"DSE IND {arg}"
+    if op is Op.FIX_IND:
+        return f"FIX IND {arg}"
+    if op is Op.SCI_IND:
+        return f"SCI IND {arg}"
+    if op is Op.ENG_IND:
+        return f"ENG IND {arg}"
+    if op is Op.TONE_IND:
+        return f"TONE IND {arg}"
+    if op is Op.SREG_IND:
+        return f"SREG IND {arg}"
+    if op is Op.X_SWAP_IND:
+        return f"X<> IND {arg}"
     if op is Op.RCL_IND:
         return f"RCL IND {arg}"
     if op is Op.STO_IND:
@@ -403,6 +419,22 @@ def _line_to_instruction(line: str) -> Instruction | None:
 ##    # v1.4.3: ST- IND nn (resta indirecta)
 ##    if s_upper.startswith("ST- IND "):
 ##        return Instruction(Op.STO_SUB_IND, s[8:].strip())
+
+    for prefix, op in (
+        ("FIX IND ", Op.FIX_IND),
+        ("SCI IND ", Op.SCI_IND),
+        ("ENG IND ", Op.ENG_IND),
+        ("ISG IND ", Op.ISG_IND),
+        ("DSE IND ", Op.DSE_IND),
+        ("TONE IND ", Op.TONE_IND),
+        ("SREG IND ", Op.SREG_IND),
+        ("X<> IND ", Op.X_SWAP_IND),
+    ):
+        if s_upper.startswith(prefix):
+            arg = s_upper[len(prefix):].strip()
+            if arg.isdigit():
+                arg = f"{int(arg):02d}"
+            return Instruction(op, arg)
 
     # STO/RCL/ASTO/ISG/DSE/ST+/ST-/ST*/ST/
     for prefix, op in [

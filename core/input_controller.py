@@ -25,6 +25,7 @@ _PENDING_DIGIT_MAP = {
 _IND_CAPABLE_PENDING = {
     "STO", "RCL", "SF", "CF", "FS?", "FC?", "FC?C",
     "GTO", "XEQ", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
+    "FIX", "SCI", "ENG", "ISG", "DSE", "TONE", "SREG", "X<>",
 }
 
 _STACK_REG_KEY_MAP = {
@@ -36,7 +37,7 @@ _STACK_REG_KEY_MAP = {
 }
 
 _STACK_CAPABLE_PENDING = {
-    "STO", "RCL", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
+    "STO", "RCL", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO", "X<>",
 }
 
 
