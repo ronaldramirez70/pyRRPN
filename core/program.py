@@ -236,10 +236,10 @@ def step_isg_dse(val: float, is_isg: bool) -> tuple[float, bool]:
 def _resolve_ind_index(ctx: VMContext, target: str) -> int:
     t = (target or "0").strip().upper()
     if t in ("X", "Y", "Z", "T"):
-        return int(getattr(ctx.stack, t, 0))
+        return abs(int(getattr(ctx.stack, t, 0)))
     if t == "L":
-        return int(getattr(ctx.stack, "lastx", 0))
-    return int(ctx.registers.get(int(t), 0))
+        return abs(int(getattr(ctx.stack, "lastx", 0)))
+    return abs(int(ctx.registers.get(int(t), 0)))
 
 def _append_vm_alpha(ctx: VMContext, text: str, max_len: int = 24) -> None:
     if not text:
@@ -322,12 +322,7 @@ class Program:
         return removed
     
     def _resolve_ind_index(ctx: VMContext, target: str) -> int:
-        t = (target or "0").strip().upper()
-        if t in ("X", "Y", "Z", "T"):
-            return int(getattr(ctx.stack, t, 0))
-        if t == "L":
-            return int(getattr(ctx.stack, "lastx", 0))
-        return int(ctx.registers.get(int(t), 0))
+        return _resolve_ind_index(ctx, target)
 
     # --- Inspección -----------------------------------------------------
     @property
@@ -480,8 +475,7 @@ class Program:
 
             # v1.4.3: ST- IND nn (resta indirecta)
             elif instr.op is Op.STO_SUB_IND:
-                n = int(instr.arg or 0)
-                idx = int(ctx.registers.get(n, 0))
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
 
             elif instr.op is Op.STO_ADD_IND:
@@ -700,18 +694,15 @@ class Program:
 
             # --- Registros indirectos -------------------------------
             elif instr.op is Op.RCL_IND:
-                n = int(instr.arg or 0)
-                idx = int(ctx.registers.get(n, 0))
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
                 ctx.stack.push(ctx.registers.get(idx, 0.0))
 
             elif instr.op is Op.STO_IND:
-                n = int(instr.arg or 0)
-                idx = int(ctx.registers.get(n, 0))
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
                 ctx.registers[idx] = ctx.stack.X
 
             elif instr.op is Op.ASTO_IND:
-                n = int(instr.arg or 0)
-                idx = int(ctx.registers.get(n, 0))
+                idx = _resolve_ind_index(ctx, instr.arg or "0")
                 ctx.registers[idx] = ctx.alpha_buffer
                 ctx.alpha_buffer = ""
 
@@ -728,10 +719,6 @@ class Program:
                 ctx.registers[idx] = ctx.alpha_buffer
                 ctx.alpha_buffer = ""
 
-            elif instr.op is Op.STO_SUB_IND:
-                n = int(instr.arg or 0)
-                idx = int(ctx.registers.get(n, 0))
-                ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
 
             # v1.4.2: ARCL IND X (usa stack.X como índice)
 ##            elif instr.op is Op.ARCL_IND_X:
