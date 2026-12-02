@@ -1641,6 +1641,7 @@ class MainWindow(QMainWindow):
          display_mode=self.display_mode,
          fix_digits=self.fix_digits,
          comma_radix=self.flags_numeric.get(28, False),
+         digit_grouping=self.flags_numeric.get(29, False),
          width=self.DISPLAY_WIDTH,
      )
     # =====================================================

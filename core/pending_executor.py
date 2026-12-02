@@ -168,7 +168,7 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         win.rcl(digit)
     elif op == "SF":
         win.flags_numeric[digit] = True
-        if digit == 28:
+        if digit in (28, 29):
             win.refresh()
         if digit == 42:
             win.flags_numeric[43] = False
@@ -182,6 +182,8 @@ def execute_pending_op(win, op: str, digit: int) -> None:
             win.refresh_annunciators()
     elif op == "CF":
         win.flags_numeric[digit] = False
+        if digit in (28, 29):
+            win.refresh()
         if digit in (42, 43):
             win._sync_angle_from_flags()
         if 0 <= digit <= 10:

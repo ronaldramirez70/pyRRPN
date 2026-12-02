@@ -84,6 +84,7 @@ def format_hp41_number(
     display_mode: str = "FIX",
     fix_digits: int = 4,
     comma_radix: bool = False,
+    digit_grouping: bool = False,
     width: int = DISPLAY_WIDTH,
 ) -> str:
     """Formatea un número (o string) según el modo de display HP-41C."""
@@ -101,7 +102,8 @@ def format_hp41_number(
             result = format_eng_explicit(x, fix_digits)
         elif abs(x) < 1e9 and (x == 0 or abs(x) >= 1e-9):
             sign = "-" if x < 0 else " "
-            result = f"{sign}{abs(x):.{fix_digits}f}"
+            fmt = f",.{fix_digits}f" if digit_grouping else f".{fix_digits}f"
+            result = f"{sign}{abs(x):{fmt}}"
         else:
             result = format_fix_with_exp(x, fix_digits)
 
