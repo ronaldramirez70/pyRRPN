@@ -1578,6 +1578,13 @@ class MainWindow(QMainWindow):
 ##            else:
 ##                self.registers[digit] = self.registers.get(digit, 0.0) - 1
 ##                self._log(f"DSE {digit:02d}: -1 → {self.registers[digit]}")
+
+        elif op == "GTO_LINE":
+             if self.program is not None:
+                 self.program.pc = min(digit, self.program.size)
+        elif op == "GTO_END":
+             if self.program is not None:
+                 self.program.pc = self.program.size
         elif op == "ISG":
              if self.flag_prgm and self.program is not None:
                  self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))

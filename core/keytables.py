@@ -71,7 +71,7 @@ PRGM_KEYMAP = {
     },
     "tecla32": {"prgm": ("xeq_prgm",)},
     "tecla33": {"prgm": ("sto_lbl_prgm",)},
-    "tecla34": {"prgm": ("rcl_gto_prgm",)},
+    "tecla34": {"prgm": ("rcl_gto_prgm",), "prgm_shift": ("rcl_gto_prgm",)},
     "tecla35": {"prgm": ("sst",), "prgm_shift": ("bst",)},
     "tecla41": {"prgm": ("enter_prgm",)},
     "tecla42": {"prgm": ("isg_prgm",), "prgm_shift": ("isg_prgm",)},
@@ -85,4 +85,5 @@ PRGM_KEYMAP = {
     "tecla81": {"prgm": ("rpn_prgm", "/"), "prgm_shift": ("test_prgm", "X=0")},
     "tecla83": {"prgm_shift": ("op_prgm", "LASTX")},
     "tecla84": {"prgm": ("op_prgm", "STOP"), "prgm_shift": ("op_prgm", "END")},
+    
 }

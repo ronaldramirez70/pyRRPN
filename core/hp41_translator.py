@@ -187,6 +187,21 @@ def _instruction_to_hp41(instr: Instruction) -> str:
         return "%"
     if op is Op.PERCENT_CH:
         return "%CH"
+    if op is Op.STO_ADD_IND:
+         return f"ST+ IND {arg}"
+    if op is Op.STO_MUL_IND:
+        return f"ST* IND {arg}"
+    if op is Op.STO_DIV_IND:
+        return f"ST/ IND {arg}"
+    if op is Op.GTO_IND:
+        return f"GTO IND {arg}"
+    if op is Op.XEQ_IND:
+        return f"XEQ IND {arg}"
+    if op is Op.FLAG_IND:
+        kind, n = (arg or "").split(":", 1)
+        return f"{kind} IND {n}"
+    if op is Op.VIEW_IND:
+        return f"VIEW IND {arg}"
 
     return f"{op.name} {arg or ''}".strip()
 
@@ -320,20 +335,12 @@ def _line_to_instruction(line: str) -> Instruction | None:
     if s_upper.startswith("IND "):
         return Instruction(Op.XEQ, s_upper)
 
-##    # LBL <nombre>  (v1.4.2: quitar comillas de LBL "NAME" → LBL NAME)
-##    if s_upper.startswith("LBL "):
-##        label = s[4:].strip()
-##        if label.startswith('"') and label.endswith('"') and len(label) >= 2:
-##            label = label[1:-1]
-##        return Instruction(Op.LBL, label)
-##
-##    # GTO <label>
-##    if s_upper.startswith("GTO "):
-##        return Instruction(Op.GTO, s[4:].strip())
-##
-##    # XEQ <nombre>
-##    if s_upper.startswith("XEQ "):
-##        return Instruction(Op.XEQ, s[4:].strip())
+    if s_upper.startswith("GTO IND "):
+        return Instruction(Op.GTO_IND, s[8:].strip())
+    if s_upper.startswith("XEQ IND "):
+        return Instruction(Op.XEQ_IND, s[8:].strip())
+    if s_upper.startswith("VIEW IND "):
+        return Instruction(Op.VIEW_IND, s[9:].strip())
 
     # LBL / GTO / XEQ <nombre> (quitar comillas de "NAME" → NAME)
     if s_upper.startswith("LBL "):
@@ -395,7 +402,10 @@ def _line_to_instruction(line: str) -> Instruction | None:
 
     # STO/RCL/ASTO/ISG/DSE/ST+/ST-/ST*/ST/
     for prefix, op in [
-        ("ST- IND ", Op.STO_SUB_IND),   # ← v1.5.3: primero (más específico)
+        ("ST+ IND ", Op.STO_ADD_IND),
+        ("ST- IND ", Op.STO_SUB_IND),
+        ("ST* IND ", Op.STO_MUL_IND),
+        ("ST/ IND ", Op.STO_DIV_IND),
         ("STO IND ", Op.STO_IND), ("RCL IND ", Op.RCL_IND),
         ("ASTO IND ", Op.ASTO_IND), ("ASTO ", Op.ASTO),
         ("STO ", Op.STO), ("RCL ", Op.RCL),
@@ -405,20 +415,28 @@ def _line_to_instruction(line: str) -> Instruction | None:
     ]:
         if s_upper.startswith(prefix):
             return Instruction(op, s[len(prefix):].strip())
-
-    # FS?C y FC?C (variantes "clear" que siempre borran el flag)
-    if s_upper.startswith("FS?C "):
-        return Instruction(Op.FLAG, f"FS?C:{s[5:].strip()}")
-    if s_upper.startswith("FC?C "):
-        return Instruction(Op.FLAG, f"FC?C:{s[5:].strip()}")
     # SF/CF/FS?/FC?
     for prefix, kind in [
-        ("SF ", "SF"), ("CF ", "CF"),
-        ("FS? ", "FS?"), ("FC? ", "FC?"),
-    ]:
+     ("FS?C IND ", "FS?C"), ("FC?C IND ", "FC?C"),
+     ("SF IND ", "SF"), ("CF IND ", "CF"),
+     ("FS? IND ", "FS?"), ("FC? IND ", "FC?"),
+     ]:
+         if s_upper.startswith(prefix):
+             return Instruction(Op.FLAG_IND, f"{kind}:{s[len(prefix):].strip()}")
+
+    if s_upper.startswith("FS?C "):
+         return Instruction(Op.FLAG, f"FS?C:{s[5:].strip()}")
+    if s_upper.startswith("FC?C "):
+         return Instruction(Op.FLAG, f"FC?C:{s[5:].strip()}")
+
+    for prefix, kind in [
+         ("SF ", "SF"), ("CF ", "CF"),
+         ("FS? ", "FS?"), ("FC? ", "FC?"),
+     ]:
         if s_upper.startswith(prefix):
-            n = s[len(prefix):].strip()
-            return Instruction(Op.FLAG, f"{kind}:{n}")
+             n = s[len(prefix):].strip()
+             return Instruction(Op.FLAG, f"{kind}:{n}")
+   
 
     # Alpha "texto"
     if s.startswith('"') and s.endswith('"'):
@@ -580,6 +598,7 @@ def _line_to_instruction(line: str) -> Instruction | None:
         return Instruction(Op.PERCENT)
     if s_upper == "%CH":
         return Instruction(Op.PERCENT_CH)
+    
 
     raise ValueError(f"unknown instruction: {s}")
 
