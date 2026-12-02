@@ -458,6 +458,7 @@ class PyMATH(PyModule):
     def stat(self):
         import statistics
         vals = [self.w.registers.get(i, 0) for i in range(10) if self.w.registers.get(i, 0) != 0]
+        self.w.stack.lastx = self.w.stack.X
         if not vals:
             self.w.stack.X = float("nan")
         else:
@@ -471,6 +472,7 @@ class PyMATH(PyModule):
     def triang(self):
         a = self.w.stack.Y
         b = self.w.stack.X
+        self.w.stack.lastx = self.w.stack.X
         self.w.stack.X = math.sqrt(a*a + b*b)
         self.w.refresh()
 
@@ -482,6 +484,7 @@ class PyMATH(PyModule):
         re = self.w.stack.Y
         im = self.w.stack.X
         z = complex(re, im)
+        self.w.stack.lastx = self.w.stack.X
         self.w.stack.X = abs(z)
         self.w.refresh()
 
@@ -494,6 +497,7 @@ class PyMATH(PyModule):
             from scipy import integrate
         except ImportError:
             print("scipy no instalado")
+            self.w.stack.lastx = self.w.stack.X
             self.w.stack.X = float("nan")
             self.w.refresh()
             return
@@ -506,6 +510,7 @@ class PyMATH(PyModule):
             import sympy as sp
         except ImportError:
             print("sympy no instalado")
+            self.w.stack.lastx = self.w.stack.X
             self.w.stack.X = float("nan")
             self.w.refresh()
             return
