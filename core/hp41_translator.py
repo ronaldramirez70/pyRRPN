@@ -202,6 +202,8 @@ def _instruction_to_hp41(instr: Instruction) -> str:
         return f"{kind} IND {n}"
     if op is Op.VIEW_IND:
         return f"VIEW IND {arg}"
+    if op is Op.ARCL_IND:
+         return f"ARCL IND {arg}"
 
     return f"{op.name} {arg or ''}".strip()
 
@@ -341,6 +343,8 @@ def _line_to_instruction(line: str) -> Instruction | None:
         return Instruction(Op.XEQ_IND, s[8:].strip())
     if s_upper.startswith("VIEW IND "):
         return Instruction(Op.VIEW_IND, s[9:].strip())
+    if s_upper.startswith("ARCL IND "):
+         return Instruction(Op.ARCL_IND, s[9:].strip())
 
     # LBL / GTO / XEQ <nombre> (quitar comillas de "NAME" → NAME)
     if s_upper.startswith("LBL "):
