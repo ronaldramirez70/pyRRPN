@@ -703,10 +703,26 @@ class MainWindow(QMainWindow):
     # =====================================================
     # P-R / R-P
     # =====================================================
+##    def p2r(self):
+##        self._ensure_not_typing()
+##        r = self.stack.Y
+##        theta = self.stack.X
+##        self.stack.Y = r * math.cos(theta)
+##        self.stack.X = r * math.sin(theta)
+##        self.refresh()
+##
+##    def r2p(self):
+##        self._ensure_not_typing()
+##        x = self.stack.Y
+##        y = self.stack.X
+##        self.stack.Y = math.sqrt(x*x + y*y)
+##        self.stack.X = math.atan2(y, x)
+##        self.refresh()
+
     def p2r(self):
         self._ensure_not_typing()
         r = self.stack.Y
-        theta = self.stack.X
+        theta = self.to_radians(self.stack.X)
         self.stack.Y = r * math.cos(theta)
         self.stack.X = r * math.sin(theta)
         self.refresh()
@@ -715,8 +731,13 @@ class MainWindow(QMainWindow):
         self._ensure_not_typing()
         x = self.stack.Y
         y = self.stack.X
-        self.stack.Y = math.sqrt(x*x + y*y)
-        self.stack.X = math.atan2(y, x)
+        self.stack.Y = math.sqrt(x * x + y * y)
+        ang = math.atan2(y, x)
+        if self.angle_mode == "DEG":
+            ang = math.degrees(ang)
+        elif self.angle_mode == "GRAD":
+            ang = ang * 200.0 / math.pi
+        self.stack.X = ang
         self.refresh()
 
     # =====================================================
@@ -1566,19 +1587,6 @@ class MainWindow(QMainWindow):
                 idx = int(self.registers.get(digit, 0))
                 self.registers[idx] = self.entry
                 self._clear_entry()
-##        elif op == "ISG":
-##            if self.flag_prgm and self.program is not None:
-##                self.program.insert_after_pc(Instruction(Op.ISG, f"{digit:02d}"))
-##            else:
-##                self.registers[digit] = self.registers.get(digit, 0.0) + 1
-##                self._log(f"ISG {digit:02d}: +1 → {self.registers[digit]}")
-##        elif op == "DSE":
-##            if self.flag_prgm and self.program is not None:
-##                self.program.insert_after_pc(Instruction(Op.DSE, f"{digit:02d}"))
-##            else:
-##                self.registers[digit] = self.registers.get(digit, 0.0) - 1
-##                self._log(f"DSE {digit:02d}: -1 → {self.registers[digit]}")
-
         elif op == "GTO_LINE":
              if self.program is not None:
                  self.program.pc = min(digit, self.program.size)

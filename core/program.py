@@ -239,6 +239,13 @@ def _resolve_ind_index(ctx: VMContext, target: str) -> int:
         return int(getattr(ctx.stack, "lastx", 0))
     return int(ctx.registers.get(int(t), 0))
 
+def _append_vm_alpha(ctx: VMContext, text: str, max_len: int = 24) -> None:
+    if not text:
+        return
+    space = max_len - len(ctx.alpha_buffer)
+    if space > 0:
+        ctx.alpha_buffer += text[:space]
+
 
 # ---------------------------------------------------------------------------
 # Program
@@ -502,7 +509,7 @@ class Program:
             elif instr.op is Op.ARCL_IND:
                  idx = _resolve_ind_index(ctx, instr.arg or "0")
                  val = ctx.registers.get(idx, 0.0)
-                 ctx.alpha_buffer += str(val)
+                 _append_vm_alpha(ctx, str(val))
                      
             # --- Registros directos ----------------------------------
             elif instr.op is Op.FLAG_IND:
@@ -571,11 +578,12 @@ class Program:
                     raise ValueError(f"unknown FLAG kind: {kind}")
 
             # --- ALPHA ----------------------------------------------
+            
             elif instr.op is Op.ALPHA:
-                ctx.alpha_buffer = instr.arg or ""
+             ctx.alpha_buffer = (instr.arg or "")[:24]
 
             elif instr.op is Op.ALPHA_APPEND:
-                ctx.alpha_buffer += instr.arg or ""
+                 _append_vm_alpha(ctx, instr.arg or "")
 
             elif instr.op is Op.CLA:
                 ctx.alpha_buffer = ""
@@ -712,23 +720,23 @@ class Program:
 
             # v1.4.2: ARCL IND X (usa stack.X como índice)
             elif instr.op is Op.ARCL_IND_X:
-                x_val = ctx.stack.X
-                try:
-                    idx = int(x_val) if not isinstance(x_val, str) else int(x_val)
-                except (TypeError, ValueError):
-                    idx = 0
-                value = ctx.registers.get(idx, "")
-                ctx.alpha_buffer += str(value)
+                 x_val = ctx.stack.X
+                 try:
+                     idx = int(x_val) if not isinstance(x_val, str) else int(x_val)
+                 except (TypeError, ValueError):
+                     idx = 0
+                 value = ctx.registers.get(idx, "")
+                 _append_vm_alpha(ctx, str(value))
 
             # --- ARCL / VIEW ----------------------------------------
             elif instr.op is Op.ARCL:
-                arg = instr.arg or "0"
-                if arg in ("X", "Y", "Z", "T", "L"):
-                    val = ctx.registers.get(arg, 0.0)
-                else:
-                    n = int(arg)
-                    val = ctx.registers.get(n, 0.0)
-                ctx.alpha_buffer += str(val)
+                 arg = instr.arg or "0"
+                 if arg in ("X", "Y", "Z", "T", "L"):
+                     val = ctx.registers.get(arg, 0.0)
+                 else:
+                     n = int(arg)
+                     val = ctx.registers.get(n, 0.0)
+                 _append_vm_alpha(ctx, str(val))
 
             elif instr.op is Op.VIEW:
                 arg = instr.arg or "0"

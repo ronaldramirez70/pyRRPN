@@ -131,6 +131,19 @@ class TestVmHp41Compatibility(unittest.TestCase):
         self.assertEqual(res2.status, "completed")
         self.assertEqual(ctx.stack.X, 42.0)
 
+    def test_vm_alpha_respects_24_char_limit(self):
+        _, ctx, _ = _run(
+            [
+                Instruction(Op.ALPHA, "A" * 20),
+                Instruction(Op.ALPHA_APPEND, "1234567890"),
+                Instruction(Op.ARCL, "01"),
+                Instruction(Op.END),
+            ],
+            registers={1: 99.0},
+        )
+        self.assertEqual(len(ctx.alpha_buffer), 24)
+        self.assertEqual(ctx.alpha_buffer, "A" * 20 + "1234")
+
 
 if __name__ == "__main__":
     unittest.main()
