@@ -265,6 +265,7 @@ def _format_vm_arcl(ctx: VMContext, val: object) -> str:
         display_mode=ctx.display_mode,
         fix_digits=ctx.fix_digits,
         comma_radix=ctx.flags.get(28, False),
+        digit_grouping=ctx.flags.get(29, False),
     ).lstrip()
 
 

@@ -39,6 +39,16 @@ class TestDisplayFormatter(unittest.TestCase):
         self.assertEqual(apply_radix_mark(" 1.25", comma_radix=True), " 1,25")
         self.assertEqual(format_hp41_number(1.25, "FIX", 2, comma_radix=True), " 1,25")
 
+    def test_digit_grouping_flag29(self):
+        self.assertEqual(
+            format_hp41_number(1234.56, "FIX", 2, comma_radix=False, digit_grouping=True),
+            " 1,234.56",
+        )
+        self.assertEqual(
+            format_hp41_number(-123456.78, "FIX", 2, comma_radix=True, digit_grouping=True),
+            "-123.456,78",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
