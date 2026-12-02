@@ -895,21 +895,21 @@ class Program:
 
             elif instr.op is Op.P_R:
                  from core.math_engine import to_radians
-                 r = ctx.stack.Y
-                 theta = to_radians(ctx.stack.X, ctx.angle_mode)
-                 ctx.stack.Y = r * math.cos(theta)
-                 ctx.stack.X = r * math.sin(theta)
+                 theta = to_radians(ctx.stack.Y, ctx.angle_mode)
+                 r = ctx.stack.X
+                 ctx.stack.Y = r * math.sin(theta)
+                 ctx.stack.X = r * math.cos(theta)
 
             elif instr.op is Op.R_P:
-                 x = ctx.stack.Y
-                 y = ctx.stack.X
-                 ctx.stack.Y = math.sqrt(x * x + y * y)
+                 y = ctx.stack.Y
+                 x = ctx.stack.X
                  ang = math.atan2(y, x)
                  if ctx.angle_mode == "DEG":
                      ang = math.degrees(ang)
                  elif ctx.angle_mode == "GRAD":
                      ang = ang * 200.0 / math.pi
-                 ctx.stack.X = ang
+                 ctx.stack.Y = ang
+                 ctx.stack.X = math.hypot(x, y)
 
             elif instr.op is Op.D_R:
                 ctx.stack.X = ctx.stack.X * math.pi / 180.0

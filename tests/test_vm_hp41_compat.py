@@ -65,21 +65,21 @@ class TestVmHp41Compatibility(unittest.TestCase):
         self.assertEqual(ctx.stack.X, 42.0)
 
     def test_pr_rp_respect_angle_mode_deg(self):
-        # r=10, theta=30 DEG -> Y = 10*cos(30) = 8.66025, X = 10*sin(30) = 5.0
+        # Y=theta=30 DEG, X=r=10 -> X = 10*cos(30) = 8.660254, Y = 10*sin(30) = 5.0
         _, ctx, _ = _run(
-            [Instruction(Op.PUSH, "10"), Instruction(Op.PUSH, "30"), Instruction(Op.P_R), Instruction(Op.END)],
+            [Instruction(Op.PUSH, "30"), Instruction(Op.PUSH, "10"), Instruction(Op.P_R), Instruction(Op.END)],
             angle_mode="DEG",
         )
-        self.assertAlmostEqual(ctx.stack.X, 5.0, places=5)
-        self.assertAlmostEqual(ctx.stack.Y, 8.660254, places=5)
+        self.assertAlmostEqual(ctx.stack.X, 8.660254, places=5)
+        self.assertAlmostEqual(ctx.stack.Y, 5.0, places=5)
 
-        # Inverso R_P en DEG -> r=10, theta=30
+        # Inverso R_P en DEG: Y=y=5, X=x=8.660254 -> X=r=10, Y=theta=30
         _, ctx, _ = _run(
-            [Instruction(Op.PUSH, "8.6602540378"), Instruction(Op.PUSH, "5"), Instruction(Op.R_P), Instruction(Op.END)],
+            [Instruction(Op.PUSH, "5"), Instruction(Op.PUSH, "8.6602540378"), Instruction(Op.R_P), Instruction(Op.END)],
             angle_mode="DEG",
         )
-        self.assertAlmostEqual(ctx.stack.Y, 10.0, places=5)
-        self.assertAlmostEqual(ctx.stack.X, 30.0, places=5)
+        self.assertAlmostEqual(ctx.stack.X, 10.0, places=5)
+        self.assertAlmostEqual(ctx.stack.Y, 30.0, places=5)
 
     def test_flag25_ignores_one_error_and_clears_itself(self):
         # Con Flag 25 activo, GTO inexistente se ignora, limpia Flag 25 y continúa
