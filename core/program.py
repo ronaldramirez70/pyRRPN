@@ -153,6 +153,7 @@ class Op(Enum):
     XEQ_IND     = auto()
     FLAG_IND    = auto()
     VIEW_IND    = auto()
+    ARCL_IND    = auto()
 
     # Registros de pila (ASTO X/Y)
     ASTO_X = auto()   # ASTO a registros["X"]
@@ -497,6 +498,11 @@ class Program:
                      next_pc = pos
                  else:
                      xeq_dispatch(lbl, ctx)
+
+            elif instr.op is Op.ARCL_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 val = ctx.registers.get(idx, 0.0)
+                 ctx.alpha_buffer += str(val)
                      
             # --- Registros directos ----------------------------------
             elif instr.op is Op.FLAG_IND:

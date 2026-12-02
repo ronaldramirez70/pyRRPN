@@ -125,6 +125,47 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         self.assertEqual(ctx.registers[2], "R=OK12.0")
         self.assertEqual(ctx.alpha_buffer, "")
 
+    def test_standard_pac_style_ind_flag25_and_aview_roundtrip(self):
+        """Programa estilo HP-41C Standard Pac: IND + Flag 25 (error ignore) + AVIEW/Flag 21."""
+        source = """
+        LBL "STDPAC"
+        10
+        STO 01
+        5
+        STO 10
+        3
+        ST+ IND 01
+        SF 25
+        GTO "NO_EXISTE"
+        SF 21
+        CLA
+        "VAL="
+        ARCL IND 01
+        AVIEW
+        END
+        """
+        prog, _ = self._assert_roundtrip_stable(source)
+        shown = []
+        ctx = VMContext(
+            stack=Stack(),
+            registers={},
+            flags={},
+            alpha_buffer="",
+            dispatch=lambda lbl, _c: None,
+            on_display=lambda m: shown.append(m),
+        )
+        res = prog.run(ctx)
+        # Flag 21 activo pausa en AVIEW antes de END
+        self.assertEqual(res.status, "halted")
+        self.assertFalse(ctx.flags[25])
+        self.assertAlmostEqual(ctx.registers[10], 8.0)
+        self.assertEqual(shown, ["AVIEW: VAL=8.0"])
+
+        # Reanudar completa el programa en END
+        prog._halted = False
+        res2 = prog.run(ctx)
+        self.assertEqual(res2.status, "completed")
+
 
 if __name__ == "__main__":
     unittest.main()
