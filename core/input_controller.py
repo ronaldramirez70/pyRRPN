@@ -25,7 +25,7 @@ _PENDING_DIGIT_MAP = {
 _IND_CAPABLE_PENDING = {
     "STO", "RCL", "SF", "CF", "FS?", "FS?C", "FC?", "FC?C",
     "GTO", "XEQ", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
-    "FIX", "SCI", "ENG", "ISG", "DSE", "TONE", "SREG", "X<>",
+    "FIX", "SCI", "ENG", "ISG", "DSE", "TONE", "SREG", "X<>", "CATALOG",
 }
 
 _STACK_REG_KEY_MAP = {
@@ -43,6 +43,14 @@ _STACK_CAPABLE_PENDING = {
 _DISPLAY_HOLD_PENDING = {
     "VIEW", "VIEW IND", "ARCL", "ARCL IND", "SREG", "SREG IND",
     "FS?", "FS? IND", "FC?", "FC? IND", "FS?C", "FS?C IND", "FC?C", "FC?C IND",
+    "CATALOG", "CATALOG IND",
+}
+
+_STO_ARITH_MAP = {
+    "tecla61": "ST+",
+    "tecla51": "ST-",
+    "tecla71": "ST*",
+    "tecla81": "ST/",
 }
 
 
@@ -292,6 +300,16 @@ class InputController:
                self.state.pending = f"{self.state.pending} IND"
                self.state.pending_required = 2
                return [SetDisplay(f"{self.state.pending} _ _")]
+        if (
+            self.state.pending == "STO"
+            and not self.state.flag_alpha
+            and not self.state.pending_digits
+            and not self.state.entry
+            and key_id in _STO_ARITH_MAP
+        ):
+            self.state.pending = _STO_ARITH_MAP[key_id]
+            self.state.pending_required = 2
+            return [SetDisplay(f"{self.state.pending} _ _")]
         if self.state.pending == "XEQ":
             if key_id == "tecla41" and not self.state.flag_alpha:
                 return [ExecuteXeq()]

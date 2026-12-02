@@ -124,7 +124,7 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         "VIEW IND", "ARCL IND", "ASTO IND",
         "SF IND", "CF IND", "FS? IND", "FS?C IND", "FC? IND", "FC?C IND",
         "FIX IND", "SCI IND", "ENG IND", "ISG IND", "DSE IND",
-        "TONE IND", "SREG IND", "X<> IND",
+        "TONE IND", "SREG IND", "X<> IND", "CATALOG IND",
     ):
         digit = _resolve_ind_reg(win, digit)
         op = op[:-4]
