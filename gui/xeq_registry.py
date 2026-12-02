@@ -66,7 +66,6 @@ def build_xeq_registry(win):
         "Σ +":    win._stats_add,
         "Σ -":    win._stats_sub,
         "CLΣ":    win._stats_clear,
-        "CLΣ ":   win._stats_clear,
         "MEAN":   win._stats_mean_x,
         "MEAN X": win._stats_mean_x,
         "MEAN Y": win._stats_mean_y,
