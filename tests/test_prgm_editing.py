@@ -113,6 +113,39 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         ]
         self.assertEqual(self.w.program._instructions, expected)
 
+    def test_record_ind_aview_and_tone_from_keyboard(self):
+         self.w.press_key("teclaprgm")
+
+         # STO IND 05 -> SHIFT + .? No: tecla33 (STO), tecla31 (SHIFT -> IND), 0, 5
+         self.w.press_key("tecla33")   # STO
+         self.w.press_key("tecla31")   # SHIFT -> STO IND
+         self.assertEqual(self.w.pending, "STO IND")
+         self.w.press_key("tecla82")   # 0
+         self.w.press_key("tecla63")   # 5
+
+         # XEQ IND 10
+         self.w.press_key("tecla32")   # XEQ
+         self.w.press_key("tecla31")   # SHIFT -> XEQ IND
+         self.assertEqual(self.w.pending, "XEQ IND")
+         self.w.press_key("tecla72")   # 1
+         self.w.press_key("tecla82")   # 0
+
+         # XEQ AVIEW -> Op.AVIEW
+         self.w.entry = "AVIEW"
+         self.w.execute_xeq()
+
+         # XEQ TONE 7 -> Op.XEQ "TONE 07"
+         self.w.xeq_tone()
+         self.w.press_key("tecla52")   # 7
+
+         expected = [
+             Instruction(Op.STO_IND, "05"),
+             Instruction(Op.XEQ_IND, "10"),
+             Instruction(Op.AVIEW),
+             Instruction(Op.XEQ, "TONE 07"),
+         ]
+         self.assertEqual(self.w.program._instructions, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

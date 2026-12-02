@@ -22,6 +22,11 @@ _PENDING_DIGIT_MAP = {
     "tecla82": "0",
 }
 
+_IND_CAPABLE_PENDING = {
+    "STO", "RCL", "SF", "CF", "FS?", "FC?", "FC?C",
+    "GTO", "XEQ", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
+}
+
 
 @dataclass
 class InputState:
@@ -259,7 +264,16 @@ class InputController:
         """Maneja estados pending (XEQ _, LBL->ALPHA, dígitos). Devuelve None si no hay pending."""
         if self.state.pending is None:
             return None
-
+        if (
+               key_id == "tecla31"
+               and not self.state.flag_alpha
+               and not self.state.pending_digits
+               and not self.state.entry
+               and self.state.pending in _IND_CAPABLE_PENDING
+           ):
+               self.state.pending = f"{self.state.pending} IND"
+               self.state.pending_required = 2
+               return [SetDisplay(f"{self.state.pending} _ _")]
         if self.state.pending == "XEQ":
             if key_id == "tecla41" and not self.state.flag_alpha:
                 return [ExecuteXeq()]

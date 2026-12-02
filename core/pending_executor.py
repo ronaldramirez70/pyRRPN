@@ -22,6 +22,14 @@ _PRGM_ARG_OP_MAP = {
     "DSE": Op.DSE,
     "RCL IND": Op.RCL_IND,
     "STO IND": Op.STO_IND,
+    "GTO IND": Op.GTO_IND,
+    "XEQ IND": Op.XEQ_IND,
+    "ST+ IND": Op.STO_ADD_IND,
+    "ST- IND": Op.STO_SUB_IND,
+    "ST* IND": Op.STO_MUL_IND,
+    "ST/ IND": Op.STO_DIV_IND,
+    "VIEW IND": Op.VIEW_IND,
+    "ARCL IND": Op.ARCL_IND,
 }
 
 _PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FC?", "FC?C"}
@@ -35,6 +43,12 @@ def build_prgm_pending_instruction(op: str, digit: int) -> Optional[Instruction]
         return Instruction(Op.FLAG, f"{op}:{digit:02d}")
     if op == "RTN":
         return Instruction(Op.RTN)
+    if op.endswith(" IND"):
+        base = op[:-4]
+        if base in _PRGM_FLAG_OPS:
+            return Instruction(Op.FLAG_IND, f"{base}:{digit:02d}")
+    if op == "TONE":
+        return Instruction(Op.XEQ, f"TONE {digit:02d}")
     return None
 
 
