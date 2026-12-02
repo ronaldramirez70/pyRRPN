@@ -146,6 +146,13 @@ class Op(Enum):
     STO_IND_X   = auto()
     ASTO_IND_X  = auto()
     STO_SUB_IND = auto()   # v1.4.3: ST- IND nn (resta indirecta)
+    STO_ADD_IND = auto()
+    STO_MUL_IND = auto()
+    STO_DIV_IND = auto()
+    GTO_IND     = auto()
+    XEQ_IND     = auto()
+    FLAG_IND    = auto()
+    VIEW_IND    = auto()
 
     # Registros de pila (ASTO X/Y)
     ASTO_X = auto()   # ASTO a registros["X"]
@@ -223,6 +230,14 @@ def step_isg_dse(val: float, is_isg: bool) -> tuple[float, bool]:
     should_skip = (new_int > limit) if is_isg else (new_int < limit)
     return new_val, should_skip
 
+def _resolve_ind_index(ctx: VMContext, target: str) -> int:
+    t = (target or "0").strip().upper()
+    if t in ("X", "Y", "Z", "T"):
+        return int(getattr(ctx.stack, t, 0))
+    if t == "L":
+        return int(getattr(ctx.stack, "lastx", 0))
+    return int(ctx.registers.get(int(t), 0))
+
 
 # ---------------------------------------------------------------------------
 # Program
@@ -282,6 +297,14 @@ class Program:
         elif self._pc > 0:
             self._pc -= 1
         return removed
+    
+    def _resolve_ind_index(ctx: VMContext, target: str) -> int:
+        t = (target or "0").strip().upper()
+        if t in ("X", "Y", "Z", "T"):
+            return int(getattr(ctx.stack, t, 0))
+        if t == "L":
+            return int(getattr(ctx.stack, "lastx", 0))
+        return int(ctx.registers.get(int(t), 0))
 
     # --- Inspección -----------------------------------------------------
     @property
@@ -437,6 +460,80 @@ class Program:
                 n = int(instr.arg or 0)
                 idx = int(ctx.registers.get(n, 0))
                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) - ctx.stack.X
+
+            elif instr.op is Op.STO_ADD_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) + ctx.stack.X
+
+            elif instr.op is Op.STO_MUL_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 ctx.registers[idx] = ctx.registers.get(idx, 0.0) * ctx.stack.X
+
+            elif instr.op is Op.STO_DIV_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 if ctx.stack.X == 0:
+                     ctx.registers[idx] = float("nan")
+                 else:
+                     ctx.registers[idx] = ctx.registers.get(idx, 0.0) / ctx.stack.X
+
+            elif instr.op is Op.GTO_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 pos = self.find_label(f"{idx:02d}")
+                 if pos is None:
+                     pos = self.find_label(str(idx))
+                 if pos is None:
+                     raise ValueError(f"label not found: IND -> {idx:02d}")
+                 next_pc = pos
+
+            elif instr.op is Op.XEQ_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 lbl = f"{idx:02d}"
+                 pos = self.find_label(lbl)
+                 if pos is None:
+                     lbl = str(idx)
+                     pos = self.find_label(lbl)
+                 if pos is not None:
+                     self._call_stack.append(next_pc)
+                     next_pc = pos
+                 else:
+                     xeq_dispatch(lbl, ctx)
+                     
+            # --- Registros directos ----------------------------------
+            elif instr.op is Op.FLAG_IND:
+                 flag_arg = instr.arg or ""
+                 if ":" not in flag_arg:
+                     raise ValueError(f"invalid FLAG_IND arg: {flag_arg}")
+                 kind, target = flag_arg.split(":", 1)
+                 n = _resolve_ind_index(ctx, target)
+                 if kind == "SF":
+                     ctx.flags[n] = True
+                 elif kind == "CF":
+                     ctx.flags[n] = False
+                 elif kind == "FS?":
+                     if not ctx.flags.get(n, False):
+                         next_pc = self._pc + 2
+                 elif kind == "FS?C":
+                     if ctx.flags.get(n, False):
+                         next_pc = self._pc + 2
+                     ctx.flags[n] = False
+                 elif kind == "FC?":
+                     if ctx.flags.get(n, False):
+                         next_pc = self._pc + 2
+                 elif kind == "FC?C":
+                     if ctx.flags.get(n, False):
+                         next_pc = self._pc + 2
+                     ctx.flags[n] = False
+                 else:
+                     raise ValueError(f"unknown FLAG_IND kind: {kind}")
+
+            elif instr.op is Op.VIEW_IND:
+                 idx = _resolve_ind_index(ctx, instr.arg or "0")
+                 val = ctx.registers.get(idx, 0.0)
+                 msg = f"VIEW {idx:02d} = {val}"
+                 if ctx.on_display:
+                     ctx.on_display(msg)
+                 self._pc = next_pc
+                 return StepResult("ok", message=msg)
 
             # --- Flags ----------------------------------------------
 
@@ -678,13 +775,6 @@ class Program:
             # v1.5.0: funciones HP-41C nativas (Alta prioridad)
             # ============================================================
 
-##            elif instr.op is Op.AVIEW:
-##                msg = ctx.alpha_buffer or "(alpha)"
-##                if ctx.on_display:
-##                    ctx.on_display(f"AVIEW: {msg}")
-##                self._pc = next_pc
-##                return StepResult("ok", message=msg)
-
             elif instr.op is Op.AVIEW:
                 msg = ctx.alpha_buffer or "(alpha)"
                 if ctx.on_display:
@@ -743,8 +833,6 @@ class Program:
                 else:
                     ctx.stack.X = (ctx.stack.X - ctx.stack.Y) / ctx.stack.Y * 100.0
 
-##        except Exception as exc:  # noqa: BLE001
-##            return self._error(str(exc))
         except Exception as exc:  # noqa: BLE001
                if ctx.flags.get(25, False):
                    ctx.flags[25] = False

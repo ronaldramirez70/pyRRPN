@@ -306,6 +306,29 @@ class InputController:
             self.state.flag_alpha = True
             return [SetDisplay("LBL _"), RefreshAnnunciators()]
 
+        if self.state.pending == "GTO" and key_id == "tecla83" and not self.state.pending_digits:
+           self.state.pending = "GTO_DOT"
+           self.state.pending_required = 3
+           return [SetDisplay("GTO . _ _ _")]
+
+        if self.state.pending == "GTO_DOT":
+           if key_id == "tecla83" and not self.state.pending_digits:
+               self.state.pending = None
+               self.state.pending_digits = ""
+               return [ExecutePendingOp("GTO_END", 0), RefreshDisplay()]
+           if key_id in _PENDING_DIGIT_MAP:
+               self.state.pending_digits += _PENDING_DIGIT_MAP[key_id]
+               if len(self.state.pending_digits) < 3:
+                   rem = "_ " * (3 - len(self.state.pending_digits))
+                   return [SetDisplay(f"GTO . {self.state.pending_digits} {rem}")]
+               line = int(self.state.pending_digits)
+               self.state.pending = None
+               self.state.pending_digits = ""
+               return [ExecutePendingOp("GTO_LINE", line), RefreshDisplay()]
+           self.state.pending = None
+           self.state.pending_digits = ""
+           return [RefreshDisplay()]
+
         if key_id in _PENDING_DIGIT_MAP:
             self.state.pending_digits += _PENDING_DIGIT_MAP[key_id]
             if len(self.state.pending_digits) < self.state.pending_required:
@@ -588,9 +611,7 @@ class InputController:
         elif kind == "sto_lbl_prgm":
             actions.append(SetPending("STO"))
             opened_pending = True
-        elif kind == "rcl_gto_prgm":
-            actions.append(SetPending("RCL"))
-            opened_pending = True
+        
         elif kind == "delete_prgm":
              if self.state.typing:
                  return self.backspace()
@@ -609,6 +630,9 @@ class InputController:
         elif kind == "rtn_prgm":
              if was_shift and has_program:
                  actions.append(RecordInstruction(Instruction(Op.RTN)))
+        elif kind == "rcl_gto_prgm":
+           actions.append(SetPending("GTO" if was_shift else "RCL"))
+           opened_pending = True
 
         if key_id != "tecla35" and not opened_pending:
             actions.append(RefreshDisplay())
