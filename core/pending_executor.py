@@ -35,25 +35,52 @@ _PRGM_ARG_OP_MAP = {
 _PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FC?", "FC?C"}
 
 
-def build_prgm_pending_instruction(op: str, digit: int) -> Optional[Instruction]:
-    """Construye la Instruction para grabar `op` con `digit` en modo PRGM."""
+def build_prgm_pending_instruction(op: str, digit) -> Optional[Instruction]:
+    """Construye la Instruction para grabar `op` con `digit` (o registro de pila) en modo PRGM."""
+    arg_str = digit.strip().upper() if isinstance(digit, str) else f"{digit:02d}"
     if op in _PRGM_ARG_OP_MAP:
-        return Instruction(_PRGM_ARG_OP_MAP[op], f"{digit:02d}")
+        return Instruction(_PRGM_ARG_OP_MAP[op], arg_str)
     if op in _PRGM_FLAG_OPS:
-        return Instruction(Op.FLAG, f"{op}:{digit:02d}")
+        return Instruction(Op.FLAG, f"{op}:{arg_str}")
     if op == "RTN":
         return Instruction(Op.RTN)
     if op.endswith(" IND"):
         base = op[:-4]
         if base in _PRGM_FLAG_OPS:
-            return Instruction(Op.FLAG_IND, f"{base}:{digit:02d}")
+            return Instruction(Op.FLAG_IND, f"{base}:{arg_str}")
     if op == "TONE":
-        return Instruction(Op.XEQ, f"TONE {digit:02d}")
+        return Instruction(Op.XEQ, f"TONE {arg_str}")
     return None
 
 
-def _resolve_ind_reg(win, digit: int) -> int:
+def _resolve_ind_reg(win, digit) -> int:
+    if isinstance(digit, str):
+        t = digit.strip().upper()
+        if t in ("X", "Y", "Z", "T"):
+            return abs(int(getattr(win.stack, t, 0)))
+        if t == "L":
+            return abs(int(getattr(win.stack, "lastx", 0)))
+        digit = int(t)
     return abs(int(win.registers.get(digit, 0)))
+
+
+def _read_stack_target(win, target: str):
+    t = target.strip().upper()
+    if t in ("X", "Y", "Z", "T"):
+        return getattr(win.stack, t, 0.0)
+    if t == "L":
+        return getattr(win.stack, "lastx", 0.0)
+    return win.registers.get(int(t), 0.0)
+
+
+def _write_stack_target(win, target: str, val) -> None:
+    t = target.strip().upper()
+    if t in ("X", "Y", "Z", "T"):
+        setattr(win.stack, t, val)
+    elif t == "L":
+        win.stack.lastx = val
+    else:
+        win.registers[int(t)] = val
 
 
 def execute_pending_op(win, op: str, digit: int) -> None:
@@ -91,6 +118,34 @@ def execute_pending_op(win, op: str, digit: int) -> None:
     ):
         digit = _resolve_ind_reg(win, digit)
         op = op[:-4]
+
+    if isinstance(digit, str) and not op.endswith(" IND"):
+        if op == "STO":
+            _write_stack_target(win, digit, win.stack.X)
+        elif op == "RCL":
+            win.stack.push(_read_stack_target(win, digit))
+            win.refresh()
+        elif op == "ST+":
+            _write_stack_target(win, digit, _read_stack_target(win, digit) + win.stack.X)
+        elif op == "ST-":
+            _write_stack_target(win, digit, _read_stack_target(win, digit) - win.stack.X)
+        elif op == "ST*":
+            _write_stack_target(win, digit, _read_stack_target(win, digit) * win.stack.X)
+        elif op == "ST/":
+            val = float("nan") if win.stack.X == 0 else _read_stack_target(win, digit) / win.stack.X
+            _write_stack_target(win, digit, val)
+        elif op == "VIEW":
+            val = _read_stack_target(win, digit)
+            win._set_display(win.format_number(val))
+        elif op == "ARCL":
+            val = _read_stack_target(win, digit)
+            formatted = val if isinstance(val, str) else win.format_number(val).lstrip()
+            win.entry += formatted
+            win._set_display(win.entry)
+        elif op == "ASTO":
+            _write_stack_target(win, digit, win.entry)
+            win._clear_entry()
+        return
 
     if op == "STO":
         win.sto(digit)

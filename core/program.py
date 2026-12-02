@@ -443,8 +443,13 @@ class Program:
 
             # --- Registros directos ----------------------------------
             elif instr.op is Op.STO:
-                n = int(instr.arg or 0)
-                ctx.registers[n] = ctx.stack.X
+                arg = (instr.arg or "0").strip().upper()
+                if arg in ("X", "Y", "Z", "T"):
+                    setattr(ctx.stack, arg, ctx.stack.X)
+                elif arg == "L":
+                    ctx.stack.lastx = ctx.stack.X
+                else:
+                    ctx.registers[int(arg)] = ctx.stack.X
 
             elif instr.op is Op.RCL:
                 arg = instr.arg or "0"
@@ -454,24 +459,28 @@ class Program:
                     n = int(arg)
                     ctx.stack.push(ctx.registers.get(n, 0.0))
 
-            elif instr.op is Op.STO_ADD:
-                n = int(instr.arg or 0)
-                ctx.registers[n] = ctx.registers.get(n, 0.0) + ctx.stack.X
-
-            elif instr.op is Op.STO_SUB:
-                n = int(instr.arg or 0)
-                ctx.registers[n] = ctx.registers.get(n, 0.0) - ctx.stack.X
-
-            elif instr.op is Op.STO_MUL:
-                n = int(instr.arg or 0)
-                ctx.registers[n] = ctx.registers.get(n, 0.0) * ctx.stack.X
-
-            elif instr.op is Op.STO_DIV:
-                n = int(instr.arg or 0)
-                if ctx.stack.X == 0:
-                    ctx.registers[n] = float("nan")
+            elif instr.op in (Op.STO_ADD, Op.STO_SUB, Op.STO_MUL, Op.STO_DIV):
+                arg = (instr.arg or "0").strip().upper()
+                if arg in ("X", "Y", "Z", "T"):
+                    cur = getattr(ctx.stack, arg, 0.0)
+                elif arg == "L":
+                    cur = getattr(ctx.stack, "lastx", 0.0)
                 else:
-                    ctx.registers[n] = ctx.registers.get(n, 0.0) / ctx.stack.X
+                    cur = ctx.registers.get(int(arg), 0.0)
+                if instr.op is Op.STO_ADD:
+                    res = cur + ctx.stack.X
+                elif instr.op is Op.STO_SUB:
+                    res = cur - ctx.stack.X
+                elif instr.op is Op.STO_MUL:
+                    res = cur * ctx.stack.X
+                else:
+                    res = float("nan") if ctx.stack.X == 0 else cur / ctx.stack.X
+                if arg in ("X", "Y", "Z", "T"):
+                    setattr(ctx.stack, arg, res)
+                elif arg == "L":
+                    ctx.stack.lastx = res
+                else:
+                    ctx.registers[int(arg)] = res
 
             # v1.4.3: ST- IND nn (resta indirecta)
             elif instr.op is Op.STO_SUB_IND:

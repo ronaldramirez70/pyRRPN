@@ -123,5 +123,43 @@ class TestPendingExecutorIndInteractive(unittest.TestCase):
         self.assertEqual(win.xeq_calls, ["03"])
 
 
+
+
+class TestStackAddressingPending(unittest.TestCase):
+    def test_input_controller_stack_and_ind_stack_sequences(self):
+        from core.input_controller import InputController, ExecutePendingOp, SetDisplay
+
+        ic = InputController()
+        ic.state.pending = "STO"
+        ic.state.pending_required = 2
+        a1 = ic.handle_pending_key("tecla83")  # .
+        self.assertIsInstance(a1[0], SetDisplay)
+        self.assertEqual(a1[0].text, "STO . _")
+        a2 = ic.handle_pending_key("tecla72")  # Z
+        self.assertEqual(a2[0], ExecutePendingOp("STO", "Z"))
+
+        # STO IND . X
+        ic.state.pending = "STO"
+        ic.state.pending_required = 2
+        ic.handle_pending_key("tecla31")       # SHIFT -> STO IND
+        a3 = ic.handle_pending_key("tecla83")  # .
+        self.assertEqual(a3[0].text, "STO IND . _")
+        a4 = ic.handle_pending_key("tecla64")  # X
+        self.assertEqual(a4[0], ExecutePendingOp("STO IND", "X"))
+
+    def test_execute_pending_op_stack_direct_and_ind(self):
+        from core.pending_executor import execute_pending_op
+
+        win = _FakeWin()
+        win.stack.X = 3.0
+        win.stack.Z = 99.0
+        win.stack.lastx = -3.8
+        execute_pending_op(win, "STO", "Z")
+        self.assertEqual(win.stack.Z, 3.0)
+        execute_pending_op(win, "RCL IND", "L")  # |int(-3.8)| = 3 -> R03 = 10.0
+        self.assertEqual(win.stack.X, 10.0)
+        self.assertEqual(build_prgm_pending_instruction("STO IND", "Z"), Instruction(Op.STO_IND, "Z"))
+
+
 if __name__ == "__main__":
     unittest.main()
