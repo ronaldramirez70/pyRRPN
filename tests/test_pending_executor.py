@@ -316,5 +316,23 @@ class TestStoArithAndCatalogInd(unittest.TestCase):
         self.assertEqual(calls, [2])
 
 
+
+
+class TestXeqEmptyEscape(unittest.TestCase):
+    def test_xeq_backspace_on_empty_exits_pending_and_alpha(self):
+        from core.input_controller import InputController, RefreshAnnunciators, RefreshDisplay
+
+        ic = InputController()
+        ic.state.pending = "XEQ"
+        ic.state.flag_alpha = True
+        ic.state.flag_shift = True
+        ic.state.entry = ""
+        actions = ic.handle_pending_key("tecla44")
+        self.assertIsNone(ic.state.pending)
+        self.assertFalse(ic.state.flag_alpha)
+        self.assertFalse(ic.state.flag_shift)
+        self.assertEqual(actions, [RefreshDisplay(), RefreshAnnunciators()])
+
+
 if __name__ == "__main__":
     unittest.main()
