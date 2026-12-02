@@ -147,6 +147,7 @@ def build_xeq_registry(win):
         # Varios
         "BEEP":  win.beep,
         "TONE":  win.xeq_tone,
+        "X<>":   lambda: win.set_pending("X<>"),
         "CLX":   win.clear_x,
         "LASTX": win.lastx,
         "PI":    win.pi_key,

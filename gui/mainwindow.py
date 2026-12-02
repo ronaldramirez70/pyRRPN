@@ -1450,7 +1450,7 @@ class MainWindow(QMainWindow):
         self.pending_required = 2 if op in (
             "STO", "RCL", "SF", "CF", "FS?", "FC?", "FC?C", "LBL", "GTO",
             "ST+", "ST-", "ST*", "ST/", "ARCL", "VIEW", "ASTO",
-            "ISG", "DSE", "RCL IND", "STO IND", "ASTO IND",
+            "ISG", "DSE", "RCL IND", "STO IND", "ASTO IND", "X<>",
             "SREG",   # Fase 21: SREG n (base del bloque Σ)
         ) else 1
         if op == "XEQ":

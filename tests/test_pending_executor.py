@@ -161,5 +161,67 @@ class TestStackAddressingPending(unittest.TestCase):
         self.assertEqual(build_prgm_pending_instruction("STO IND", "Z"), Instruction(Op.STO_IND, "Z"))
 
 
+
+
+class TestRemainingIndOpcodes(unittest.TestCase):
+    def test_prgm_build_and_hp41_roundtrip(self):
+        from core.hp41_translator import _instruction_to_hp41, _line_to_instruction
+
+        cases = [
+            ("FIX IND", 2, Op.FIX_IND, "02", "FIX IND 02"),
+            ("SCI IND", "X", Op.SCI_IND, "X", "SCI IND X"),
+            ("ENG IND", 3, Op.ENG_IND, "03", "ENG IND 03"),
+            ("ISG IND", 1, Op.ISG_IND, "01", "ISG IND 01"),
+            ("DSE IND", 4, Op.DSE_IND, "04", "DSE IND 04"),
+            ("TONE IND", 5, Op.TONE_IND, "05", "TONE IND 05"),
+            ("SREG IND", 6, Op.SREG_IND, "06", "SREG IND 06"),
+            ("X<> IND", 7, Op.X_SWAP_IND, "07", "X<> IND 07"),
+        ]
+        for op_name, arg, expected_op, expected_arg, hp41_txt in cases:
+            instr = build_prgm_pending_instruction(op_name, arg)
+            self.assertEqual(instr, Instruction(expected_op, expected_arg))
+            self.assertEqual(_instruction_to_hp41(instr), hp41_txt)
+            self.assertEqual(_line_to_instruction(hp41_txt), instr)
+
+    def test_vm_and_interactive_remaining_ind(self):
+        from core.pending_executor import execute_pending_op
+        from core.program import Program, VMContext
+        from core.stack import Stack
+
+        xeq_calls = []
+        ctx = VMContext(
+            stack=Stack(),
+            registers={1: -2.9, 2: 1.00301, 5: 7.0, 9: 42.0},
+            flags={},
+            alpha_buffer="",
+            dispatch=lambda lbl, _c: xeq_calls.append(lbl),
+        )
+        ctx.stack.X = 11.0
+        prog = Program()
+        for ins in (
+            Instruction(Op.FIX_IND, "1"),
+            Instruction(Op.ISG_IND, "1"),
+            Instruction(Op.TONE_IND, "5"),
+            Instruction(Op.X_SWAP_IND, "5"),
+        ):
+            prog.append(ins)
+        prog.run(ctx)
+        self.assertEqual(ctx.display_mode, "FIX")
+        self.assertEqual(ctx.fix_digits, 2)
+        self.assertEqual(xeq_calls, ["TONE 07"])
+        self.assertEqual(ctx.stack.X, 0.0)
+        self.assertEqual(ctx.registers[7], 11.0)
+
+        win = _FakeWin()
+        win.registers[1] = 3
+        win.registers[3] = 25.0
+        win.stack.X = 99.0
+        execute_pending_op(win, "FIX IND", 1)
+        self.assertEqual((win.display_mode, win.fix_digits), ("FIX", 3))
+        execute_pending_op(win, "X<> IND", 1)
+        self.assertEqual(win.stack.X, 25.0)
+        self.assertEqual(win.registers[3], 99.0)
+
+
 if __name__ == "__main__":
     unittest.main()

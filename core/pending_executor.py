@@ -30,6 +30,14 @@ _PRGM_ARG_OP_MAP = {
     "ST/ IND": Op.STO_DIV_IND,
     "VIEW IND": Op.VIEW_IND,
     "ARCL IND": Op.ARCL_IND,
+    "ISG IND": Op.ISG_IND,
+    "DSE IND": Op.DSE_IND,
+    "FIX IND": Op.FIX_IND,
+    "SCI IND": Op.SCI_IND,
+    "ENG IND": Op.ENG_IND,
+    "TONE IND": Op.TONE_IND,
+    "SREG IND": Op.SREG_IND,
+    "X<> IND": Op.X_SWAP_IND,
 }
 
 _PRGM_FLAG_OPS = {"SF", "CF", "FS?", "FC?", "FC?C"}
@@ -115,6 +123,8 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         "ST+ IND", "ST- IND", "ST* IND", "ST/ IND",
         "VIEW IND", "ARCL IND", "ASTO IND",
         "SF IND", "CF IND", "FS? IND", "FC? IND", "FC?C IND",
+        "FIX IND", "SCI IND", "ENG IND", "ISG IND", "DSE IND",
+        "TONE IND", "SREG IND", "X<> IND",
     ):
         digit = _resolve_ind_reg(win, digit)
         op = op[:-4]
@@ -145,6 +155,11 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         elif op == "ASTO":
             _write_stack_target(win, digit, win.entry)
             win._clear_entry()
+        elif op == "X<>":
+            old_x = win.stack.X
+            win.stack.X = _read_stack_target(win, digit)
+            _write_stack_target(win, digit, old_x)
+            win.refresh()
         return
 
     if op == "STO":
@@ -192,7 +207,7 @@ def execute_pending_op(win, op: str, digit: int) -> None:
             fn()
     elif op in ("FIX", "SCI", "ENG"):
         win.display_mode = op
-        win.fix_digits = digit
+        win.fix_digits = max(0, min(9, digit))
     elif op == "ST+":
         win.registers[digit] = win.registers.get(digit, 0.0) + win.stack.X
     elif op == "ST-":
@@ -240,6 +255,15 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         win.stats.set_base(digit)
         win._set_display(f"SREG {digit:02d}")
         win._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
+    elif op == "TONE":
+        if hasattr(win, "beep"):
+            win.beep()
+        win._log(f"TONE {digit:02d}")
+    elif op == "X<>":
+        old_x = win.stack.X
+        win.stack.X = win.registers.get(digit, 0.0)
+        win.registers[digit] = old_x
+        win.refresh()
     elif op == "GTO_LINE":
         if win.program is not None:
             win.program.pc = min(digit, win.program.size)
