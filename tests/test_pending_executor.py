@@ -261,5 +261,60 @@ class TestFlagInteractiveYesNoAndAnnunciators(unittest.TestCase):
         self.assertEqual(win.last_display, "YES")
 
 
+
+
+class TestStoArithAndCatalogInd(unittest.TestCase):
+    def test_sto_arith_keyboard_and_catalog_ind(self):
+        from core.input_controller import (
+            ExecutePendingOp,
+            InputController,
+            RefreshAnnunciators,
+            RefreshDisplay,
+            SetDisplay,
+        )
+        from core.pending_executor import execute_pending_op
+
+        ic = InputController()
+        # STO + 0 2 -> ST+ 02
+        ic.state.pending = "STO"
+        ic.state.pending_required = 2
+        a1 = ic.handle_pending_key("tecla61")  # +
+        self.assertEqual(a1, [SetDisplay("ST+ _ _")])
+        ic.handle_pending_key("tecla82")       # 0
+        a2 = ic.handle_pending_key("tecla73")  # 2
+        self.assertEqual(a2, [ExecutePendingOp("ST+", 2), RefreshDisplay()])
+
+        # STO - SHIFT 0 3 -> ST- IND 03
+        ic.state.pending = "STO"
+        ic.state.pending_required = 2
+        ic.handle_pending_key("tecla51")       # -
+        a3 = ic.handle_pending_key("tecla31")  # SHIFT -> ST- IND
+        self.assertEqual(a3, [SetDisplay("ST- IND _ _")])
+        ic.handle_pending_key("tecla82")       # 0
+        a4 = ic.handle_pending_key("tecla74")  # 3
+        self.assertEqual(a4, [ExecutePendingOp("ST- IND", 3), RefreshDisplay()])
+
+        # CATALOG SHIFT 0 1 -> CATALOG IND 01
+        ic.state.pending = "CATALOG"
+        ic.state.pending_required = 1
+        a5 = ic.handle_pending_key("tecla31")
+        self.assertEqual(a5, [SetDisplay("CATALOG IND _ _")])
+        ic.handle_pending_key("tecla82")       # 0
+        a6 = ic.handle_pending_key("tecla72")  # 1
+        self.assertEqual(a6, [ExecutePendingOp("CATALOG IND", 1), RefreshAnnunciators()])
+
+        # execute_pending_op("CATALOG IND", 1) con R01 = -2.7 -> catalog_extensions()
+        win = _FakeWin()
+        win.registers[1] = -2.7
+        calls = []
+        win.catalog_programs = lambda: calls.append(1)
+        win.catalog_extensions = lambda: calls.append(2)
+        win.catalog_standard_functions = lambda: calls.append(3)
+        win.catalog_registers = lambda: calls.append(4)
+        win.catalog_flags = lambda: calls.append(5)
+        execute_pending_op(win, "CATALOG IND", 1)
+        self.assertEqual(calls, [2])
+
+
 if __name__ == "__main__":
     unittest.main()
