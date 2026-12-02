@@ -52,6 +52,10 @@ def build_prgm_pending_instruction(op: str, digit: int) -> Optional[Instruction]
     return None
 
 
+def _resolve_ind_reg(win, digit: int) -> int:
+    return abs(int(win.registers.get(digit, 0)))
+
+
 def execute_pending_op(win, op: str, digit: int) -> None:
     """Ejecuta o graba (si PRGM activo) un comando pending de `MainWindow`."""
     if win.flag_prgm and win.program is not None:
@@ -59,6 +63,34 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         if instr is not None:
             win.program.insert_after_pc(instr)
             return
+
+    if op == "GTO IND":
+        if win.program is not None:
+            idx = _resolve_ind_reg(win, digit)
+            pos = win.program.find_label(f"{idx:02d}")
+            if pos is None:
+                pos = win.program.find_label(str(idx))
+            if pos is not None:
+                win.program.pc = pos
+            else:
+                win._log(f"GTO IND {digit:02d}: LBL {idx:02d} no encontrado")
+        return
+    if op == "XEQ IND":
+        idx = _resolve_ind_reg(win, digit)
+        lbl = f"{idx:02d}"
+        if win.program is not None and win.program.find_label(lbl) is None:
+            alt = str(idx)
+            if win.program.find_label(alt) is not None:
+                lbl = alt
+        win._execute_xeq_label(lbl)
+        return
+    if op in (
+        "ST+ IND", "ST- IND", "ST* IND", "ST/ IND",
+        "VIEW IND", "ARCL IND", "ASTO IND",
+        "SF IND", "CF IND", "FS? IND", "FC? IND", "FC?C IND",
+    ):
+        digit = _resolve_ind_reg(win, digit)
+        op = op[:-4]
 
     if op == "STO":
         win.sto(digit)
@@ -126,21 +158,11 @@ def execute_pending_op(win, op: str, digit: int) -> None:
           formatted = value if isinstance(value, str) else win.format_number(value).lstrip()
           win.entry += formatted
           win._set_display(win.entry)
-    elif op == "ARCL IND":
-        idx = int(win.registers.get(digit, 0))
-        value = win.registers.get(idx, 0.0)
-        formatted = value if isinstance(value, str) else win.format_number(value).lstrip()
-        win.entry += formatted
-        win._set_display(win.entry)
     elif op == "VIEW":
         value = win.registers.get(digit, 0.0)
         win._set_display(win.format_number(value))
     elif op == "ASTO":
         win.registers[digit] = win.entry
-        win._clear_entry()
-    elif op == "ASTO IND":
-        idx = int(win.registers.get(digit, 0))
-        win.registers[idx] = win.entry
         win._clear_entry()
     elif op == "ISG":
         new_val, _ = step_isg_dse(win.registers.get(digit, 0.0), is_isg=True)
@@ -153,11 +175,11 @@ def execute_pending_op(win, op: str, digit: int) -> None:
     elif op == "RTN":
         win._log("RTN: no-op fuera de programa")
     elif op == "RCL IND":
-        idx = int(win.registers.get(digit, 0))
+        idx = _resolve_ind_reg(win, digit)
         win.stack.push(win.registers.get(idx, 0.0))
         win.refresh()
     elif op == "STO IND":
-        idx = int(win.registers.get(digit, 0))
+        idx = _resolve_ind_reg(win, digit)
         win.registers[idx] = win.stack.X
     elif op == "SREG":
         win.stats.set_base(digit)
