@@ -15,8 +15,7 @@ from core.operators import OPERATORS
 from core.program import Instruction, Op, Program, VMContext, save_program, load_program, MODULE_FUNCTIONS
 from core.stats import StatsBlock
 from typing import Optional
-#from gui.assets import bmp
-from gui.input_controller import (
+from core.input_controller import (
     Backspace,
     ClearEntry,
     ClearShift,
@@ -703,21 +702,6 @@ class MainWindow(QMainWindow):
     # =====================================================
     # P-R / R-P
     # =====================================================
-##    def p2r(self):
-##        self._ensure_not_typing()
-##        r = self.stack.Y
-##        theta = self.stack.X
-##        self.stack.Y = r * math.cos(theta)
-##        self.stack.X = r * math.sin(theta)
-##        self.refresh()
-##
-##    def r2p(self):
-##        self._ensure_not_typing()
-##        x = self.stack.Y
-##        y = self.stack.X
-##        self.stack.Y = math.sqrt(x*x + y*y)
-##        self.stack.X = math.atan2(y, x)
-##        self.refresh()
 
     def p2r(self):
         self._ensure_not_typing()
