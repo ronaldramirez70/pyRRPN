@@ -1512,6 +1512,12 @@ class MainWindow(QMainWindow):
     def execute_xeq(self):
         label = self.entry.strip().upper()
         if not label:
+            self.entry = ""
+            self.pending = None
+            self.flag_alpha = False
+            self.flag_shift = False
+            self.refresh()
+            self.refresh_annunciators()
             return
         if label in MODULE_FUNCTIONS:
             module = MODULE_FUNCTIONS[label]

@@ -328,7 +328,11 @@ class InputController:
             if key_id == "tecla44":
                 if self.state.entry:
                     self.state.entry = self.state.entry[:-1]
-                return [SetDisplay(f"XEQ {self.state.entry}_")]
+                    return [SetDisplay(f"XEQ {self.state.entry}_")]
+                self.state.pending = None
+                self.state.flag_alpha = False
+                self.state.flag_shift = False
+                return [RefreshDisplay(), RefreshAnnunciators()]
 
             if self.state.flag_alpha:
                 entry = ALPHA_KEYMAP.get(key_id, {})
