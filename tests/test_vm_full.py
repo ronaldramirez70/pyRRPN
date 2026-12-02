@@ -517,19 +517,7 @@ class TestVMAlpha(unittest.TestCase):
             instr(Op.ARCL, "10"),
             instr(Op.END),
         ], ctx=ctx)
-        self.assertEqual(ctx.alpha_buffer, "42.0")
-
-
-
-##    def test_ashf_noop(self):
-##        """ASHF es no-op en pyRRPN: alpha_buffer no cambia."""
-##        ctx = make_ctx(alpha_buffer="HOLA")
-##        p, ctx, r = run_program([
-##            instr(Op.ASHF),
-##            instr(Op.END),
-##        ], ctx=ctx)
-##        self.assertEqual(r.status, "completed")
-##        self.assertEqual(ctx.alpha_buffer, "HOLA")   # ← verifica no-op
+        self.assertEqual(ctx.alpha_buffer, "42.0000")
 
     def test_ashf_shift_left(self):   # ← renombrado
         """v1.4.2: ASHF desplaza alpha_buffer 1 char a la izquierda."""

@@ -122,7 +122,7 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         self.assertEqual(res.status, "completed")
         # sqrt(9) + LASTX(9) = 12.0
         self.assertAlmostEqual(ctx.registers[1], 12.0)
-        self.assertEqual(ctx.registers[2], "R=OK12.0")
+        self.assertEqual(ctx.registers[2], "R=OK12.0000")
         self.assertEqual(ctx.alpha_buffer, "")
 
     def test_standard_pac_style_ind_flag25_and_aview_roundtrip(self):
@@ -159,7 +159,7 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         self.assertEqual(res.status, "halted")
         self.assertFalse(ctx.flags[25])
         self.assertAlmostEqual(ctx.registers[10], 8.0)
-        self.assertEqual(shown, ["AVIEW: VAL=8.0"])
+        self.assertEqual(shown, ["AVIEW: VAL=8.0000"])
 
         # Reanudar completa el programa en END
         prog._halted = False

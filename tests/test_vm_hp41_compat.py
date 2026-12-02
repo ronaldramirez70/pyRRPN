@@ -144,6 +144,24 @@ class TestVmHp41Compatibility(unittest.TestCase):
         self.assertEqual(len(ctx.alpha_buffer), 24)
         self.assertEqual(ctx.alpha_buffer, "A" * 20 + "1234")
 
+    def test_arcl_respects_display_mode_and_fix_digits(self):
+          p = Program()
+          p.append(Instruction(Op.ARCL, "01"))
+          p.append(Instruction(Op.END))
+          ctx = VMContext(
+              stack=Stack(),
+              registers={1: 3.14159},
+              flags={28: True},  # coma decimal
+              alpha_buffer="PI=",
+              dispatch=lambda lbl, _c: None,
+              display_mode="FIX",
+              fix_digits=2,
+          )
+          res = p.run(ctx)
+          self.assertEqual(res.status, "completed")
+          self.assertEqual(ctx.alpha_buffer, "PI=3,14")
+
+
 class TestXromProgramGuard(unittest.TestCase):
     def test_interactive_pymath_blocked_inside_program(self):
         import os
