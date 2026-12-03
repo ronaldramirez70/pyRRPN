@@ -1090,11 +1090,13 @@ class MainWindow(QMainWindow):
                 "index": 0,
             }
         elif result.status == "pse":
-            msg = result.message or "PSE"
+            msg = self.format_number(self.stack.X)
             self._set_display(msg)
-            #self._push_vfd(msg)
             self.run_mode = True
             self.output_state = {"status": "pse", "values": [], "index": 0}
+            if not self.quiet:
+                from PySide6.QtCore import QTimer
+                QTimer.singleShot(800, self._resume_from_pse)
         elif result.error or result.status == "error":
             err_text = f"ERR: {result.error or 'error'}"
             self._set_display(err_text)
@@ -1105,6 +1107,14 @@ class MainWindow(QMainWindow):
             self._set_display(result.message)
             #self._push_vfd(result.message)                  # ← agregar
 
+
+    def _resume_from_pse(self):
+        if (
+            self.run_mode
+            and not self.flag_prgm
+            and self.output_state.get("status") == "pse"
+        ):
+            self._handle_rs_program()
 
     def _show_program_line(self):
         """v1.4.2: en PRGM, muestra la instrucción actual con formato HP-41C."""
