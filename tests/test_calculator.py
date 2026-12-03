@@ -1780,6 +1780,18 @@ class TestProgramGui(unittest.TestCase):
         )
         self.assertEqual(self.w.display.text(), "LISTO")
 
+    def test_prgm_cancel_xeq_with_backspace_clears_pending_and_keeps_line(self):
+        """En PRGM, XEQ seguido de backspace limpia pending sin borrar la instruccion previa."""
+        from core.program import Program
+        self.w.program = Program()
+        self.w.program.append(Instruction(Op.PSE))
+        self.w.flag_prgm = True
+        self.w.press_key("tecla32")   # XEQ -> pending='XEQ'
+        self.assertEqual(self.w.pending, "XEQ")
+        self.w.press_key("tecla44")   # backspace cancela XEQ _
+        self.assertIsNone(self.w.pending)
+        self.assertEqual(self.w.program.size, 1)
+
     def test_xeq_nonexistent_displays_message(self):
         """XEQ de funci?n inexistente muestra NONEXISTENT en pantalla."""
         self.w._execute_xeq_label("SINE")

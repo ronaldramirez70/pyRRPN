@@ -634,6 +634,8 @@ class InputController:
         program_pc: int,
     ) -> Optional[List[Action]]:
         """Maneja teclas en PRGM (y SHIFT+tecla33). Devuelve None si no consumió."""
+        if self.state.pending is not None:
+            return None
         if self.state.flag_prgm and self.state.flag_shift and key_id == "tecla33":
             self.state.flag_shift = False
             if self.state.flag_alpha:
