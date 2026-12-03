@@ -704,6 +704,18 @@ class InputController:
         elif kind == "op_prgm":
              if has_program:
                  actions.append(RecordInstruction(Instruction(Op[spec[1]])))
+        elif kind == "xeq_const_prgm":
+             if has_program and self.state.typing:
+                 enter_actions, _ = self._enter_prgm_actions(has_program)
+                 actions.extend(enter_actions)
+             if has_program:
+                 actions.append(RecordInstruction(Instruction(Op.XEQ, spec[1])))
+        elif kind == "pending_prgm":
+             if has_program and self.state.typing:
+                 enter_actions, _ = self._enter_prgm_actions(has_program)
+                 actions.extend(enter_actions)
+             actions.append(SetPending(spec[1]))
+             opened_pending = True
         elif kind == "isg_prgm":
              if was_shift:
                  actions.append(SetPending("ISG"))
