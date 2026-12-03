@@ -1105,15 +1105,32 @@ class MainWindow(QMainWindow):
         self.refresh_annunciators()
 
 
-    def _resume_from_pse(self):
-        if (
+    def _is_pse_active(self) -> bool:
+        return (
             self.run_mode
             and not self.flag_prgm
             and self.pending is None
             and not self.typing
             and not self.flag_alpha
             and self.output_state.get("status") == "pse"
-        ):
+        )
+
+    def _resume_from_pse(self):
+        if self._is_pse_active():
+            if self.quiet:
+                self._handle_rs_program()
+                return
+            self._goose_step(0)
+
+    def _goose_step(self, step: int):
+        if not self._is_pse_active():
+            return
+        frames = ("  \xfe         ", "     \xfe      ", "        \xfe   ")
+        if step < len(frames):
+            self._set_display(frames[step])
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(60, lambda s=step + 1: self._goose_step(s))
+        else:
             self._handle_rs_program()
 
     def _show_program_line(self):
