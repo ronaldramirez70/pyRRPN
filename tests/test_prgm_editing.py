@@ -255,7 +255,7 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
             with patch("PySide6.QtCore.QTimer.singleShot") as mock_timer:
                 self.w.stack.X = 2.0
                 self.w._show_program_result(StepResult("pse", message="[PSE]"))
-                mock_timer.assert_called_once_with(800, self.w._resume_from_pse)
+                mock_timer.assert_called_once_with(1200, self.w._resume_from_pse)
         finally:
             self.w.quiet = True
 
@@ -273,6 +273,14 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         with patch.object(self.w, "refresh_annunciators") as mock_ann:
             self.w._show_program_result(StepResult("pse", message="[PSE]"))
             mock_ann.assert_called_once()
+
+
+    def test_halted_aview_message_displays_instead_of_stack_x(self):
+        from core.program import StepResult
+
+        self.w.stack.X = 3.01003
+        self.w._show_program_result(StepResult("halted", message="FIN"))
+        self.assertEqual(self.w.display.text(), "FIN")
 
 
 if __name__ == "__main__":

@@ -1060,7 +1060,7 @@ class MainWindow(QMainWindow):
         elif result.status == "halted":
             x = self.stack.X
             r_x = self.registers.get('X')
-            if result.message and result.message.startswith("VIEW"):
+            if result.message and not result.message.startswith("["):
                 self._set_display(result.message)
                 #self._push_vfd(result.message)              # ← agregar
             elif isinstance(r_x, str) and r_x:
@@ -1092,11 +1092,13 @@ class MainWindow(QMainWindow):
         elif result.status == "pse":
             msg = self.format_number(self.stack.X)
             self._set_display(msg)
+            if hasattr(self.display, "repaint"):
+                self.display.repaint()
             self.run_mode = True
             self.output_state = {"status": "pse", "values": [], "index": 0}
             if not self.quiet:
                 from PySide6.QtCore import QTimer
-                QTimer.singleShot(800, self._resume_from_pse)
+                QTimer.singleShot(1200, self._resume_from_pse)
         elif result.error or result.status == "error":
             err_text = f"ERR: {result.error or 'error'}"
             self._set_display(err_text)
