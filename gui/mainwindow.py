@@ -1146,6 +1146,8 @@ class MainWindow(QMainWindow):
             line = lines[self.program.pc]
             if line.startswith(">"):
                 line = "\x60" + line[1:]
+            elif line == "?":
+                line = "PI"
             self._log(f"_show_program_line: display='{self.program.pc:02d} {line}'")   # ← AGREGAR
             self._set_display(f"{self.program.pc:02d} {line}")
         else:
