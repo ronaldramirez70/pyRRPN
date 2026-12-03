@@ -294,5 +294,19 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
             self.w._on_ui_change = None
 
 
+    def test_on_key_and_clear_x_cancel_prompt_run_mode(self):
+        self.w.run_mode = True
+        self.w.output_state = {"status": "prompt", "prompt_message": "FIN", "values": [], "index": 0}
+        self.w.clear_x()
+        self.assertFalse(self.w.run_mode)
+        self.assertEqual(self.w.output_state["status"], "idle")
+
+        self.w.run_mode = True
+        self.w.output_state = {"status": "prompt", "prompt_message": "FIN", "values": [], "index": 0}
+        self.w.on_key()
+        self.assertFalse(self.w.run_mode)
+        self.assertEqual(self.w.output_state["status"], "idle")
+
+
 if __name__ == "__main__":
     unittest.main()
