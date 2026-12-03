@@ -38,7 +38,7 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         source = """
         ; Suma de 1 a 5
         LBL "SUM5"
-        1.00005
+        1.005
         STO 01
         0
         STO 02

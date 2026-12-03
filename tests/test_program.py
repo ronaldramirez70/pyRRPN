@@ -752,10 +752,10 @@ class TestProgramCore(unittest.TestCase):
     def test_dse(self):
         """Op.DSE '02' decrementa; salta si nuevo < límite (Skip Less)."""
         ctx = make_ctx()
-        ctx.registers[2] = 6.01005   # fff=6, ii=01, ccc=005
+        ctx.registers[2] = 6.00501   # fff=6, ii=01, ccc=005
         prog = make_program(Instruction(Op.DSE, "02"), Instruction(Op.PUSH, "99"))
         prog.step(ctx)
-        self.assertAlmostEqual(ctx.registers[2], 5.01005, places=4)
+        self.assertAlmostEqual(ctx.registers[2], 5.00501, places=4)
 
         
 

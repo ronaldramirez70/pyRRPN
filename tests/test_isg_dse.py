@@ -47,7 +47,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         7 > 3 (ccc) → skip.
         Registro debe quedar en 7.02003.
         """
-        ctx = make_ctx({0: 5.02003})
+        ctx = make_ctx({0: 5.00302})
         prog = make_program(
             Instruction(Op.ISG, "00"),
             Instruction(Op.PUSH, "99"),
@@ -57,7 +57,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
 
         # Registro
         self.assertAlmostEqual(
-            ctx.registers[0], 7.02003, places=5,
+            ctx.registers[0], 7.00302, places=5,
             msg="ISG debe sumar ii=02 a fff=5 → 7.02003",
         )
         # Skip: pc debe ser 2 (saltó PUSH 99 en pc=1)
@@ -72,14 +72,14 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         ISG: nuevo_fff = 1 + 2 = 3.
         3 > 3? NO → no skip.
         """
-        ctx = make_ctx({0: 1.02003})
+        ctx = make_ctx({0: 1.00302})
         prog = make_program(
             Instruction(Op.ISG, "00"),
             Instruction(Op.PUSH, "99"),
         )
         prog.step(ctx)
 
-        self.assertAlmostEqual(ctx.registers[0], 3.02003, places=5)
+        self.assertAlmostEqual(ctx.registers[0], 3.00302, places=5)
         self.assertEqual(
             prog.pc, 1,
             msg="ISG no debe saltar (3 no es > 3); pc avanza normal a 1",
@@ -91,14 +91,14 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         DSE: nuevo_fff = 5 - 2 = 3.
         3 < 3? NO → no skip.
         """
-        ctx = make_ctx({0: 5.02003})
+        ctx = make_ctx({0: 5.00202})
         prog = make_program(
             Instruction(Op.DSE, "00"),
             Instruction(Op.PUSH, "99"),
         )
         prog.step(ctx)
 
-        self.assertAlmostEqual(ctx.registers[0], 3.02003, places=5)
+        self.assertAlmostEqual(ctx.registers[0], 3.00202, places=5)
         self.assertEqual(
             prog.pc, 1,
             msg="DSE no debe saltar (3 no es < 3)",
@@ -110,7 +110,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         DSE: nuevo_fff = 0 - 2 = -2.
         -2 < 0? SÍ → skip.
         """
-        ctx = make_ctx({0: 0.02000})
+        ctx = make_ctx({0: 0.00002})
         prog = make_program(
             Instruction(Op.DSE, "00"),
             Instruction(Op.PUSH, "99"),
@@ -119,7 +119,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         prog.step(ctx)
 
         self.assertAlmostEqual(
-            ctx.registers[0], -2.02000, places=5,
+            ctx.registers[0], -2.00002, places=5,
             msg="DSE debe restar ii=02 a fff=0 → -2.02000",
         )
         self.assertEqual(
@@ -133,7 +133,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         ISG: nuevo_fff = 5 + 2 = 7.
         7 > 0? SÍ → skip.
         """
-        ctx = make_ctx({0: 5.02000})
+        ctx = make_ctx({0: 5.00002})
         prog = make_program(
             Instruction(Op.ISG, "00"),
             Instruction(Op.PUSH, "99"),
@@ -141,7 +141,7 @@ class TestIsgDseInterpretacion(unittest.TestCase):
         )
         prog.step(ctx)
 
-        self.assertAlmostEqual(ctx.registers[0], 7.02000, places=5)
+        self.assertAlmostEqual(ctx.registers[0], 7.00002, places=5)
         self.assertEqual(
             prog.pc, 2,
             msg="ISG con ccc=0 siempre salta (7 > 0)",

@@ -53,15 +53,15 @@ class TestVmHp41Compatibility(unittest.TestCase):
 
     def test_isg_dse_default_step_1_and_negative_counter(self):
         # ii == 00 -> paso por defecto 1
-        _, ctx, _ = _run([Instruction(Op.ISG, "01"), Instruction(Op.END)], registers={1: 1.00005})
-        self.assertAlmostEqual(ctx.registers[1], 2.00005, places=5)
+        _, ctx, _ = _run([Instruction(Op.ISG, "01"), Instruction(Op.END)], registers={1: 1.00500})
+        self.assertAlmostEqual(ctx.registers[1], 2.00500, places=5)
 
         # Contador negativo: -3.01000 con ii=01, ccc=000 -> -2.01000 (<= 0 -> no salta)
         _, ctx, _ = _run(
             [Instruction(Op.ISG, "01"), Instruction(Op.PUSH, "42"), Instruction(Op.END)],
-            registers={1: -3.01000},
+            registers={1: -3.00001},
         )
-        self.assertAlmostEqual(ctx.registers[1], -2.01000, places=5)
+        self.assertAlmostEqual(ctx.registers[1], -2.00001, places=5)
         self.assertEqual(ctx.stack.X, 42.0)
 
     def test_pr_rp_respect_angle_mode_deg(self):

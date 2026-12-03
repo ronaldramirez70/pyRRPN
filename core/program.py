@@ -228,17 +228,19 @@ XeqDispatch = Callable[[str, object], None]
 
 
 def step_isg_dse(val: float, is_isg: bool) -> tuple[float, bool]:
-    """Aplica un paso ISG/DSE en formato fff.iiicc.
+    """Aplica un paso ISG/DSE en formato HP-41 cccccc.fffii.
 
+    fff = l?mite final (primeros 3 d?gitos decimales)
+    ii  = incremento/decremento (?ltimos 2 d?gitos decimales; 00 -> 1)
     Devuelve `(nuevo_valor, debe_saltar)`.
     """
     int_part = int(val)
     dec_full = round((abs(val) - abs(int_part)) * 100000)
-    step = (dec_full // 1000) or 1
-    limit = dec_full % 1000
+    limit = dec_full // 100
+    step = (dec_full % 100) or 1
     new_int = int_part + step if is_isg else int_part - step
     new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-    should_skip = (new_int > limit) if is_isg else (new_int < limit)
+    should_skip = (new_int > limit) if is_isg else (new_int <= limit)
     return new_val, should_skip
 
 def _resolve_ind_index(ctx: VMContext, target: str) -> int:
@@ -716,32 +718,6 @@ class Program:
                   if skip:
                        next_pc = self._pc + 2
                
-            elif instr.op is Op.ISG:
-                 n = int(instr.arg or 0)
-                 val = ctx.registers.get(n, 0.0)
-                 int_part = int(val)
-                 dec_full = round((abs(val) - abs(int_part)) * 100000)
-                 step = (dec_full // 1000) or 1
-                 limit = dec_full % 1000
-                 new_int = int_part + step
-                 new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-                 ctx.registers[n] = new_val
-                 if new_int > limit:
-                     next_pc = self._pc + 2
-
-            elif instr.op is Op.DSE:
-                 n = int(instr.arg or 0)
-                 val = ctx.registers.get(n, 0.0)
-                 int_part = int(val)
-                 dec_full = round((abs(val) - abs(int_part)) * 100000)
-                 step = (dec_full // 1000) or 1
-                 limit = dec_full % 1000
-                 new_int = int_part - step
-                 new_val = new_int - dec_full / 100000.0 if new_int < 0 else new_int + dec_full / 100000.0
-                 ctx.registers[n] = new_val
-                 if new_int < limit:
-                     next_pc = self._pc + 2
-
             # --- Registros indirectos -------------------------------
             elif instr.op is Op.RCL_IND:
                 idx = _resolve_ind_index(ctx, instr.arg or "0")

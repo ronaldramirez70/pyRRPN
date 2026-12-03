@@ -887,15 +887,15 @@ class TestOpIsgDseContract(unittest.TestCase):
     """Contrato de ISG y DSE (formato fff.iiicc)."""
 
     def test_ISG_incrementa(self):
-        ctx = make_ctx(registers={2: 10.01005})   # fff=10, ii=01, ccc=005
+        ctx = make_ctx(registers={2: 10.00501})   # fff=10, ii=01, ccc=005
         p, ctx, r = run_program([
             instr(Op.ISG, "02"),
             instr(Op.END),
         ], ctx=ctx)
-        self.assertAlmostEqual(ctx.registers[2], 11.01005, places=4)
+        self.assertAlmostEqual(ctx.registers[2], 11.00501, places=4)
 
     def test_ISG_no_salta_si_nuevo_le_limite(self):
-        ctx = make_ctx(registers={2: 10.01015})   # fff=10, ii=01, ccc=005
+        ctx = make_ctx(registers={2: 10.01501})   # fff=10, ii=01, ccc=005
         p, ctx, r = run_program([
             instr(Op.ISG, "02"),
             instr(Op.PUSH, "99"),   # ejecutada
@@ -908,7 +908,7 @@ class TestOpIsgDseContract(unittest.TestCase):
         self.assertEqual(ctx.stack.X, 99.0)
 
     def test_ISG_salta_si_nuevo_gt_limite(self):
-        ctx = make_ctx(registers={2: 15.01005})   # fff=15, ii=01, ccc=005
+        ctx = make_ctx(registers={2: 15.00501})   # fff=15, ii=01, ccc=005
         p, ctx, r = run_program([
             instr(Op.ISG, "02"),
             instr(Op.PUSH, "99"),   # saltada
@@ -919,15 +919,15 @@ class TestOpIsgDseContract(unittest.TestCase):
         self.assertEqual(ctx.stack.X, 7.0)
 
     def test_DSE_decrementa(self):
-        ctx = make_ctx(registers={2: 10.01005})   # fff=10, ii=01, ccc=005
+        ctx = make_ctx(registers={2: 10.00501})   # fff=10, ii=01, ccc=005
         p, ctx, r = run_program([
             instr(Op.DSE, "02"),
             instr(Op.END),
         ], ctx=ctx)
-        self.assertAlmostEqual(ctx.registers[2], 9.01005, places=4)
+        self.assertAlmostEqual(ctx.registers[2], 9.00501, places=4)
 
     def test_DSE_salta_si_nuevo_le_limite(self):
-        ctx = make_ctx(registers={2: 6.01010})   # fff=6, ii=01, ccc=010
+        ctx = make_ctx(registers={2: 6.01001})   # fff=6, ii=01, ccc=010
         p, ctx, r = run_program([
             instr(Op.DSE, "02"),
             instr(Op.PUSH, "99"),   # saltada
@@ -938,7 +938,7 @@ class TestOpIsgDseContract(unittest.TestCase):
         self.assertEqual(ctx.stack.X, 7.0)
 
     def test_DSE_no_salta_si_nuevo_gt_limite(self):
-        ctx = make_ctx(registers={2: 10.01005})   # fff=10, ii=01, ccc=005
+        ctx = make_ctx(registers={2: 10.00501})   # fff=10, ii=01, ccc=005
         p, ctx, r = run_program([
             instr(Op.DSE, "02"),
             instr(Op.PUSH, "99"),   # ejecutada

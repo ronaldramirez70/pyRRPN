@@ -631,12 +631,12 @@ class TestVMIsgDse(unittest.TestCase):
 
     def test_dse_decrementa_parte_entera(self):
             """DSE decrementa el registro (formato fff.iiicc)."""
-            ctx = make_ctx(registers={2: 10.01005})
+            ctx = make_ctx(registers={2: 10.00501})
             p, ctx, r = run_program([
                 instr(Op.DSE, "02"),
                 instr(Op.END),
             ], ctx=ctx)
-            self.assertAlmostEqual(ctx.registers[2], 9.01005, places=4)
+            self.assertAlmostEqual(ctx.registers[2], 9.00501, places=4)
 
 class TestVMMeta(unittest.TestCase):
     """Comportamiento de run(), step(), max_steps."""
