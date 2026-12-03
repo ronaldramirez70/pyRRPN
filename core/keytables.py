@@ -39,6 +39,10 @@ ALPHA_KEYMAP = {
 
 PRGM_KEYMAP = {
     "teclaprgm": {"prgm": ("prgm_toggle",)},
+    "tecla11": {
+        "prgm": ("xeq_const_prgm", "Σ+"),
+        "prgm_shift": ("xeq_const_prgm", "Σ-"),
+    },
     "tecla12": {
         "prgm": ("unary_prgm", "inv"),
         "prgm_shift": ("binary_prgm", "pow"),
@@ -76,13 +80,18 @@ PRGM_KEYMAP = {
     "tecla41": {"prgm": ("enter_prgm",)},
     "tecla42": {"prgm": ("isg_prgm",), "prgm_shift": ("isg_prgm",)},
     "tecla43": {"prgm": ("rtn_prgm",), "prgm_shift": ("rtn_prgm",)},
-    "tecla44": {"prgm": ("delete_prgm",)},
+    "tecla44": {"prgm": ("delete_prgm",), "prgm_shift": ("xeq_const_prgm", "CLX")},
+    "tecla52": {"prgm_shift": ("pending_prgm", "SF")},
+    "tecla53": {"prgm_shift": ("pending_prgm", "CF")},
+    "tecla54": {"prgm_shift": ("pending_prgm", "FS?")},
     "tecla51": {"prgm": ("rpn_prgm", "-"), "prgm_shift": ("test_prgm", "X=Y")},
     "tecla61": {"prgm": ("rpn_prgm", "+"), "prgm_shift": ("test_prgm", "X<=Y")},
+    "tecla62": {"prgm_shift": ("xeq_const_prgm", "BEEP")},
     "tecla63": {"prgm_shift": ("op_prgm", "P_R")},
     "tecla64": {"prgm_shift": ("op_prgm", "R_P")},
     "tecla71": {"prgm": ("rpn_prgm", "*"), "prgm_shift": ("test_prgm", "X>Y")},
     "tecla81": {"prgm": ("rpn_prgm", "/"), "prgm_shift": ("test_prgm", "X=0")},
+    "tecla82": {"prgm_shift": ("xeq_const_prgm", "PI")},
     "tecla83": {"prgm_shift": ("op_prgm", "LASTX")},
     "tecla84": {"prgm": ("op_prgm", "STOP"), "prgm_shift": ("op_prgm", "END")},
     

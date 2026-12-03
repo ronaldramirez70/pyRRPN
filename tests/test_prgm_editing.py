@@ -147,5 +147,74 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
          self.assertEqual(self.w.program._instructions, expected)
 
 
+    def test_record_sf_cf_fs_beep_clx_pi_sigma_in_prgm(self):
+        self.w.press_key("teclaprgm")
+        self.w.press_key("tecla11")                 # Sigma+
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla11")                 # Sigma-
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla52")                 # SF 01
+        self.w.press_key("tecla82")
+        self.w.press_key("tecla72")
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla53")                 # CF 01
+        self.w.press_key("tecla82")
+        self.w.press_key("tecla72")
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla54")                 # FS? 01
+        self.w.press_key("tecla82")
+        self.w.press_key("tecla72")
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla62")                 # BEEP
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla44")                 # CLX
+        self.w.press_key("tecla31")
+        self.w.press_key("tecla82")                 # PI
+        self.w.press_key("teclaprgm")
+
+        assert self.w.program._instructions == [
+            Instruction(Op.XEQ, "\u03a3+"),
+            Instruction(Op.XEQ, "\u03a3-"),
+            Instruction(Op.FLAG, "SF:01"),
+            Instruction(Op.FLAG, "CF:01"),
+            Instruction(Op.FLAG, "FS?:01"),
+            Instruction(Op.XEQ, "BEEP"),
+            Instruction(Op.XEQ, "CLX"),
+            Instruction(Op.XEQ, "PI"),
+        ]
+
+    def test_save_load_and_export_import_roundtrip_with_ind_and_stack(self):
+        import tempfile
+        from pathlib import Path
+        from core.hp41_translator import load_hp41, save_hp41
+        from core.program import Program, load_program, save_program
+
+        prog = Program()
+        for ins in (
+            Instruction(Op.LBL, "DEMO"),
+            Instruction(Op.STO_IND, "01"),
+            Instruction(Op.STO, "Z"),
+            Instruction(Op.FIX_IND, "02"),
+            Instruction(Op.FLAG_IND, "FS?C:01"),
+            Instruction(Op.X_SWAP_IND, "03"),
+            Instruction(Op.TONE_IND, "04"),
+            Instruction(Op.ISG_IND, "01"),
+            Instruction(Op.RTN),
+            Instruction(Op.END),
+        ):
+            prog.append(ins)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prgm_path = Path(tmp) / "demo.prgm"
+            hp41_path = Path(tmp) / "demo.hp41"
+            save_program(prog, prgm_path)
+            loaded_prgm = load_program(prgm_path)
+            self.assertEqual(loaded_prgm._instructions, prog._instructions)
+
+            save_hp41(prog, hp41_path)
+            loaded_hp41 = load_hp41(hp41_path)
+            self.assertEqual(loaded_hp41._instructions, prog._instructions)
+
+
 if __name__ == "__main__":
     unittest.main()
