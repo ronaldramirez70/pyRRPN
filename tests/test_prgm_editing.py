@@ -246,5 +246,25 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         self.assertEqual(self.w.stack.X, 0)
 
 
+    def test_pse_schedules_qtimer_and_resume_respects_abort(self):
+        from unittest.mock import patch
+        from core.program import StepResult
+
+        self.w.quiet = False
+        try:
+            with patch("PySide6.QtCore.QTimer.singleShot") as mock_timer:
+                self.w.stack.X = 2.0
+                self.w._show_program_result(StepResult("pse", message="[PSE]"))
+                mock_timer.assert_called_once_with(800, self.w._resume_from_pse)
+        finally:
+            self.w.quiet = True
+
+        # Si clear_x aborta antes de que dispare el timer, _resume_from_pse no hace nada
+        self.w.clear_x()
+        with patch.object(self.w, "_handle_rs_program") as mock_rs:
+            self.w._resume_from_pse()
+            mock_rs.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
