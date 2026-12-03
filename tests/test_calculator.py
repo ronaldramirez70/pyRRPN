@@ -1717,7 +1717,10 @@ class TestProgramGui(unittest.TestCase):
                 w = MainWindow(pymodules={"PyMATH": PyMATH})
         for i in range(56):
             self.assertIn(i, w.flags_numeric)
-            self.assertFalse(w.flags_numeric[i])
+            if i == 26:
+                self.assertTrue(w.flags_numeric[i])
+            else:
+                self.assertFalse(w.flags_numeric[i])
 
     def test_sf_22(self):
         """SF 22 setea flag 22."""
@@ -2000,6 +2003,24 @@ class TestProgramGui(unittest.TestCase):
         self.w.press_key("tecla31")   # SHIFT
         self.w.press_key("tecla12")   # Y^X
         self.assertAlmostEqual(self.w.stack.X, 7.0 ** (1.0 / 3.0), places=6)
+
+
+    def test_flag26_audio_enable_default_and_mute(self):
+        """Flag 26 habilita audio en True y silencia _play_wav cuando se limpia."""
+        from unittest.mock import patch
+
+        self.w.flags_numeric[26] = True
+        self.w.quiet = False
+        try:
+            with patch("winsound.PlaySound") as mock_play:
+                self.w.play_tone(3)
+                self.assertEqual(mock_play.call_count, 1)
+                self.w.flags_numeric[26] = False
+                self.w.play_tone(3)
+                self.w.beep()
+                self.assertEqual(mock_play.call_count, 1)
+        finally:
+            self.w.quiet = True
 
 
 if __name__ == "__main__":

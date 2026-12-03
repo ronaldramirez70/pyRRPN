@@ -111,6 +111,7 @@ class MainWindow(QMainWindow):
 
         # Fase 16.8: 56 flags (0-55), como HP-41C
         self.flags_numeric = {i: False for i in range(56)}
+        self.flags_numeric[26] = True  # Audio Enable (encendido por defecto en HP-41C)
         # Fase 20.4: persistencia de flags 00-10
         self._flags_path = Path(__file__).resolve().parent.parent / "config" / "flags.json"
         self._load_flags()
@@ -694,7 +695,7 @@ class MainWindow(QMainWindow):
     # BEEP
     # =====================================================
     def _play_wav(self, filename: str):
-        if self.quiet:
+        if self.quiet or not self.flags_numeric.get(26, True):
             return
         wav_path = Path(__file__).resolve().parent.parent / "tones" / filename
         if not wav_path.exists():
