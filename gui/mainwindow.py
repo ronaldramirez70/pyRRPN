@@ -1014,6 +1014,7 @@ class MainWindow(QMainWindow):
 
     def _set_display(self, text: str):
         """Setea el display y lo manda a la VFD (si hay)."""
+        self._log(f"DISPLAY: {text!r}")
         self.display.setText(text)
         self._push_vfd(text)
 
