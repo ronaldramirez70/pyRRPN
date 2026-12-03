@@ -56,8 +56,8 @@ def build_prgm_pending_instruction(op: str, digit) -> Optional[Instruction]:
         base = op[:-4]
         if base in _PRGM_FLAG_OPS:
             return Instruction(Op.FLAG_IND, f"{base}:{arg_str}")
-    if op == "TONE":
-        return Instruction(Op.XEQ, f"TONE {arg_str}")
+    if op in ("TONE", "FIX", "SCI", "ENG"):
+        return Instruction(Op.XEQ, f"{op} {arg_str}")
     return None
 
 

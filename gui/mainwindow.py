@@ -1566,6 +1566,9 @@ class MainWindow(QMainWindow):
                 return
             if label.startswith("TONE ") and label[5:].strip().isdigit():
                 self.play_tone(int(label[5:].strip()))
+            elif label[:4] in ("FIX ", "SCI ", "ENG ") and label[4:].strip().isdigit():
+                self.display_mode = label[:3]
+                self.fix_digits = max(0, min(9, int(label[4:].strip())))
             elif label in self.xeq_registry:
                 print(f"XEQ {label}")
                 self.xeq_registry[label]()
@@ -1573,6 +1576,9 @@ class MainWindow(QMainWindow):
                 print(f"XEQ {label}: NO ENCONTRADO")
         elif label.startswith("TONE ") and label[5:].strip().isdigit():
             self.play_tone(int(label[5:].strip()))
+        elif label[:4] in ("FIX ", "SCI ", "ENG ") and label[4:].strip().isdigit():
+            self.display_mode = label[:3]
+            self.fix_digits = max(0, min(9, int(label[4:].strip())))
         elif label in self.xeq_registry:
             print(f"XEQ {label}")
             self.xeq_registry[label]()

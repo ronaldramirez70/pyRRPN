@@ -15,7 +15,9 @@ class TestPendingExecutorPure(unittest.TestCase):
         self.assertEqual(build_prgm_pending_instruction("SF", 9), Instruction(Op.FLAG, "SF:09"))
         self.assertEqual(build_prgm_pending_instruction("FC?C", 22), Instruction(Op.FLAG, "FC?C:22"))
         self.assertEqual(build_prgm_pending_instruction("RTN", 0), Instruction(Op.RTN))
-        self.assertIsNone(build_prgm_pending_instruction("FIX", 4))
+        self.assertEqual(build_prgm_pending_instruction("FIX", 4), Instruction(Op.XEQ, "FIX 04"))
+        self.assertEqual(build_prgm_pending_instruction("SCI", 2), Instruction(Op.XEQ, "SCI 02"))
+        self.assertEqual(build_prgm_pending_instruction("ENG", 3), Instruction(Op.XEQ, "ENG 03"))
         self.assertIsNone(build_prgm_pending_instruction("GTO_LINE", 2))
 
 
