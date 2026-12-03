@@ -236,5 +236,15 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         ]
 
 
+    def test_clear_x_aborts_pse_run_mode_and_refreshes_display(self):
+        self.w.run_mode = True
+        self.w.output_state = {"status": "pse", "values": [], "index": 0}
+        self.w.stack.X = 42.0
+        self.w.clear_x()
+        self.assertFalse(self.w.run_mode)
+        self.assertEqual(self.w.output_state["status"], "idle")
+        self.assertEqual(self.w.stack.X, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
