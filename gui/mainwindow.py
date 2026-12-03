@@ -1144,6 +1144,8 @@ class MainWindow(QMainWindow):
         lines = to_hp41(self.program).splitlines()
         if self.program.pc < len(lines):
             line = lines[self.program.pc]
+            if line.startswith(">"):
+                line = "\x60" + line[1:]
             self._log(f"_show_program_line: display='{self.program.pc:02d} {line}'")   # ← AGREGAR
             self._set_display(f"{self.program.pc:02d} {line}")
         else:
