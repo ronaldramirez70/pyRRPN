@@ -283,5 +283,16 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         self.assertEqual(self.w.display.text(), "FIN")
 
 
+    def test_on_ui_change_callback_fires_on_display_and_annunciators(self):
+        calls = []
+        self.w._on_ui_change = lambda: calls.append(True)
+        try:
+            self.w._set_display(" 2.0100")
+            self.w.refresh_annunciators()
+            self.assertEqual(len(calls), 2)
+        finally:
+            self.w._on_ui_change = None
+
+
 if __name__ == "__main__":
     unittest.main()
