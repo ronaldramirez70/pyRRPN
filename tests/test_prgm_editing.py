@@ -308,5 +308,16 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
         self.assertEqual(self.w.output_state["status"], "idle")
 
 
+    def test_toggle_prgm_creates_program_and_shows_empty_or_line(self):
+        self.w.program = None
+        self.w.flag_prgm = False
+        self.w.toggle_prgm()
+        self.assertTrue(self.w.flag_prgm)
+        self.assertIsNotNone(self.w.program)
+        self.assertEqual(self.w.display.text(), "(vac\u00edo)")
+        self.w.toggle_prgm()
+        self.assertFalse(self.w.flag_prgm)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -837,7 +837,7 @@ class MainWindow(QMainWindow):
         self._log(f"PRGM: flag_prgm={self.flag_prgm}, program size={self.program.size if self.program else 0}")
         # Al entrar a PRGM con un programa cargado, mostrar la instrucción
         # actual (pc). Así el usuario ve el listado sin tener que presionar SST.
-        if self.flag_prgm and self.program is not None and self.program.size > 0:
+        if self.flag_prgm and self.program is not None:
             self._show_program_line()
         else:
             self.refresh()
@@ -1650,8 +1650,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def toggle_prgm(self):
-        self.flag_prgm = not self.flag_prgm
-        self.refresh()
+        self._handle_prgm_toggle()
 
     def toggle_complex_mode(self, save: bool = True):
         """CZ: toggle flag 9 (modo complejo) + persistir + refrescar annunciators."""
