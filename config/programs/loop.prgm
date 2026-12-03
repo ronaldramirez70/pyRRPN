@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "instructions": [
+    {
+      "op": "LBL",
+      "arg": "LOOP"
+    },
+    {
+      "op": "PUSH",
+      "arg": "1.01003"
+    },
+    {
+      "op": "STO",
+      "arg": "01"
+    },
+    {
+      "op": "LBL",
+      "arg": "01"
+    },
+    {
+      "op": "RCL",
+      "arg": "01"
+    },
+    {
+      "op": "PSE",
+      "arg": null
+    },
+    {
+      "op": "ISG",
+      "arg": "01"
+    },
+    {
+      "op": "GTO",
+      "arg": "01"
+    },
+    {
+      "op": "ALPHA_APPEND",
+      "arg": "FIN"
+    },
+    {
+      "op": "AVIEW",
+      "arg": null
+    },
+    {
+      "op": "RTN",
+      "arg": null
+    },
+    {
+      "op": "END",
+      "arg": null
+    }
+  ]
+}
