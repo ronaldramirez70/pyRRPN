@@ -1780,6 +1780,19 @@ class TestProgramGui(unittest.TestCase):
         )
         self.assertEqual(self.w.display.text(), "LISTO")
 
+    def test_xeq_cld_restores_x_or_alpha(self):
+        """XEQ CLD borra mensaje en pantalla y muestra X o ALPHA."""
+        self.w.stack.X = 12.5
+        self.w._set_display("MENSAJE")
+        self.w.xeq_registry["CLD"]()
+        self.assertEqual(self.w.display.text(), " 12.5000")
+
+        self.w.flag_alpha = True
+        self.w.alpha_buffer = "HOLA"
+        self.w._set_display("OTRO")
+        self.w.xeq_registry["CLD"]()
+        self.assertEqual(self.w.display.text(), "HOLA")
+
     def test_xeq_clp_clears_program(self):
         """XEQ CLP con entrada vac?a borra todo; con etiqueta borra solo ese LBL..END."""
         from unittest.mock import patch

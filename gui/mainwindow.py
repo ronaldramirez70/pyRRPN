@@ -1344,6 +1344,19 @@ class MainWindow(QMainWindow):
         #self._push_vfd(text)          # ← agregar
         self._log(f"VIEW {name} = {value!r}")
 
+    def xeq_cld(self):
+        """XEQ CLD: borra mensaje en pantalla y muestra X (o ALPHA si est? activo)."""
+        if self.flag_prgm and self.program is not None:
+            self.program.append(Instruction(Op.XEQ, "CLD"))
+            self._show_program_line()
+            return
+        if isinstance(self.registers.get("X"), str):
+            self.registers["X"] = 0.0
+        if self.flag_alpha:
+            self._set_display(self.alpha_buffer)
+        else:
+            self._set_display(self.format_number(self.stack.X))
+
     def xeq_cla(self):
         """XEQ CLA: limpia el Alpha (o graba Op.CLA en PRGM)."""
         if not self._append_if_prgm(Op.CLA):
