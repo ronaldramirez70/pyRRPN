@@ -167,5 +167,19 @@ class TestHp41RoundTripCompatibility(unittest.TestCase):
         self.assertEqual(res2.status, "completed")
 
 
+    def test_exp10_alias_import_and_hex_original_roundtrip(self):
+        from pathlib import Path
+        from core.program import Op, load_program
+        instr = from_hp41("EXP10").instruction_at(0)
+        self.assertEqual((instr.op, instr.arg), (Op.UNARY, "exp10"))
+        p = Path("config/programs/hex_original.prgm")
+        if p.exists():
+            prog = load_program(p)
+            prog2 = from_hp41(to_hp41(prog))
+            self.assertEqual(prog.size, prog2.size)
+            prog3 = from_hp41(to_hp41(prog2))
+            self.assertEqual(prog2._instructions, prog3._instructions)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -259,7 +259,7 @@ _HP41_TO_UNARY = {
     "ASIN": "asin", "ACOS": "acos", "ATAN": "atan",
     "ABS": "abs", "LN": "ln", "LOG": "log", "SQRT": "sqrt",
     "INT": "int", "FRC": "frc", "SIGN": "sign", "RND": "round",
-    "CHS": "chs", "1/X": "inv", "10^X": "exp10", "E^X": "exp",
+    "CHS": "chs", "1/X": "inv", "EXP10": "exp10", "10^X": "exp10", "E^X": "exp",
     "X^2": "square",
     "FACT": "fact",   # v1.4.17
 }
