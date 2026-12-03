@@ -334,5 +334,21 @@ class TestXeqEmptyEscape(unittest.TestCase):
         self.assertEqual(actions, [RefreshDisplay(), RefreshAnnunciators()])
 
 
+
+
+class TestToneAudioDispatch(unittest.TestCase):
+    def test_execute_pending_tone_and_tone_ind_call_play_tone(self):
+        from core.pending_executor import execute_pending_op
+
+        win = _FakeWin()
+        played = []
+        win.play_tone = lambda d: played.append(d)
+        win.registers[2] = -7.8
+
+        execute_pending_op(win, "TONE", 3)
+        execute_pending_op(win, "TONE IND", 2)
+        self.assertEqual(played, [3, 7])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -693,8 +693,26 @@ class MainWindow(QMainWindow):
     # =====================================================
     # BEEP
     # =====================================================
+    def _play_wav(self, filename: str):
+        if self.quiet:
+            return
+        wav_path = Path(__file__).resolve().parent.parent / "tones" / filename
+        if not wav_path.exists():
+            return
+        try:
+            import winsound
+            winsound.PlaySound(str(wav_path), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        except Exception:
+            pass
+
+    def play_tone(self, digit: int):
+        n = max(0, min(9, int(digit)))
+        self._log(f"TONE {n}")
+        self._play_wav(f"tone{n}.wav")
+
     def beep(self):
         print("BEEP")
+        self._play_wav("beep.wav")
 
     # =====================================================
     # P-R / R-P
@@ -1489,11 +1507,15 @@ class MainWindow(QMainWindow):
                 self._sync_vm_context_out()
                 self._show_program_result(result)
                 return
-            if label in self.xeq_registry:
+            if label.startswith("TONE ") and label[5:].strip().isdigit():
+                self.play_tone(int(label[5:].strip()))
+            elif label in self.xeq_registry:
                 print(f"XEQ {label}")
                 self.xeq_registry[label]()
             else:
                 print(f"XEQ {label}: NO ENCONTRADO")
+        elif label.startswith("TONE ") and label[5:].strip().isdigit():
+            self.play_tone(int(label[5:].strip()))
         elif label in self.xeq_registry:
             print(f"XEQ {label}")
             self.xeq_registry[label]()
