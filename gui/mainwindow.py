@@ -1106,6 +1106,7 @@ class MainWindow(QMainWindow):
         elif result.status == "ok" and result.message:
             self._set_display(result.message)
             #self._push_vfd(result.message)                  # ← agregar
+        self.refresh_annunciators()
 
 
     def _resume_from_pse(self):

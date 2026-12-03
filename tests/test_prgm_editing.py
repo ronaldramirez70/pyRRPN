@@ -266,5 +266,14 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
             mock_rs.assert_not_called()
 
 
+    def test_show_program_result_refreshes_annunciators(self):
+        from unittest.mock import patch
+        from core.program import StepResult
+
+        with patch.object(self.w, "refresh_annunciators") as mock_ann:
+            self.w._show_program_result(StepResult("pse", message="[PSE]"))
+            mock_ann.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
