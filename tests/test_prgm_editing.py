@@ -216,5 +216,25 @@ class TestPrgmKeyboardEditing(unittest.TestCase):
             self.assertEqual(loaded_hp41._instructions, prog._instructions)
 
 
+    def test_xeq_native_and_pending_in_prgm_and_loop_run(self):
+        self.w.press_key("teclaprgm")
+        self.w._execute_xeq_label("PSE")
+        self.w._execute_xeq_label("PROMPT")
+        self.w._execute_xeq_label("CLA")
+        self.w._execute_xeq_label("ISG")
+        self.w.press_key("tecla82")  # 0
+        self.w.press_key("tecla72")  # 1
+        self.w._execute_xeq_label("ISG 02")
+        self.w.press_key("teclaprgm")
+
+        assert self.w.program._instructions == [
+            Instruction(Op.PSE),
+            Instruction(Op.PROMPT),
+            Instruction(Op.CLA),
+            Instruction(Op.ISG, "01"),
+            Instruction(Op.ISG, "02"),
+        ]
+
+
 if __name__ == "__main__":
     unittest.main()

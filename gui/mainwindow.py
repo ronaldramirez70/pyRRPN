@@ -1490,12 +1490,36 @@ class MainWindow(QMainWindow):
 
     def _execute_xeq_label(self, label: str):
         if self.flag_prgm and self.program is not None:
-            if label == "AVIEW":
-                self.program.insert_after_pc(Instruction(Op.AVIEW))
-                self._log("PRGM: grabado AVIEW")
+            native_ops = {
+                "AVIEW": Op.AVIEW,
+                "PSE": Op.PSE,
+                "PROMPT": Op.PROMPT,
+                "CLA": Op.CLA,
+            }
+            pending_ops = {
+                "STO", "RCL", "SF", "CF", "FS?", "FS?C", "FC?", "FC?C",
+                "GTO", "ST+", "ST-", "ST*", "ST/", "VIEW", "ARCL", "ASTO",
+                "ISG", "DSE", "TONE", "X<>",
+            }
+            if label in native_ops:
+                self.program.insert_after_pc(Instruction(native_ops[label]))
+                self._log(f"PRGM: grabado {label}")
+            elif label in pending_ops:
+                self.set_pending(label)
+                return
             else:
-                self.program.insert_after_pc(Instruction(Op.XEQ, label))
-                self._log(f"PRGM: grabado XEQ {label}")
+                from core.hp41_translator import _line_to_instruction
+                parsed = None
+                try:
+                    parsed = _line_to_instruction(label)
+                except ValueError:
+                    parsed = None
+                if parsed is not None and parsed.op is not Op.XEQ:
+                    self.program.insert_after_pc(parsed)
+                    self._log(f"PRGM: grabado {parsed.op.name} {parsed.arg or ''}".strip())
+                else:
+                    self.program.insert_after_pc(Instruction(Op.XEQ, label))
+                    self._log(f"PRGM: grabado XEQ {label}")
         elif self.program is not None:
             idx = self.program.find_label(label)
             if idx is not None:
