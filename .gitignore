@@ -94,3 +94,4 @@ audit_pymath.ps1
 backup_pymath_complex_rpn.patch
 backup_pymath_complex_rpn/
 docs/comandos.txt
+config/last_program.prgm

@@ -3,7 +3,7 @@
 # Archivo: gui/mainwindow.py
 # =========================================================
 
-from PySide6.QtWidgets import QMainWindow, QDialog, QMessageBox, QInputDialog
+from PySide6.QtWidgets import QMainWindow, QDialog, QMessageBox, QInputDialog, QFileDialog
 #from PySide6.QtCore import Qt
 
 import math
@@ -91,8 +91,9 @@ class MainWindow(QMainWindow):
     # =====================================================
     # INIT
     # =====================================================
-    def __init__(self, pymodules=None):
+    def __init__(self, pymodules=None, continuous_program: bool = False):
         super().__init__()
+        self.continuous_program = continuous_program
         self.input_controller = InputController()
         self.stack = Stack()
         self.entry = ""
@@ -236,8 +237,11 @@ class MainWindow(QMainWindow):
             on_display=self._on_vm_display,
         )
 
+        self._last_program_dir = None
+
         # Crear la UI
         self.init_ui()
+        self._load_continuous_program()
 
     @property
     def angle_mode(self):
@@ -1364,46 +1368,90 @@ class MainWindow(QMainWindow):
             self.beep()
         self._set_display(self.alpha_buffer)
 
+    def _continuous_program_path(self) -> Path:
+        return self._ensure_programs_dir().parent / "last_program.prgm"
+
+    def _save_continuous_program(self):
+        if not self.continuous_program or self.quiet:
+            return
+        try:
+            path = self._continuous_program_path()
+            if self.program is not None and self.program.size > 0:
+                save_program(self.program, path)
+            elif path.exists():
+                path.unlink()
+        except Exception as exc:
+            self._log(f"PRGM: error guardando memoria continua: {exc}")
+
+    def _load_continuous_program(self):
+        if not self.continuous_program or self.quiet:
+            return
+        path = self._continuous_program_path()
+        if not path.exists():
+            return
+        try:
+            self.program = load_program(path)
+            self._log(f"PRGM: memoria continua restaurada ({self.program.size} instrucciones)")
+        except Exception as exc:
+            self._log(f"PRGM: error restaurando memoria continua: {exc}")
+
     def xeq_export_hp41(self):
-        """XEQ EXPORT: exporta self.program a config/programs/<nombre>.hp41."""
+        """XEQ EXPORT: exporta self.program a una ruta .hp41 o .prgm."""
         if self.program is None or self.program.size == 0:
             self._log("EXPORT: no hay programa")
             return
-        name, ok = QInputDialog.getText(self, "Exportar a texto HP-41C", "Nombre:")
-        if not ok or not name.strip():
+        start_dir = self._last_program_dir or str(self._ensure_programs_dir())
+        path_str, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar programa HP-41C",
+            start_dir,
+            "Programas HP-41 (*.hp41 *.prgm);;Todos (*.*)",
+        )
+        if not path_str:
             return
-        safe = re.sub(r"[^\w\-.]", "_", name.strip())
-        if not safe.endswith(".hp41"):
-            safe += ".hp41"
+        path = Path(path_str)
+        if path.suffix.lower() not in (".hp41", ".prgm"):
+            path = path.with_suffix(".hp41")
+        self._last_program_dir = str(path.parent)
         try:
-            from core.hp41_translator import save_hp41
-            path = self._ensure_programs_dir() / safe
-            save_hp41(self.program, path)
-            self._log(f"PRGM: exportado {safe} ({self.program.size} instrucciones)")
+            if path.suffix.lower() == ".prgm":
+                save_program(self.program, path)
+            else:
+                from core.hp41_translator import save_hp41
+                save_hp41(self.program, path)
+            self._log(f"PRGM: exportado {path} ({self.program.size} instrucciones)")
         except OSError as exc:
             QMessageBox.warning(self, "Error", f"No se pudo exportar: {exc}")
 
     def xeq_import_hp41(self):
-        """XEQ IMPORT: importa config/programs/<nombre>.hp41 a self.program."""
-        name, ok = QInputDialog.getText(self, "Importar texto HP-41C", "Nombre:")
-        if not ok or not name.strip():
+        """XEQ IMPORT: importa un archivo .hp41 o .prgm externo a self.program."""
+        start_dir = self._last_program_dir or str(self._ensure_programs_dir())
+        path_str, _ = QFileDialog.getOpenFileName(
+            self,
+            "Importar programa HP-41C",
+            start_dir,
+            "Programas HP-41 (*.hp41 *.prgm);;Todos (*.*)",
+        )
+        if not path_str:
             return
-        safe = re.sub(r"[^\w\-.]", "_", name.strip())
-        if not safe.endswith(".hp41"):
-            safe += ".hp41"
+        path = Path(path_str)
+        self._last_program_dir = str(path.parent)
         try:
-            from core.hp41_translator import load_hp41
-            path = self._ensure_programs_dir() / safe
-            self.program = load_hp41(path)
+            if path.suffix.lower() == ".prgm":
+                self.program = load_program(path)
+            else:
+                from core.hp41_translator import load_hp41
+                self.program = load_hp41(path)
             self.flag_prgm = False
             self.run_mode = False
             self.alpha_buffer = ""
-            self._log(f"PRGM: importado {safe} ({self.program.size} instrucciones)")
+            self._save_continuous_program()
+            self._log(f"PRGM: importado {path} ({self.program.size} instrucciones)")
             self.refresh()
         except FileNotFoundError:
-            QMessageBox.warning(self, "Error", f"No existe: {safe}")
-        except ValueError as exc:
-            QMessageBox.warning(self, "Error", f"Archivo inválido: {exc}")
+            QMessageBox.warning(self, "Error", f"No existe: {path}")
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Error", f"Archivo inv?lido: {exc}")
 
     def _handle_isg_prgm(self):
         """ISG en PRGM (shift de tecla42). Graba Op.ISG."""
@@ -1936,6 +1984,7 @@ class MainWindow(QMainWindow):
         self.set_pending("FS?C")
 
     def closeEvent(self, event):
+        self._save_continuous_program()
         if self.vfd is not None:
             self.vfd.close()
         super().closeEvent(event)

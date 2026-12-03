@@ -58,12 +58,14 @@ if gui == "hp41":
     from gui.hp41_adapter import HP41Adapter
     from gui.hp41_window import HP41Window
 
-    mw = MainWindow()                  # dueña del motor (no se muestra)
+    mw = MainWindow(continuous_program=True)
+    app.aboutToQuit.connect(mw._save_continuous_program)                  # dueña del motor (no se muestra)
     adapter = HP41Adapter(mw)
     window = HP41Window(adapter)
 else:
     # GUI actual (BMP) — comportamiento idéntico a v1.8.0
-    window = MainWindow()
+    window = MainWindow(continuous_program=True)
+    app.aboutToQuit.connect(window._save_continuous_program)
 
 window.show()
 sys.exit(app.exec())
