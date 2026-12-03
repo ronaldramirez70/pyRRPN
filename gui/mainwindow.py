@@ -1112,6 +1112,9 @@ class MainWindow(QMainWindow):
         if (
             self.run_mode
             and not self.flag_prgm
+            and self.pending is None
+            and not self.typing
+            and not self.flag_alpha
             and self.output_state.get("status") == "pse"
         ):
             self._handle_rs_program()
