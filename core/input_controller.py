@@ -277,6 +277,13 @@ class InputController:
             actions.append(RefreshDisplay())
             return actions
         if self.state.flag_alpha:
+            if key_id == "tecla44":
+                if self.state._pending_lbl_alpha:
+                    self.state._pending_lbl_alpha = self.state._pending_lbl_alpha[:-1]
+                    return [SetDisplay(f"LBL {self.state._pending_lbl_alpha}_"), RefreshAnnunciators()]
+                self.state._pending_lbl_alpha = None
+                self.state.flag_alpha = False
+                return [RefreshDisplay(), RefreshAnnunciators()]
             value = ALPHA_KEYMAP.get(key_id, {}).get("alpha")
             actions = []
             if value:

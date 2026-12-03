@@ -1058,32 +1058,20 @@ class MainWindow(QMainWindow):
 
     def _show_program_result(self, result):
         """Muestra el resultado de step/run en el display."""
-        if result.status == "completed":
-            self._set_display("DONE")
-            #self._push_vfd("DONE")                          # ← agregar
-            self.run_mode = False
-            self.output_state = {"status": "completed", "values": [], "index": 0}
-        elif result.status == "halted":
+        if result.status in ("completed", "halted"):
             x = self.stack.X
             r_x = self.registers.get('X')
             if result.message and not result.message.startswith("["):
                 self._set_display(result.message)
-                #self._push_vfd(result.message)              # ← agregar
             elif isinstance(r_x, str) and r_x:
                 self._set_display(r_x)
-                #self._push_vfd(r_x)                         # ← agregar
             elif isinstance(x, str):
                 self._set_display(x)
-                #self._push_vfd(x)                           # ← agregar
-            elif isinstance(x, (int, float)) and x != 0:
-                text = self.format_number(x)
-                self._set_display(text)
-                #self._push_vfd(text)                        # ← agregar
             else:
-                self._set_display("HALT")
-                #self._push_vfd("HALT")                      # ← agregar
+                text = self.format_number(x if isinstance(x, (int, float)) else 0)
+                self._set_display(text)
             self.run_mode = False
-            self.output_state = {"status": "halted", "values": [], "index": 0}
+            self.output_state = {"status": result.status, "values": [], "index": 0}
         elif result.status == "prompt":
             msg = result.message or "PROMPT"
             self._set_display(msg)

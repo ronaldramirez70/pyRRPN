@@ -1781,13 +1781,13 @@ class TestProgramGui(unittest.TestCase):
         self.assertEqual(self.w.display.text(), "LISTO")
 
     def test_show_program_result_halted_sin_str(self):
-        """_show_program_result(halted) con X=0 muestra HALT."""
+        """_show_program_result(halted) con X=0 muestra X formateado (HP-41)."""
         from core.program import RunResult
         self.w.stack.X = 0.0
         self.w._show_program_result(
             RunResult(status="halted", steps=1, message="[RTN]")
         )
-        self.assertEqual(self.w.display.text(), "HALT")
+        self.assertEqual(self.w.display.text(), " 0.0000")
 
     def test_xeq_rcl_x_pushea_registro(self):
         """XEQ RCL X pushea registers['X'] al stack."""
