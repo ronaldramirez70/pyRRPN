@@ -280,9 +280,12 @@ def execute_pending_op(win, op: str, digit: int) -> None:
         win._set_display(f"SREG {digit:02d}")
         win._log(f"SREG: bloque Σ movido a R{digit:02d}..R{digit+5:02d}")
     elif op == "TONE":
-        if hasattr(win, "beep"):
-            win.beep()
-        win._log(f"TONE {digit:02d}")
+        if hasattr(win, "play_tone"):
+            win.play_tone(digit)
+        else:
+            if hasattr(win, "beep"):
+                win.beep()
+            win._log(f"TONE {digit:02d}")
     elif op == "X<>":
         old_x = win.stack.X
         win.stack.X = win.registers.get(digit, 0.0)
