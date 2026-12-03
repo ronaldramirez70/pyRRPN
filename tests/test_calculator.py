@@ -1780,6 +1780,18 @@ class TestProgramGui(unittest.TestCase):
         )
         self.assertEqual(self.w.display.text(), "LISTO")
 
+    def test_xeq_nonexistent_displays_message(self):
+        """XEQ de funci?n inexistente muestra NONEXISTENT en pantalla."""
+        self.w._execute_xeq_label("SINE")
+        self.assertEqual(self.w.display.text(), "NONEXISTENT")
+
+    def test_binary_op_with_alpha_data_displays_message(self):
+        """Operaci?n binaria con string en stack muestra ALPHA DATA."""
+        self.w.stack.X = "HOLA"
+        self.w.stack.Y = 5.0
+        self.w.op("+")
+        self.assertEqual(self.w.display.text(), "ALPHA DATA")
+
     def test_xeq_cld_restores_x_or_alpha(self):
         """XEQ CLD borra mensaje en pantalla y muestra X o ALPHA."""
         self.w.stack.X = 12.5

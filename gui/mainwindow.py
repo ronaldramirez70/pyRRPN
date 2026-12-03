@@ -425,6 +425,10 @@ class MainWindow(QMainWindow):
             return
 
         self._ensure_not_typing()
+        if isinstance(self.stack.X, str) or isinstance(self.stack.Y, str):
+            self._log(f"op({s}): ALPHA DATA (X={self.stack.X!r}, Y={self.stack.Y!r})")
+            self._set_display("ALPHA DATA")
+            return
         try:
             self.stack.binary_op(OPERATORS[s])
             self._log(f"OP {s}: X={self.stack.X}, Y={self.stack.Y}, lastx={self.stack.lastx}")
@@ -1678,6 +1682,9 @@ class MainWindow(QMainWindow):
                 self.xeq_registry[label]()
             else:
                 print(f"XEQ {label}: NO ENCONTRADO")
+                self._set_display("NONEXISTENT")
+                self.refresh_annunciators()
+                return
         elif label.startswith("TONE ") and label[5:].strip().isdigit():
             self.play_tone(int(label[5:].strip()))
         elif label[:4] in ("FIX ", "SCI ", "ENG ") and label[4:].strip().isdigit():
@@ -1688,6 +1695,9 @@ class MainWindow(QMainWindow):
             self.xeq_registry[label]()
         else:
             print(f"XEQ {label}: NO ENCONTRADO")
+            self._set_display("NONEXISTENT")
+            self.refresh_annunciators()
+            return
         self.refresh_annunciators()
         any_pending = any(mod.is_pending() for mod in self.pymodules.values())
         if self.pending is None and not any_pending:
