@@ -1453,6 +1453,47 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Error", f"Archivo inv?lido: {exc}")
 
+    def xeq_clp(self):
+        """XEQ CLP: borra el programa del LBL indicado hasta su END (o todo si est? vac?o)."""
+        if self.program is None or self.program.size == 0:
+            self._log("CLP: no hay programa")
+            return
+        name, ok = QInputDialog.getText(
+            self, "Clear Program (CLP)", "Etiqueta LBL (vac?o = borrar todo):"
+        )
+        if not ok:
+            return
+        target = name.strip().upper()
+        if not target:
+            self.program = Program()
+            self._log("PRGM: memoria de programa limpiada (CLP)")
+        else:
+            instrs = list(self.program._instructions)
+            idx = next(
+                (k for k, ins in enumerate(instrs)
+                 if ins.op is Op.LBL and (ins.arg or "").upper() == target),
+                None,
+            )
+            if idx is None:
+                self._set_display("NONEXISTENT")
+                self._log(f"CLP: LBL {target} no encontrado")
+                return
+            end_idx = next(
+                (k for k in range(idx + 1, len(instrs)) if instrs[k].op is Op.END),
+                len(instrs) - 1,
+            )
+            del instrs[idx:end_idx + 1]
+            new_prog = Program()
+            for ins in instrs:
+                new_prog.append(ins)
+            self.program = new_prog
+            self._log(f"PRGM: borrado LBL {target} ({self.program.size} instrucciones restantes)")
+        self.flag_prgm = False
+        self.run_mode = False
+        self.alpha_buffer = ""
+        self._save_continuous_program()
+        self.refresh()
+
     def _handle_isg_prgm(self):
         """ISG en PRGM (shift de tecla42). Graba Op.ISG."""
         if not self.flag_shift:

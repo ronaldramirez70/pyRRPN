@@ -1780,6 +1780,27 @@ class TestProgramGui(unittest.TestCase):
         )
         self.assertEqual(self.w.display.text(), "LISTO")
 
+    def test_xeq_clp_clears_program(self):
+        """XEQ CLP con entrada vac?a borra todo; con etiqueta borra solo ese LBL..END."""
+        from unittest.mock import patch
+        from core.program import Program
+
+        self.w.program = Program()
+        for ins in [
+            Instruction(Op.LBL, "P1"), Instruction(Op.PUSH, "1"), Instruction(Op.END),
+            Instruction(Op.LBL, "P2"), Instruction(Op.PUSH, "2"), Instruction(Op.END),
+        ]:
+            self.w.program.append(ins)
+
+        with patch("gui.mainwindow.QInputDialog.getText", return_value=("P1", True)):
+            self.w.xeq_registry["CLP"]()
+        self.assertEqual(self.w.program.size, 3)
+        self.assertEqual(self.w.program.instruction_at(0), Instruction(Op.LBL, "P2"))
+
+        with patch("gui.mainwindow.QInputDialog.getText", return_value=("", True)):
+            self.w.xeq_registry["CLP"]()
+        self.assertEqual(self.w.program.size, 0)
+
     def test_show_program_result_halted_sin_str(self):
         """_show_program_result(halted) con X=0 muestra X formateado (HP-41)."""
         from core.program import RunResult

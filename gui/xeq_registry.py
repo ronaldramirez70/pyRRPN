@@ -101,6 +101,7 @@ def build_xeq_registry(win):
         "LOAD":      win.xeq_load,
         "EXPORT":    win.xeq_export_hp41,
         "IMPORT":    win.xeq_import_hp41,
+        "CLP":       win.xeq_clp,
 
         # Flags (XEQ)
         "SF":    win.xeq_sf,
