@@ -1016,7 +1016,12 @@ class MainWindow(QMainWindow):
         """Setea el display y lo manda a la VFD (si hay)."""
         self._log(f"DISPLAY: {text!r}")
         self.display.setText(text)
+        if hasattr(self.display, "repaint"):
+            self.display.repaint()
         self._push_vfd(text)
+        cb = getattr(self, "_on_ui_change", None)
+        if cb is not None:
+            cb()
 
     def _connect_vfd(self, port: str, baud: int):
         """(Re)conecta la VFD. Cierra la anterior si había. No-op si falla."""
@@ -1733,6 +1738,9 @@ class MainWindow(QMainWindow):
         if self.flags_numeric[9]:
             ann.append("Z")
         self.annunciators.setText("  ".join(ann))
+        cb = getattr(self, "_on_ui_change", None)
+        if cb is not None:
+            cb()
 
     def refresh(self):
         text = ""

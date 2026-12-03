@@ -164,6 +164,8 @@ class HP41Preview(QWidget):
         super().__init__()
 
         self.adapter = adapter
+        if adapter is not None and hasattr(adapter, "mw"):
+            adapter.mw._on_ui_change = self.repaint
         self.setFixedSize(self.DESIGN_WIDTH, self.DESIGN_HEIGHT)
         self.setMouseTracking(True)
 
