@@ -479,6 +479,9 @@ class MainWindow(QMainWindow):
 
 
     def clear_x(self):
+        if self.run_mode and self.output_state.get("status") != "prompt":
+            self.run_mode = False
+            self.output_state = {"status": "idle", "values": [], "index": 0}
         self.stack.lastx = self.stack.X
         self._clear_entry()
         self.stack.X = 0
@@ -1730,7 +1733,7 @@ class MainWindow(QMainWindow):
             self._show_program_line()
             return
         # Fase 17.6: si estamos en run_mode esperando PROMPT, no sobrescribir
-        if self.run_mode:
+        if self.run_mode and self.output_state.get("status") == "prompt":
             self.refresh_annunciators()
             return
         # Fase 20.5: si hay pending activo, no sobrescribir el display
