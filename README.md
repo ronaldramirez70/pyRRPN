@@ -6,9 +6,9 @@ Emulador de **HP-41C** en Python con interfaz **PySide6**, máquina virtual de p
 # pyRRPN — Emulador de HP-41C
 
 > **Versión**: v1.11.1
-> **Fecha**: 28/11/2026
-> **Tests**: **876/876 OK**
-> **Estado**: ✅ Proyecto estable, Math Pac (PyMATH) + Flag 9/CZ + VFD configurable
+> **Fecha**: 03/12/2026
+> **Tests**: **982/982 OK**
+> **Estado**: ✅ Proyecto estable, fidelidad HP-41C + PyMATH + VFD + PyInstaller (`982/982 OK`)
 
 ---
 
@@ -450,6 +450,13 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 
 ---
 
+## ✨ Actualización reciente (03/12/2026)
+
+- **Fidelidad HP-41C**: `ISG`/`DSE` en formato `cccccc.fffii` (`DSE <= limit`), *goose* `0xFE` en `PSE`, salida en `X` sin `DONE`/`HALT`, prefijo `0x60` en `ALPHA`, `PI` en LCD, `NONEXISTENT` y `ALPHA DATA` en pantalla, `FIX`/`SCI`/`ENG` directos en `PRGM` y corrección de `←` en `LBL _` y `XEQ _`.
+- **Gestión de programas**: `XEQ CLP` (por etiqueta `LBL` o total), `XEQ CLD`, `EXPORT`/`IMPORT` con `QFileDialog` para rutas externas (`.hp41`/`.prgm`) y memoria continua (`config/last_program.prgm`).
+- **Arquitectura modular**: extracción de `ProgramRunnerMixin` (`gui/program_runner.py`), `ProgramIOMixin` (`gui/program_io.py`) y `CatalogMixin` (`gui/catalog_ui.py`) desde `gui/mainwindow.py` (~609 líneas menos).
+- **Auditoría y empaquetado**: suite transversal `tests/test_hp41_full_audit.py` (**982/982 OK**) y compilación `--onedir` con PyInstaller (`pyRRPN.spec`).
+
 ## 📊 Historial de versiones
 
 | Versión | Cambios | Tests |
@@ -524,18 +531,25 @@ Para calcular $(1 + 2i) + (3 + 4i) = 4 + 6i$:
 
 ---
 
-## 📄 Licencia
+## 📄 Licencia y avisos de terceros
 
-**pyRRPN** es un proyecto educativo/emulador. La HP-41C es una marca registrada de Hewlett-Packard. Este proyecto **no está afiliado** a HP.
+Copyright (C) 2026 **rrrr pyRRPN** (`rrrr.ramirez@gmail.com`)
+
+Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo los términos de la **Licencia Pública General de GNU (GNU GPLv3)** publicada por la Free Software Foundation, versión 3 o posterior. Este software se distribuye **SIN GARANTÍA ALGUNA**, ni siquiera la garantía implícita de comercialización o idoneidad para un propósito particular. Consulta [`LICENSE`](LICENSE) para el texto completo del contrato.
+
+### Componentes y recursos de terceros
+
+- **PySide6 / Qt for Python** — Licencia **LGPLv3** (enlace dinámico en distribución `--onedir`).
+- **NumPy** y **SciPy** — Licencia **BSD-3-Clause**.
+- **Pillow (PIL)** — Licencia **HPND / MIT-CMU**.
+- **Fuente `fonts/41chrset.ttf` (HP41 Character Set)** — Incluida para representación fiel del display de 14 segmentos de la HP-41C.
+- **HP41UC (opcional, externo)** — Utilidad de **Leo Duran** referenciada únicamente en `scripts/raw_to_hp41.py` para conversión offline de archivos `.raw`; **no se redistribuye** en el repositorio ni en el ejecutable.
+
+La HP-41C es una marca registrada de Hewlett-Packard. Este proyecto **no está afiliado** a HP.
 
 ---
 
 ## ✍️ Autores
 
-- **Asistente de Desarrollo** — Implementación y documentación.
-- **Usuario** — Revisión, testing, decisiones de diseño.
-
----
-
-**Fin del README**
-
+- **rrrr pyRRPN** (`rrrr.ramirez@gmail.com`) — Autor, arquitectura, revisión y pruebas.
+- **Asistente de Desarrollo** — Implementación, refactorización y documentación.
