@@ -479,7 +479,7 @@ class MainWindow(QMainWindow):
 
 
     def clear_x(self):
-        if self.run_mode and self.output_state.get("status") != "prompt":
+        if self.run_mode:
             self.run_mode = False
             self.output_state = {"status": "idle", "values": [], "index": 0}
         self.stack.lastx = self.stack.X
@@ -1666,6 +1666,15 @@ class MainWindow(QMainWindow):
         
     def on_key(self):
         print("ON")
+        if self.run_mode:
+            self.run_mode = False
+            self.output_state = {"status": "idle", "values": [], "index": 0}
+        self.pending = None
+        self.pending_digits = ""
+        self.flag_alpha = False
+        self.flag_shift = False
+        self.refresh()
+        self.refresh_annunciators()
 
     # =====================================================
     # ANGLE MODE
