@@ -1,0 +1,10 @@
+# Dependencias principales de pyRRPN (Python 3.10+)
+
+PySide6>=6.11.1  # Interfaz gráfica Qt6
+numpy>=2.5.4  # C?lculo numerico y matrices (PyMATH)
+scipy>=1.18.1  # ?lgebra lineal y funciones cientificas (PyMATH)
+Pillow>=12.2.0  # Procesamiento de imagenes y recursos BMP
+pyserial>=3.5  # Comunicación serial opcional con display VFD
+
+# Opcional para empaquetado (.exe):
+# pyinstaller>=6.22.3
