@@ -1,4 +1,0 @@
-pyrrpn_env) PS C:\pyRRPN\Win32App_x86> .\hp41uc.exe /r=hexdec.raw /t=hexdec.txt
-raw[ C:\pyRRPN\Win32App_x86\hexdec.raw ] => txt[ C:\pyRRPN\Win32App_x86\hexdec.txt ]
-1010 bytes written.
-(pyrrpn_env) PS C:\pyRRPN\Win32App_x86>
