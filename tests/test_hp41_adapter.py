@@ -7,7 +7,8 @@ import os
 import sys
 
 # 1. Forzar la ruta absoluta de la raíz de tu proyecto
-PROJECT_ROOT = r"C:\pyRRPN"
+from pathlib import Path
+PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
 
 # 2. Agregarla al inicio de sys.path para que tenga máxima prioridad
 if PROJECT_ROOT not in sys.path:
