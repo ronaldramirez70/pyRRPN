@@ -32,11 +32,53 @@ def to_radians(x: float, angle_mode: str) -> float:
     return x
 
 
+def from_hms(x: float) -> float:
+    """HR: convierte HH.MMSSss / GG.MMSSss a decimal."""
+    sign = -1.0 if x < 0 else 1.0
+    ax = abs(float(x))
+    h = int(ax)
+    rem = (ax - h) * 100.0
+    m = int(rem + 1e-12)
+    s = (rem - m) * 100.0
+    return sign * (h + m / 60.0 + s / 3600.0)
+
+
+def to_hms(x: float) -> float:
+    """HMS: convierte decimal a HH.MMSSss / GG.MMSSss."""
+    sign = -1.0 if x < 0 else 1.0
+    ax = abs(float(x))
+    h = int(ax)
+    total_sec = round((ax - h) * 3600.0, 6)
+    m = int(total_sec // 60)
+    s = total_sec - m * 60
+    if s >= 60.0:
+        s -= 60.0
+        m += 1
+    if m >= 60:
+        m -= 60
+        h += 1
+    return sign * (h + m / 100.0 + s / 10000.0)
+
+
+def hms_add(y: float, x: float) -> float:
+    """HMS+: suma Y + X en formato HH.MMSSss."""
+    return to_hms(from_hms(y) + from_hms(x))
+
+
+def hms_sub(y: float, x: float) -> float:
+    """HMS-: resta Y - X en formato HH.MMSSss."""
+    return to_hms(from_hms(y) - from_hms(x))
+
+
 def eval_unary(op_name: str, x: float, angle_mode: str = "RAD") -> float:
     """Evalúa una operación unaria pura sobre `x`.
 
     Lanza KeyError si `op_name` no está soportada.
     """
+    if op_name == "hr":
+        return from_hms(x)
+    if op_name == "hms":
+        return to_hms(x)
     if op_name == "sin":
         return math.sin(to_radians(x, angle_mode))
     if op_name == "cos":
