@@ -513,10 +513,10 @@ class TestCalculator(unittest.TestCase):
     # =====================================================
 
     def test_deg_rad(self):
-        self.assertEqual(self.w.angle_mode, "RAD")
+        self.assertEqual(self.w.angle_mode, "DEG")
         self.press("tecla31")
-        self.press("tecla23")  # SIN en DEG no cambia el modo
-        self.assertEqual(self.w.angle_mode, "RAD")
+        self.press("tecla23")  # SIN no cambia el modo angular
+        self.assertEqual(self.w.angle_mode, "DEG")
 
     # =====================================================
     # FASE 7: FUNCIONES AMPLIADAS
@@ -931,7 +931,7 @@ class TestCalculator(unittest.TestCase):
         self.press("tecla41")
         self.xeq("R-P")
         self.assertAlmostEqual(self.X(), 5.0)
-        self.assertAlmostEqual(self.Y(), math.atan2(3.0, 4.0))
+        self.assertAlmostEqual(self.Y(), math.degrees(math.atan2(3.0, 4.0)))
 
     # =====================================================
     # FASE 15.2 — ALIAS UNARIOS HP-41C CON ^

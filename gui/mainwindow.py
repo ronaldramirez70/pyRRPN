@@ -235,7 +235,7 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
             registers=self.registers,
             flags=self.flags_numeric,
             alpha_buffer=self.alpha_buffer,
-            angle_mode="RAD",   # valor inicial
+            angle_mode="DEG",   # valor inicial
             dispatch=self._xeq_dispatch_vm,
             unary_dispatch=self._unary_dispatch_vm,
             binary_dispatch=self._binary_dispatch_vm,
