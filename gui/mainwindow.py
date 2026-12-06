@@ -425,6 +425,14 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
     # v1.11.0: Redireccionamiento de teclado complejo (Flag 9 ON)
     COMPLEX_KEY_OPS = _COMPLEX_KEY_OPS
 
+    def _xeq_hms_bin(self, add: bool = True):
+        from core.math_engine import hms_add, hms_sub
+        self._ensure_not_typing()
+        fn = hms_add if add else hms_sub
+        self.stack.binary_op(fn)
+        self._log(f"{'HMS+' if add else 'HMS-'}: X={self.stack.X}")
+        self.refresh()
+
     def op(self, s):
         if self._dispatch_pymath(self.COMPLEX_KEY_OPS.get(s)):
             return

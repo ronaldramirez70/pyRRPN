@@ -67,5 +67,16 @@ class TestMathEngine(unittest.TestCase):
         self.assertEqual(COMPLEX_UNARY_OPS["inv"], "CINV")
 
 
+    def test_hr_hms_and_hms_arithmetic(self):
+        from core.math_engine import eval_unary, hms_add, hms_sub
+
+        self.assertAlmostEqual(eval_unary("hr", 12.3045), 12.5125, places=6)
+        self.assertAlmostEqual(eval_unary("hms", 12.5125), 12.3045, places=6)
+        self.assertAlmostEqual(eval_unary("hr", -1.30), -1.5, places=6)
+        self.assertAlmostEqual(eval_unary("hms", -1.5), -1.3, places=6)
+        self.assertAlmostEqual(hms_add(1.45, 0.30), 2.15, places=6)
+        self.assertAlmostEqual(hms_sub(2.15, 0.30), 1.45, places=6)
+
+
 if __name__ == "__main__":
     unittest.main()
