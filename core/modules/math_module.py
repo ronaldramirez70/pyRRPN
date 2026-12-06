@@ -1704,6 +1704,48 @@ class PyMATH(PyModule):
     # FASE 10d: TRIÁNGULOS
     # =====================================================
 
+    def _tri_to_rad(self, ang: float) -> float:
+        mode = getattr(self.w, "angle_mode", "DEG")
+        if mode == "RAD":
+            return float(ang)
+        if mode == "GRAD":
+            return float(ang) * math.pi / 200.0
+        return math.radians(ang)
+
+    def _tri_from_rad(self, rad: float) -> float:
+        mode = getattr(self.w, "angle_mode", "DEG")
+        if mode == "RAD":
+            return float(rad)
+        if mode == "GRAD":
+            return float(rad) * 200.0 / math.pi
+        return math.degrees(rad)
+
+    def _tri_pi(self) -> float:
+        mode = getattr(self.w, "angle_mode", "DEG")
+        if mode == "RAD":
+            return math.pi
+        if mode == "GRAD":
+            return 200.0
+        return 180.0
+
+    def _tri_finish(self, s1, a1, s2, a2, s3, a3, area):
+        self.w.stack.X = s1
+        self.w.stack.Y = a1
+        self.w.stack.Z = s2
+        self.w.stack.T = area
+        self._start_output(
+            labels=["S1", "A1", "S2", "A2", "S3", "A3", "AREA"],
+            values=[s1, a1, s2, a2, s3, a3, area],
+        )
+        self.matrix_state = {}
+
+    def _tri_fail(self, msg: str):
+        print(msg)
+        self.w.stack.X = float("nan")
+        self._pending = None
+        self.matrix_state = {}
+        self.w.refresh()
+
     def sss(self):
         self._pending = "SSS"
         self.matrix_state = {"step": 0, "s1": None, "s2": None, "s3": None}
@@ -1727,27 +1769,17 @@ class PyMATH(PyModule):
     def _sss_solve(self):
         st = self.matrix_state
         s1, s2, s3 = st["s1"], st["s2"], st["s3"]
-        if s1 + s2 <= s3 or s1 + s3 <= s2 or s2 + s3 <= s1:
-            print("SSS: lados no forman triángulo → nan")
-            self.w.stack.X = float("nan")
-            self._pending = None
-            self.matrix_state = {}
-            self.w.refresh()
+        if s1 <= 0 or s2 <= 0 or s3 <= 0 or s1 + s2 <= s3 or s1 + s3 <= s2 or s2 + s3 <= s1:
+            self._tri_fail("SSS: lados no forman tri?ngulo -> nan")
             return
-        a1 = math.degrees(math.acos((s2*s2 + s3*s3 - s1*s1) / (2*s2*s3)))
-        a2 = math.degrees(math.acos((s1*s1 + s3*s3 - s2*s2) / (2*s1*s3)))
-        a3 = 180.0 - a1 - a2
+        c1 = max(-1.0, min(1.0, (s1*s1 + s2*s2 - s3*s3) / (2*s1*s2)))
+        c2 = max(-1.0, min(1.0, (s2*s2 + s3*s3 - s1*s1) / (2*s2*s3)))
+        a1 = self._tri_from_rad(math.acos(c1))
+        a2 = self._tri_from_rad(math.acos(c2))
+        a3 = self._tri_pi() - a1 - a2
         p = (s1 + s2 + s3) / 2.0
-        area = math.sqrt(p * (p - s1) * (p - s2) * (p - s3))
-        self.w.stack.X = a1
-        self.w.stack.Y = a2
-        self.w.stack.Z = a3
-        self.w.stack.T = area
-        self._start_output(
-            labels=["S1", "A1", "S2", "A2", "S3", "A3", "AREA"],
-            values=[s1, a1, s2, a2, s3, a3, area],
-        )
-        self.matrix_state = {}
+        area = math.sqrt(max(0.0, p * (p - s1) * (p - s2) * (p - s3)))
+        self._tri_finish(s1, a1, s2, a2, s3, a3, area)
 
     def saa(self):
         self._pending = "SAA"
@@ -1772,31 +1804,19 @@ class PyMATH(PyModule):
     def _saa_solve(self):
         st = self.matrix_state
         a1, a2, s3 = st["a1"], st["a2"], st["s3"]
-        a3 = 180.0 - a1 - a2
-        if a3 <= 0:
-            print("SAA: A1 + A2 >= 180° → nan")
-            self.w.stack.X = float("nan")
-            self._pending = None
-            self.matrix_state = {}
-            self.w.refresh()
+        a3 = self._tri_pi() - a1 - a2
+        if a1 <= 0 or a2 <= 0 or a3 <= 0 or s3 <= 0:
+            self._tri_fail("SAA: ?ngulos o lado inv?lidos -> nan")
             return
-        a1r, a2r, a3r = math.radians(a1), math.radians(a2), math.radians(a3)
-        s1 = s3 * math.sin(a1r) / math.sin(a3r)
-        s2 = s3 * math.sin(a2r) / math.sin(a3r)
-        area = 0.5 * s1 * s2 * math.sin(a3r)
-        self.w.stack.X = s1
-        self.w.stack.Y = s2
-        self.w.stack.Z = a3
-        self.w.stack.T = area
-        self._start_output(
-            labels=["A1", "A2", "S3", "S1", "S2", "A3", "AREA"],
-            values=[a1, a2, s3, s1, s2, a3, area],
-        )
-        self.matrix_state = {}
+        a1r, a2r, a3r = self._tri_to_rad(a1), self._tri_to_rad(a2), self._tri_to_rad(a3)
+        s1 = s3 * math.sin(a2r) / math.sin(a1r)
+        s2 = s3 * math.sin(a3r) / math.sin(a1r)
+        area = 0.5 * s1 * s2 * math.sin(a1r)
+        self._tri_finish(s1, a1, s2, a2, s3, a3, area)
 
     def asa(self):
         self._pending = "ASA"
-        self.matrix_state = {"step": 0, "a1": None, "s1": None, "a2": None}
+        self.matrix_state = {"step": 0, "a1": None, "s2": None, "a2": None}
         self.w._set_display("A1?")
 
     def _asa_input(self, value):
@@ -1804,10 +1824,10 @@ class PyMATH(PyModule):
         if st["step"] == 0:
             st["a1"] = value
             st["step"] = 1
-            self.w._set_display("S1?")
+            self.w._set_display("S2?")
             return
         if st["step"] == 1:
-            st["s1"] = value
+            st["s2"] = value
             st["step"] = 2
             self.w._set_display("A2?")
             return
@@ -1816,28 +1836,16 @@ class PyMATH(PyModule):
 
     def _asa_solve(self):
         st = self.matrix_state
-        a1, s1, a2 = st["a1"], st["s1"], st["a2"]
-        a3 = 180.0 - a1 - a2
-        if a3 <= 0:
-            print("ASA: A1 + A2 >= 180° → nan")
-            self.w.stack.X = float("nan")
-            self._pending = None
-            self.matrix_state = {}
-            self.w.refresh()
+        a1, s2, a2 = st["a1"], st["s2"], st["a2"]
+        a3 = self._tri_pi() - a1 - a2
+        if a1 <= 0 or a2 <= 0 or a3 <= 0 or s2 <= 0:
+            self._tri_fail("ASA: ?ngulos o lado inv?lidos -> nan")
             return
-        a1r, a2r, a3r = math.radians(a1), math.radians(a2), math.radians(a3)
-        s2 = s1 * math.sin(a2r) / math.sin(a1r)
-        s3 = s1 * math.sin(a3r) / math.sin(a1r)
-        area = 0.5 * s1 * s2 * math.sin(a3r)
-        self.w.stack.X = s2
-        self.w.stack.Y = s3
-        self.w.stack.Z = a3
-        self.w.stack.T = area
-        self._start_output(
-            labels=["A1", "S1", "A2", "S2", "S3", "A3", "AREA"],
-            values=[a1, s1, a2, s2, s3, a3, area],
-        )
-        self.matrix_state = {}
+        a1r, a2r, a3r = self._tri_to_rad(a1), self._tri_to_rad(a2), self._tri_to_rad(a3)
+        s1 = s2 * math.sin(a2r) / math.sin(a3r)
+        s3 = s2 * math.sin(a1r) / math.sin(a3r)
+        area = 0.5 * s1 * s2 * math.sin(a1r)
+        self._tri_finish(s1, a1, s2, a2, s3, a3, area)
 
     def sas(self):
         self._pending = "SAS"
@@ -1862,20 +1870,16 @@ class PyMATH(PyModule):
     def _sas_solve(self):
         st = self.matrix_state
         s1, a1, s2 = st["s1"], st["a1"], st["s2"]
-        a1r = math.radians(a1)
+        if s1 <= 0 or s2 <= 0 or a1 <= 0 or a1 >= self._tri_pi():
+            self._tri_fail("SAS: datos inv?lidos -> nan")
+            return
+        a1r = self._tri_to_rad(a1)
         s3 = math.sqrt(s1*s1 + s2*s2 - 2*s1*s2*math.cos(a1r))
-        a2 = math.degrees(math.acos((s1*s1 + s3*s3 - s2*s2) / (2*s1*s3)))
-        a3 = 180.0 - a1 - a2
+        c2 = max(-1.0, min(1.0, (s2*s2 + s3*s3 - s1*s1) / (2*s2*s3)))
+        a2 = self._tri_from_rad(math.acos(c2))
+        a3 = self._tri_pi() - a1 - a2
         area = 0.5 * s1 * s2 * math.sin(a1r)
-        self.w.stack.X = s3
-        self.w.stack.Y = a2
-        self.w.stack.Z = a3
-        self.w.stack.T = area
-        self._start_output(
-            labels=["S1", "A1", "S2", "S3", "A2", "A3", "AREA"],
-            values=[s1, a1, s2, s3, a2, a3, area],
-        )
-        self.matrix_state = {}
+        self._tri_finish(s1, a1, s2, a2, s3, a3, area)
 
     def ssa(self):
         self._pending = "SSA"
@@ -1900,29 +1904,23 @@ class PyMATH(PyModule):
     def _ssa_solve(self):
         st = self.matrix_state
         s1, s2, a2 = st["s1"], st["s2"], st["a2"]
-        a2r = math.radians(a2)
-        sin_a1 = s1 * math.sin(a2r) / s2
-        if abs(sin_a1) > 1:
-            print("SSA: sin(A1) > 1, sin solución → nan")
-            self.w.stack.X = float("nan")
-            self._pending = None
-            self.matrix_state = {}
-            self.w.refresh()
+        if s1 <= 0 or s2 <= 0 or a2 <= 0 or a2 >= self._tri_pi():
+            self._tri_fail("SSA: datos inv?lidos -> nan")
             return
-        a1 = math.degrees(math.asin(sin_a1))
-        a3 = 180.0 - a1 - a2
-        a3r = math.radians(a3)
-        s3 = s1 * math.sin(a3r) / math.sin(math.radians(a1))
-        area = 0.5 * s1 * s2 * math.sin(a3r)
-        self.w.stack.X = a1
-        self.w.stack.Y = s3
-        self.w.stack.Z = a3
-        self.w.stack.T = area
-        self._start_output(
-            labels=["S1", "S2", "A2", "A1", "S3", "A3", "AREA"],
-            values=[s1, s2, a2, a1, s3, a3, area],
-        )
-        self.matrix_state = {}
+        a2r = self._tri_to_rad(a2)
+        sin_a3 = s2 * math.sin(a2r) / s1
+        if abs(sin_a3) > 1.0:
+            self._tri_fail("SSA: sin(A3) > 1, sin soluci?n -> nan")
+            return
+        a3 = self._tri_from_rad(math.asin(sin_a3))
+        a1 = self._tri_pi() - a2 - a3
+        if a1 <= 0:
+            self._tri_fail("SSA: tri?ngulo inv?lido -> nan")
+            return
+        a1r = self._tri_to_rad(a1)
+        s3 = s1 * math.sin(a1r) / math.sin(a2r)
+        area = 0.5 * s1 * s2 * math.sin(a1r)
+        self._tri_finish(s1, a1, s2, a2, s3, a3, area)
 
     # =====================================================
     # SALIDA ESTILO HP-41C
