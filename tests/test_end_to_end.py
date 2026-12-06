@@ -304,7 +304,7 @@ class TestEndToEnd(unittest.TestCase):
             self.type_and_enter(v)
         self.assertAlmostEqual(self.output_val(pymath, 0), 3, places=6)   # S1
         self.press("tecla84")
-        self.assertAlmostEqual(self.output_val(pymath, 1), 36.8699, places=2)  # A1
+        self.assertAlmostEqual(self.output_val(pymath, 1), 90.0, places=2)     # A1 (horario)
         for _ in range(4):
             self.press("tecla84")
         self.assertAlmostEqual(self.output_val(pymath, 6), 6, places=6)   # AREA
