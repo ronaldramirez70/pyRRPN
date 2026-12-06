@@ -995,7 +995,15 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
     # =====================================================
 
     def set_pending(self, op):
-        self._ensure_not_typing()
+        if any(mod.is_pending() for mod in self.pymodules.values()):
+            if self.typing and self.entry not in ("", "-"):
+                try:
+                    self.stack.push(float(self.entry))
+                except ValueError:
+                    pass
+                self._clear_entry()
+        else:
+            self._ensure_not_typing()
         self.pending = op
         self.pending_digits = ""
         # LBL, GTO, STO, RCL, SF, CF, FS?, ST+, ST-, ST*, ST/, ARCL, VIEW, ASTO → 2 dígitos

@@ -549,7 +549,12 @@ class PyMATH(PyModule):
              return False  # deja pasar ENTER y dígitos al stack normal
 
         if key_id in ("tecla41", "tecla84"):
-            value = float(entry) if typing and entry not in ("", "-") else 0.0
+            if typing and entry not in ("", "-"):
+                value = float(entry)
+            elif self._pending in ("SSS", "SAS", "ASA", "SAA", "SSA"):
+                value = float(self.w.stack.X)
+            else:
+                value = 0.0
             self._pending_input(value)
             return True
         return False
