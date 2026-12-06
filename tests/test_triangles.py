@@ -96,5 +96,28 @@ class TestTriangles(unittest.TestCase):
         self.assertAlmostEqual(vals[6], 6.0, places=5)
 
 
+    def test_sas_allows_xeq_hr_during_angle_prompt(self):
+        self.w._execute_xeq_label("SAS")
+        # S1 = 171.63
+        for k in ("tecla72", "tecla52", "tecla72", "tecla83", "tecla64", "tecla74", "tecla84"):
+            self.w.press_key(k)
+        # A1 = 98.12 -> XEQ HR (98.2) -> R/S
+        for k in ("tecla54", "tecla53", "tecla83", "tecla72", "tecla73"):
+            self.w.press_key(k)
+        self.w.set_pending("XEQ")
+        self.w.entry = "HR"
+        self.w.execute_xeq()
+        self.assertAlmostEqual(self.w.stack.X, 98.2, places=6)
+        self.w.press_key("tecla84")  # R/S toma 98.2 de X para A1
+        # S2 = 297.35 -> R/S
+        for k in ("tecla73", "tecla54", "tecla52", "tecla83", "tecla74", "tecla63", "tecla84"):
+            self.w.press_key(k)
+        vals = self.pymath.output_state["values"]
+        self.assertAlmostEqual(vals[0], 171.63, places=4)
+        self.assertAlmostEqual(vals[1], 98.2, places=4)
+        self.assertAlmostEqual(vals[2], 297.35, places=4)
+        self.assertAlmostEqual(vals[6], 25256.2094, places=3)
+
+
 if __name__ == "__main__":
     unittest.main()
