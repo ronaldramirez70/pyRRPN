@@ -153,7 +153,8 @@ def _build_small_keys(win, central):
     for i, (file, _) in enumerate(right_block):
         key_id = file.replace(".bmp", "")
         cb = lambda k=key_id: win.press_key(k)
-        _make_small_key(win, central, file, right_start_x + i * SMALL_STEP, cb)
+        y_off = -2 if file == "teclaalpha.bmp" else 0
+        _make_small_key(win, central, file, right_start_x + i * SMALL_STEP, cb, y_offset=y_off)
 
 
 def _build_top_matrix(win, central):
@@ -258,8 +259,8 @@ def _make_key(win, parent, file, row, col, callback,
     return btn
 
 
-def _make_small_key(win, parent, file, x, callback):
-    btn = HPButton(parent, bmp(file), x, win.SMALL_KEYS_Y, callback)
+def _make_small_key(win, parent, file, x, callback, y_offset=0):
+    btn = HPButton(parent, bmp(file), x, win.SMALL_KEYS_Y + y_offset, callback)
     btn.setFixedSize(54, 60)
     return btn
 
