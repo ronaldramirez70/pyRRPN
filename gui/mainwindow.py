@@ -1185,6 +1185,10 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
     def toggle_prgm(self):
         self._handle_prgm_toggle()
 
+    def open_matrixwriter(self, pymath, initial_tab: int = 0, force_complex: bool = False):
+        from gui.hp48_matrix_dialog import run_matrixwriter_dialog
+        run_matrixwriter_dialog(self, pymath, initial_tab=initial_tab, force_complex=force_complex)
+
     def toggle_complex_mode(self, save: bool = True):
         """CZ: toggle flag 9 (modo complejo) + persistir + refrescar annunciators."""
         self.flags_numeric[9] = not self.flags_numeric[9]

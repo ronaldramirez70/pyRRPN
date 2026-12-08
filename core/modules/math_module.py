@@ -2505,21 +2505,11 @@ class PyMATH(PyModule):
         raise KeyError(f"Matriz {key} no encontrada")
 
     def _open_matrixwriter(self, initial_tab: int = 0, force_complex: bool = False):
-        from PySide6.QtWidgets import QWidget
-        from gui.hp48_matrix_dialog import HP48MatrixWriterDialog
-
-        parent = self.w if isinstance(self.w, QWidget) else None
-        dlg = HP48MatrixWriterDialog(
-            self,
-            parent=parent,
-            initial_tab=initial_tab,
-            force_complex=force_complex,
-        )
-        if dlg.exec() and dlg.saved_name and dlg.saved_matrix is not None:
-            m = dlg.saved_matrix
-            self.w._set_display(f"{dlg.saved_name} {m.rows}X{m.cols}")
+        opener = getattr(self.w, "open_matrixwriter", None)
+        if callable(opener):
+            opener(self, initial_tab=initial_tab, force_complex=force_complex)
         else:
-            self.w.refresh()
+            print("MTRW: interfaz grafica no disponible")
 
     def mtrw(self):
         self._open_matrixwriter(initial_tab=0, force_complex=False)

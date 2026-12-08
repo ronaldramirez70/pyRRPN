@@ -122,6 +122,19 @@ class TestPyMathHP48Integration(unittest.TestCase):
         self.assertIn("MTRW", cats["Matrices"])
         self.assertIn("CMATIN", cats["Matrices complejas"])
 
+    def test_core_layer_has_no_gui_imports_and_delegates(self):
+        from pathlib import Path
+        mm_src = Path("core/modules/math_module.py").read_text(encoding="utf-8")
+        self.assertNotIn("PySide6", mm_src)
+        self.assertNotIn("from gui", mm_src)
+        calls = []
+        self.win.open_matrixwriter = lambda mod, initial_tab=0, force_complex=False: calls.append(
+            (mod is self.mod, initial_tab, force_complex)
+        )
+        self.mod.mtrw()
+        self.mod.cmatin()
+        self.assertEqual(calls, [(True, 0, False), (True, 1, True)])
+
     def test_create_cmatrix_and_ops(self):
         name = self.mod.create_cmatrix_from_hp48("[[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]")
         self.assertEqual(name, "CM0")

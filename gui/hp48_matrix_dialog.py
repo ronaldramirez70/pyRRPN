@@ -511,3 +511,17 @@ class HP48MatrixWriterDialog(QDialog):
         self.saved_matrix = m
         print(f"MTRW: actualizada {name} ({rows}x{cols})")
         self.accept()
+
+
+def run_matrixwriter_dialog(window, pymath, initial_tab: int = 0, force_complex: bool = False):
+    dlg = HP48MatrixWriterDialog(
+        pymath,
+        parent=window,
+        initial_tab=initial_tab,
+        force_complex=force_complex,
+    )
+    if dlg.exec() and dlg.saved_name and dlg.saved_matrix is not None:
+        m = dlg.saved_matrix
+        window._set_display(f"{dlg.saved_name} {m.rows}X{m.cols}")
+    else:
+        window.refresh()
