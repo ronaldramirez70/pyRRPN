@@ -41,7 +41,7 @@ class HP48MatrixWriterDialog(QDialog):
         self._force_complex = force_complex
         self._backing_data = [[0j, 0j], [0j, 0j]]
 
-        self.setWindowTitle("MatrixWriter HP-48GX (MTRW)")
+        self.setWindowTitle("pyMatrixWrite (MTRW)")
         self.resize(680, 480)
 
         root = QVBoxLayout(self)
