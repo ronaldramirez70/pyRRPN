@@ -2469,22 +2469,33 @@ class PyMATH(PyModule):
         self._pending = "CMVEC"
         self.w._set_display("N?")
 
-    def create_cmatrix_from_hp48(self, text: str) -> str:
+    def _is_decimal_comma(self) -> bool:
+        flags = getattr(getattr(self, "w", None), "flags_numeric", None)
+        if flags is None:
+            return False
+        try:
+            return bool(flags[28])
+        except (KeyError, IndexError, TypeError):
+            return False
+
+    def create_cmatrix_from_hp48(self, text: str, decimal_comma=None) -> str:
         from core.complex_matrix import parse_hp48_complex_matrix
         from core.matrix import Matrix
 
-        data = parse_hp48_complex_matrix(text)
+        dc = self._is_decimal_comma() if decimal_comma is None else bool(decimal_comma)
+        data = parse_hp48_complex_matrix(text, decimal_comma=dc)
         rows, cols = len(data), len(data[0])
         name = self._next_cmatrix_name()
         self.cmatrices[name] = Matrix(rows, cols, data, name=name)
         print(f"CMATIN: creada {name} ({rows}x{cols})")
         return name
 
-    def create_matrix_from_hp48(self, text: str) -> str:
+    def create_matrix_from_hp48(self, text: str, decimal_comma=None) -> str:
         from core.complex_matrix import parse_hp48_matrix
         from core.matrix import Matrix
 
-        data, is_complex = parse_hp48_matrix(text)
+        dc = self._is_decimal_comma() if decimal_comma is None else bool(decimal_comma)
+        data, is_complex = parse_hp48_matrix(text, decimal_comma=dc)
         rows, cols = len(data), len(data[0])
         if is_complex:
             name = self._next_cmatrix_name()
@@ -2495,17 +2506,26 @@ class PyMATH(PyModule):
         print(f"MTRW: creada {name} ({rows}x{cols})")
         return name
 
-    def export_matrix_hp48(self, name: str, multiline: bool = False, fix_digits=None) -> str:
+    def export_matrix_hp48(self, name: str, multiline: bool = False, fix_digits=None, decimal_comma=None) -> str:
         from core.complex_matrix import format_hp48_matrix
 
+        dc = self._is_decimal_comma() if decimal_comma is None else bool(decimal_comma)
         key = name.strip().upper()
         if key in self.cmatrices:
             return format_hp48_matrix(
-                self.cmatrices[key], is_complex=True, multiline=multiline, fix_digits=fix_digits
+                self.cmatrices[key],
+                is_complex=True,
+                multiline=multiline,
+                fix_digits=fix_digits,
+                decimal_comma=dc,
             )
         if key in self.matrices:
             return format_hp48_matrix(
-                self.matrices[key], is_complex=False, multiline=multiline, fix_digits=fix_digits
+                self.matrices[key],
+                is_complex=False,
+                multiline=multiline,
+                fix_digits=fix_digits,
+                decimal_comma=dc,
             )
         raise KeyError(f"Matriz {key} no encontrada")
 

@@ -232,6 +232,30 @@ class TestHP48MatrixWriterDialog(unittest.TestCase):
         self.assertTrue(bool(dlg_c.combo_type.currentData()))
         dlg_c.close()
 
+    def test_decimal_comma_flag28_uses_semicolon_arg_separator(self):
+        data, is_c = parse_hp48_matrix(
+            "[[ (1,5;2,25) (3;-1) ] [ (0;4) (5,5;0) ]]",
+            decimal_comma=True,
+        )
+        self.assertTrue(is_c)
+        self.assertEqual(data, [[1.5 + 2.25j, 3 - 1j], [4j, 5.5 + 0j]])
+
+        win = _DummyWindow()
+        win.flags_numeric = {9: True, 28: True}
+        win.display_mode = "FIX"
+        win.fix_digits = 2
+        mod = PyMATH(win)
+        name = mod.create_cmatrix_from_hp48("[[ (1,5;2,25) (3;-1) ] [ (0;4) (5,5;0) ]]")
+        self.assertEqual(name, "CM0")
+        self.assertEqual(
+            mod.export_matrix_hp48("CM0", fix_digits=2),
+            "[ [ (1,50;2,25) (3,00;-1,00) ] [ (0,00;4,00) (5,50;0,00) ] ]",
+        )
+
+        dlg = HP48MatrixWriterDialog(mod, initial_tab=0, force_complex=False)
+        self.assertEqual(dlg.table.item(0, 0).text(), "(1,50;2,25)")
+        dlg.close()
+
 
 if __name__ == "__main__":
     unittest.main()
