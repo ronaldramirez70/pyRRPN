@@ -1351,7 +1351,7 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
                     text = self._apply_radix_mark(text)
                     self._set_display(text)
                 else:
-                    text = self.entry
+                    text = self._apply_radix_mark(self.entry)
                     self._set_display(text[:12])   # solo mantisa sin exp: truncar
             else:
                 text = self.format_number(self.stack.X)
