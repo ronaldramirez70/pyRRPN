@@ -529,6 +529,16 @@ class TestCalculator(unittest.TestCase):
         self.xeq("ABS")
         self.assertEqual(self.X(), 5.0)
 
+    def test_flag28_shows_comma_while_typing_before_enter(self):
+        self.w.flags_numeric[28] = True
+        self.type_number("2")
+        self.press("tecla83")
+        self.type_number("33")
+        self.assertEqual(self.w.display.text(), "2,33")
+        self.press("tecla41")  # ENTER
+        self.assertAlmostEqual(self.X(), 2.33)
+        self.assertEqual(self.w.display.text(), " 2,3300")
+
     def test_fact(self):
         self.type_number("5")
         self.xeq("FACT")
