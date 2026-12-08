@@ -76,8 +76,9 @@ class TestHP48MatrixMenu(unittest.TestCase):
         panel._trigger_slot(1)
         self.assertEqual(win.executed, ["MATRIX"])
 
+        self.assertEqual(len(panel.softkeys), 11)
         panel.next_page()
-        self.assertEqual(panel.softkeys[0].text(), "MTRN")
+        self.assertEqual(panel.softkeys[0].text(), "MEDIT")
         panel.prev_page()
 
         # Al activar Flag 9 / CZ cambia automaticamente a matrices complejas

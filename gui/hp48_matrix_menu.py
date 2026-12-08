@@ -133,7 +133,7 @@ class HP48MatrixMenuPanel(QWidget):
         fm = QFontMetrics(QFont("Consolas", 10))
         btn_w = fm.horizontalAdvance("M" * 10) + 10
         self.softkeys = []
-        for idx in range(10):
+        for idx in range(11):
             btn = QPushButton("")
             btn.setObjectName("SoftKey")
             btn.setFixedWidth(btn_w)

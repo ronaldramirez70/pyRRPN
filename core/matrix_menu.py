@@ -14,12 +14,12 @@ MATRIX_MENU_REAL_PAGES = [
             ("MMUL", "MMUL", "Multiplicar matrices reales (A?, B?)"),
             ("MADD", "MADD", "Sumar matrices reales (A?, B?)"),
             ("MSUB", "MSUB", "Restar matrices reales (A?, B?)"),
+            ("MTRN", "MTRN", "Transpuesta real (M?)"),
         ],
     ),
     (
         "Reales 2",
         [
-            ("MTRN", "MTRN", "Transpuesta real (M?)"),
             ("MEDIT", "MEDIT", "Editar celda de matriz real (M?, i?, j?, v?)"),
             ("MDEL", "MDEL", "Borrar matriz real (M?)"),
             ("SIMEQ", "SIMEQ", "Sistema lineal NxN paso a paso (N?)"),
@@ -47,12 +47,12 @@ MATRIX_MENU_COMPLEX_PAGES = [
             ("CMSOLVE", "CMSOLVE", "Resolver A*z = B complejo (CA?, CB?)"),
             ("CMMUL", "CMMUL", "Multiplicar matrices complejas (CA?, CB?)"),
             ("CMADD", "CMADD", "Sumar matrices complejas (CA?, CB?)"),
+            ("CMSUB", "CMSUB", "Restar matrices complejas (CA?, CB?)"),
         ],
     ),
     (
         "Complejas 2",
         [
-            ("CMSUB", "CMSUB", "Restar matrices complejas (CA?, CB?)"),
             ("CMTRN", "CMTRN", "Transpuesta compleja (CM?)"),
             ("CMH", "CMH", "Hermitica conjugada transpuesta (CM?)"),
             ("CMCONJ", "CMCONJ", "Conjugada elemento a elemento (CM?)"),
