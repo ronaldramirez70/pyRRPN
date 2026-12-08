@@ -93,7 +93,7 @@ class PyMATH(PyModule):
              raise RuntimeError(f"{cmd}: interactive prompt not supported inside program")
 
     _INTERACTIVE_COMMANDS = {
-     "MATRIX", "MTRW", "CMATIN", "CMATRIX", "CMVEC", "MVIEW", "CMVIEW", "MDEL", "CMDEL",
+     "MATRIX", "MTRW", "CMATIN", "MMENU", "CMATRIX", "CMVEC", "MVIEW", "CMVIEW", "MDEL", "CMDEL",
      "MEDIT", "MDET", "CMDET", "MINV", "CMINV", "MADD", "CMADD", "CM+",
      "MSUB", "CMSUB", "CM-", "MMUL", "CMMUL", "CM*", "MTRN", "CMTRN",
      "CMH", "CMCONJ", "MSOLVE", "CMSOLVE", "SIMEQ", "MSTO", "MRCL",
@@ -302,6 +302,7 @@ class PyMATH(PyModule):
             "POLY":  self.poly,
             "ROOTS": self.roots,
             "SOLVE": self.solve,
+            "MMENU":    self.mmenu,
             "MTRW":     self.mtrw,
             "CMATIN":   self.cmatin,
             "CMATRIX":  self.cmatrix,
@@ -334,12 +335,12 @@ class PyMATH(PyModule):
             "Matrices":            ["MATRIX", "MLIST", "MVIEW", "MDEL", "MEDIT",
                                     "MDET", "MINV", "MADD", "MSUB", "MMUL", "MTRN",
                                     "MSOLVE", "SIMEQ", "MSTO", "MRCL",
-                                    "VCOL", "VMAT", "PVT", "TRANS", "MTRW"],
+                                    "VCOL", "VMAT", "PVT", "TRANS", "MTRW", "MMENU"],
             "Hiperbólicas":        ["SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH"],
             "Complejos":           ["CIN", "CVIEW", "C+", "C-", "C*", "C/", "CINV", "MAGZ"],
             "Complejos avanzados": ["ZN", "Z1/N", "EZ", "LNZ", "AZ", "LOGZ",
                                     "ZW", "Z1/W", "SINZ", "COSZ", "TANZ"],
-            "Matrices complejas": ["MTRW", "CMATIN", "CMATRIX", "CMVEC", "CMLIST", "CMVIEW", "CMDEL",
+            "Matrices complejas": ["MMENU", "MTRW", "CMATIN", "CMATRIX", "CMVEC", "CMLIST", "CMVIEW", "CMDEL",
                                 "CMADD", "CMSUB", "CMMUL", "CMDET", "CMINV",
                                 "CMSOLVE", "CMTRN", "CMH", "CMCONJ"],
             "Triángulos":          ["SSS", "SAA", "ASA", "SAS", "SSA"],
@@ -2520,6 +2521,13 @@ class PyMATH(PyModule):
 
     def cmatin(self):
         self._open_matrixwriter(initial_tab=1, force_complex=True)
+
+    def mmenu(self):
+        opener = getattr(self.w, "open_matrix_menu", None)
+        if callable(opener):
+            opener()
+        else:
+            print("MMENU: interfaz grafica no disponible")
 
     def cmlist(self):
         if not self.cmatrices:

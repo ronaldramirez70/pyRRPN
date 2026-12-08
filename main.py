@@ -62,10 +62,13 @@ if gui == "hp41":
     app.aboutToQuit.connect(mw._save_continuous_program)                  # dueña del motor (no se muestra)
     adapter = HP41Adapter(mw)
     window = HP41Window(adapter)
+    mw.set_panel_anchor(window)
 else:
     # GUI actual (BMP) — comportamiento idéntico a v1.8.0
     window = MainWindow(continuous_program=True)
     app.aboutToQuit.connect(window._save_continuous_program)
 
 window.show()
+if gui == "hp41" and config.get("matrix_menu", False):
+    mw.open_matrix_menu()
 sys.exit(app.exec())
