@@ -26,9 +26,9 @@ DEFAULT_CONFIG = {
     "disabled": [],
     "quiet": False,
     "vfd": {"enabled": True, "port": "COM3", "baud": 9600},
-    "gui": "bmp",                    # ← NUEVO
-    },
-
+    "gui": "bmp",
+    "matrix_menu": False,
+}
 
 
 def ensure_config():
@@ -63,14 +63,15 @@ def load_config():
             "disabled": list(data.get("disabled", [])),
             "quiet": bool(data.get("quiet", False)),
             "vfd": _merge_vfd(data),
-            "gui": str(data.get("gui", "bmp")),   # ← NUEVO
+            "gui": str(data.get("gui", "bmp")),
+            "matrix_menu": bool(data.get("matrix_menu", False)),   # ← NUEVO
         }
     except Exception as e:
         print(f"⚠️  Error leyendo {CONFIG_PATH}: {e}, usando default")
         return dict(DEFAULT_CONFIG)
 
 
-def save_config(enabled, disabled=None, quiet=False, vfd=None, gui="bmp"):   # ← NUEVO param
+def save_config(enabled, disabled=None, quiet=False, vfd=None, gui="bmp", matrix_menu=False):   # ← NUEVO param
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(
@@ -79,7 +80,8 @@ def save_config(enabled, disabled=None, quiet=False, vfd=None, gui="bmp"):   # �
                 "disabled": list(disabled or []),
                 "quiet": bool(quiet),
                 "vfd": _merge_vfd({"vfd": vfd or {}}),
-                "gui": str(gui),                    # ← NUEVO
+                "gui": str(gui),
+                "matrix_menu": bool(matrix_menu),                    # ← NUEVO
             },
             f,
             indent=2,

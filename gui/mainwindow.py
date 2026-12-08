@@ -228,6 +228,10 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
         else:
             self._log("VFD: deshabilitada en config")
 
+        self._matrix_menu_panel = None
+        self._panel_anchor = self
+        self._matrix_menu_enabled = bool(config.get("matrix_menu", False)) if config else False
+
         # v1.8.0: VMContext persistente (al final, después de todos los widgets)
         from core.program import VMContext
         self.vm_context = VMContext(
@@ -310,6 +314,7 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
             quiet=config.get("quiet", False),
             vfd_config=config.get("vfd", {}),
             gui=config.get("gui", "bmp"),          # ← NUEVO
+            matrix_menu=config.get("matrix_menu", False),
             parent=self,
         )
         if dialog.exec() == QDialog.Accepted:
@@ -317,7 +322,10 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
             quiet = dialog.get_quiet()
             vfd_cfg = dialog.get_vfd_config()
             gui = dialog.get_gui()                  # ← NUEVO
-            save_config(selected, quiet=quiet, vfd=vfd_cfg, gui=gui)
+            matrix_menu = dialog.get_matrix_menu()
+            save_config(selected, quiet=quiet, vfd=vfd_cfg, gui=gui, matrix_menu=matrix_menu)
+            self._matrix_menu_enabled = matrix_menu
+            self.set_matrix_menu_enabled(matrix_menu)
 
             # Reconectar VFD en caliente
             if vfd_cfg.get("enabled"):
@@ -1189,6 +1197,16 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
         from gui.hp48_matrix_dialog import run_matrixwriter_dialog
         run_matrixwriter_dialog(self, pymath, initial_tab=initial_tab, force_complex=force_complex)
 
+    def set_panel_anchor(self, widget):
+        self._panel_anchor = widget
+
+    def set_matrix_menu_enabled(self, enabled: bool):
+        from gui.hp48_matrix_menu import sync_matrix_menu_panel
+        sync_matrix_menu_panel(self, enabled)
+
+    def open_matrix_menu(self):
+        self.set_matrix_menu_enabled(True)
+
     def toggle_complex_mode(self, save: bool = True):
         """CZ: toggle flag 9 (modo complejo) + persistir + refrescar annunciators."""
         self.flags_numeric[9] = not self.flags_numeric[9]
@@ -1457,7 +1475,14 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
         """XEQ FS?C nn: verifica flag set y lo borra. Usa pending de 2 digitos."""
         self.set_pending("FS?C")
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._matrix_menu_enabled and self._panel_anchor is self:
+            self.set_matrix_menu_enabled(True)
+
     def closeEvent(self, event):
+        if self._matrix_menu_panel is not None:
+            self._matrix_menu_panel.close()
         self._save_continuous_program()
         if self.vfd is not None:
             self.vfd.close()

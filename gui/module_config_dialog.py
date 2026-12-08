@@ -20,12 +20,13 @@ class ModuleConfigDialog(QDialog):
     """
 
     def __init__(self, discovered_modules, enabled, quiet=False,
-                 vfd_config=None, gui="bmp", parent=None):
+                 vfd_config=None, gui="bmp", matrix_menu=False, parent=None):
         super().__init__(parent)
         self.discovered = discovered_modules
         self.enabled = set(enabled or [])
         self._initial_quiet = quiet
         self._initial_vfd = dict(vfd_config or {})
+        self._initial_matrix_menu = bool(matrix_menu)
         self._initial_gui = gui
 
         self.setWindowTitle("Configuración de módulos")
@@ -118,6 +119,12 @@ class ModuleConfigDialog(QDialog):
         gui_hint.setStyleSheet("color: #888; font-size: 10px;")
         gui_form.addRow(gui_hint)
 
+        self.matrix_menu_cb = QCheckBox(
+            "Habilitar panel lateral de Matrices (estilo HP-48)"
+        )
+        self.matrix_menu_cb.setChecked(self._initial_matrix_menu)
+        gui_form.addRow(self.matrix_menu_cb)
+
         layout.addWidget(gui_group)
 
         self.vfd_enabled_cb.toggled.connect(self._update_vfd_fields)
@@ -169,6 +176,9 @@ class ModuleConfigDialog(QDialog):
             self.vfd_status.setText(f"<span style='color:green'>✓ {msg}</span>")
         else:
             self.vfd_status.setText(f"<span style='color:red'>✗ {msg}</span>")
+
+    def get_matrix_menu(self):
+        return self.matrix_menu_cb.isChecked()
 
     def get_vfd_config(self):
         return {
