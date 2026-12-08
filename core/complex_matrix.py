@@ -93,12 +93,16 @@ def cmatrix_conjugate(a: Matrix, name: str = "CM0") -> Matrix:
 # =====================================================
 import re as _re
 
-_HP48_TOKEN_RE = _re.compile(
+_HP48_TOKEN_DOT_RE = _re.compile(
     r"\s*(?:([\[\]\(\),])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))"
+)
+_HP48_TOKEN_COMMA_RE = _re.compile(
+    r"\s*(?:([\[\]\(\);])|([+-]?(?:\d+(?:,\d*)?|,\d+)(?:[eE][+-]?\d+)?))"
 )
 
 
-def _tokenize_hp48(text: str):
+def _tokenize_hp48(text: str, decimal_comma: bool = False):
+    tok_re = _HP48_TOKEN_COMMA_RE if decimal_comma else _HP48_TOKEN_DOT_RE
     tokens = []
     pos = 0
     n = len(text)
@@ -106,30 +110,31 @@ def _tokenize_hp48(text: str):
         if text[pos].isspace():
             pos += 1
             continue
-        m = _HP48_TOKEN_RE.match(text, pos)
+        m = tok_re.match(text, pos)
         if not m:
             raise ValueError(f"Caracter inesperado en posicion {pos + 1}: {text[pos]!r}")
         sym, num = m.groups()
         if sym is not None:
             tokens.append(("SYM", sym))
         else:
+            if decimal_comma:
+                num = num.replace(",", ".")
             tokens.append(("NUM", float(num)))
         pos = m.end()
     return tokens
 
 
-def parse_hp48_matrix(text: str):
+def parse_hp48_matrix(text: str, decimal_comma: bool = False):
     """Parsea notacion matricial HP-48GX:
-    - Compleja 2D: [[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]
-    - Real 2D:     [[ 1 2 ] [ 3 4 ]]
-    - Mixta:       [[ (1,2) 3 ] [ -4 (5,0) ]]
-    - Vector 1D:   [ (1,2) (3,-1) ] -> matriz 1xN
+    - Punto decimal (Flag 28 OFF): [[ (1.5,2) (3,-1) ] [ (0,4) (5,0) ]]
+    - Coma decimal  (Flag 28 ON):  [[ (1,5;2) (3;-1) ] [ (0;4) (5;0) ]]
     Retorna (data, is_complex).
     """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("La entrada esta vacia.")
 
-    tokens = _tokenize_hp48(text)
+    arg_sep = ";" if decimal_comma else ","
+    tokens = _tokenize_hp48(text, decimal_comma=decimal_comma)
     idx = 0
     total = len(tokens)
     has_complex = False
@@ -153,7 +158,7 @@ def parse_hp48_matrix(text: str):
         nonlocal has_complex
         tok = peek()
         if tok is None:
-            raise ValueError("Se esperaba un numero o complejo (re,im).")
+            raise ValueError(f"Se esperaba un numero o complejo (re{arg_sep}im).")
         if tok == ("SYM", "("):
             has_complex = True
             consume("(")
@@ -161,10 +166,10 @@ def parse_hp48_matrix(text: str):
             if not t_re or t_re[0] != "NUM":
                 raise ValueError("Se esperaba parte real numerica tras '('.")
             re_val = consume()[1]
-            consume(",")
+            consume(arg_sep)
             t_im = peek()
             if not t_im or t_im[0] != "NUM":
-                raise ValueError("Se esperaba parte imaginaria numerica tras ','.")
+                raise ValueError(f"Se esperaba parte imaginaria numerica tras {arg_sep!r}.")
             im_val = consume()[1]
             consume(")")
             return complex(re_val, im_val)
@@ -180,12 +185,12 @@ def parse_hp48_matrix(text: str):
                 raise ValueError("Falta ']' de cierre.")
             if tok == ("SYM", "]"):
                 break
-            if tok == ("SYM", ","):
+            if tok == ("SYM", arg_sep):
                 if not elems:
-                    raise ValueError("Coma inesperada al inicio de fila.")
-                consume(",")
+                    raise ValueError(f"Separador {arg_sep!r} inesperado al inicio de fila.")
+                consume(arg_sep)
                 if peek() == ("SYM", "]"):
-                    raise ValueError("Coma final inesperada antes de ']'.")
+                    raise ValueError(f"Separador {arg_sep!r} final inesperado antes de ']'.")
                 continue
             elems.append(parse_elem())
         if not elems:
@@ -205,10 +210,10 @@ def parse_hp48_matrix(text: str):
                 raise ValueError("Falta ']' de cierre de matriz.")
             if tok == ("SYM", "]"):
                 break
-            if tok == ("SYM", ","):
+            if tok == ("SYM", arg_sep):
                 if not rows:
-                    raise ValueError("Coma inesperada al inicio de matriz.")
-                consume(",")
+                    raise ValueError(f"Separador {arg_sep!r} inesperado al inicio de matriz.")
+                consume(arg_sep)
                 continue
             consume("[")
             rows.append(parse_elems_until_bracket())
@@ -235,43 +240,52 @@ def parse_hp48_matrix(text: str):
     return rows, has_complex
 
 
-def parse_hp48_complex_matrix(text: str):
+def parse_hp48_complex_matrix(text: str, decimal_comma: bool = False):
     """Parsea notacion HP-48GX y garantiza elementos complex."""
-    rows, _ = parse_hp48_matrix(text)
+    rows, _ = parse_hp48_matrix(text, decimal_comma=decimal_comma)
     return [[complex(v) for v in row] for row in rows]
 
 
-def parse_hp48_element(text: str, force_complex: bool = False):
-    """Parsea una celda individual: (re,im), re, o a+bj / a+bi."""
+def parse_hp48_element(text: str, force_complex: bool = False, decimal_comma: bool = False):
+    """Parsea una celda individual: (re,im) o (re;im), re, o a+bj / a+bi."""
     s = (text or "").strip()
     if not s:
         raise ValueError("Celda vacia.")
     if s.startswith("("):
-        rows, _ = parse_hp48_matrix(f"[ {s} ]")
+        rows, _ = parse_hp48_matrix(f"[ {s} ]", decimal_comma=decimal_comma)
         return complex(rows[0][0])
-    # Soporte auxiliar tipo Python/ingenieria (1+2j, 1-2i)
     if "i" in s.lower() or "j" in s.lower():
         py_s = s.replace("i", "j").replace("I", "j").replace("J", "j").replace(" ", "")
+        if decimal_comma:
+            py_s = py_s.replace(",", ".")
         try:
             z = complex(py_s)
             return z if (force_complex or z.imag != 0.0) else float(z.real)
         except ValueError as exc:
             raise ValueError(f"Complejo invalido: {text!r}") from exc
+    num_s = s.replace(",", ".") if decimal_comma else s
     try:
-        val = float(s)
+        val = float(num_s)
     except ValueError as exc:
         raise ValueError(f"Numero invalido: {text!r}") from exc
     return complex(val, 0.0) if force_complex else val
 
 
-def _fmt_num(x: float, precision: int = 8, fix_digits: Optional[int] = None) -> str:
+def _fmt_num(
+    x: float,
+    precision: int = 8,
+    fix_digits: Optional[int] = None,
+    decimal_comma: bool = False,
+) -> str:
     if fix_digits is not None:
         if abs(round(x, fix_digits)) == 0.0:
             x = 0.0
-        return f"{x:.{fix_digits}f}"
-    if abs(x) == 0.0:
-        x = 0.0
-    return f"{x:.{precision}g}"
+        s = f"{x:.{fix_digits}f}"
+    else:
+        if abs(x) == 0.0:
+            x = 0.0
+        s = f"{x:.{precision}g}"
+    return s.replace(".", ",") if decimal_comma else s
 
 
 def format_hp48_matrix(
@@ -279,8 +293,9 @@ def format_hp48_matrix(
     is_complex: Optional[bool] = None,
     multiline: bool = False,
     fix_digits: Optional[int] = None,
+    decimal_comma: bool = False,
 ) -> str:
-    """Formatea un Matrix a notacion HP-48GX [[ (re,im) ... ] [ ... ]]."""
+    """Formatea un Matrix a notacion HP-48GX."""
     if is_complex is None:
         is_complex = m.name.startswith("CM") or any(
             isinstance(m.get(i, j), complex)
@@ -288,6 +303,7 @@ def format_hp48_matrix(
             for j in range(m.cols)
         )
 
+    sep = ";" if decimal_comma else ","
     row_strs = []
     for i in range(m.rows):
         elems = []
@@ -295,11 +311,11 @@ def format_hp48_matrix(
             val = m.get(i, j)
             if is_complex:
                 z = complex(val)
-                elems.append(
-                    f"({_fmt_num(z.real, fix_digits=fix_digits)},{_fmt_num(z.imag, fix_digits=fix_digits)})"
-                )
+                re_s = _fmt_num(z.real, fix_digits=fix_digits, decimal_comma=decimal_comma)
+                im_s = _fmt_num(z.imag, fix_digits=fix_digits, decimal_comma=decimal_comma)
+                elems.append(f"({re_s}{sep}{im_s})")
             else:
-                elems.append(_fmt_num(float(val), fix_digits=fix_digits))
+                elems.append(_fmt_num(float(val), fix_digits=fix_digits, decimal_comma=decimal_comma))
         row_strs.append("[ " + " ".join(elems) + " ]")
 
     if multiline and len(row_strs) > 1:

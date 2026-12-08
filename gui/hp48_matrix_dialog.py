@@ -44,6 +44,11 @@ class HP48MatrixWriterDialog(QDialog):
             flag9_on = bool(flags[9]) if flags is not None else False
         except (KeyError, IndexError, TypeError):
             flag9_on = False
+        try:
+            flag28_on = bool(flags[28]) if flags is not None else False
+        except (KeyError, IndexError, TypeError):
+            flag28_on = False
+        self._decimal_comma = flag28_on
         self._prefer_complex = bool(force_complex or flag9_on)
         zero_init = 0j if self._prefer_complex else 0.0
         self._backing_data = [[zero_init, zero_init], [zero_init, zero_init]]
@@ -117,10 +122,19 @@ class HP48MatrixWriterDialog(QDialog):
         # Pesta?a 1: Texto / Formula HP-48GX
         tab_text = QWidget()
         text_layout = QVBoxLayout(tab_text)
-        hint = QLabel(
-            "Notacion HP-48GX: [[ (1,2) (3,-1) ] [ (0,4) (5,0) ]] "
-            "(separa elementos con espacio o coma)"
-        )
+        if self._decimal_comma:
+            hint_txt = (
+                "Notacion HP-48GX (coma decimal): [[ (1,5;2) (3;-1) ] [ (0;4) (5,2;0) ]] "
+                "(separa elementos con espacio o ';')"
+            )
+            ph_txt = "[[ (1,5;2) (3;-1) ] [ (0;4) (5,2;0) ]]"
+        else:
+            hint_txt = (
+                "Notacion HP-48GX: [[ (1,2) (3,-1) ] [ (0,4) (5,0) ]] "
+                "(separa elementos con espacio o coma)"
+            )
+            ph_txt = "[[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]"
+        hint = QLabel(hint_txt)
         hint.setWordWrap(True)
         text_layout.addWidget(hint)
 
@@ -128,7 +142,7 @@ class HP48MatrixWriterDialog(QDialog):
         mono = QFont("Consolas", 11)
         mono.setStyleHint(QFont.StyleHint.Monospace)
         self.text_edit.setFont(mono)
-        self.text_edit.setPlaceholderText("[[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]")
+        self.text_edit.setPlaceholderText(ph_txt)
         text_layout.addWidget(self.text_edit)
 
         text_tools = QHBoxLayout()
@@ -179,7 +193,7 @@ class HP48MatrixWriterDialog(QDialog):
 
         self._populate_matrix_selector()
         if initial_tab == 1:
-            self.text_edit.setPlainText("[[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]")
+            self.text_edit.setPlainText(ph_txt)
             self.tabs.setCurrentIndex(1)
             self._sync_text_to_grid(silent=True)
             self._validate_text_live()
@@ -290,10 +304,11 @@ class HP48MatrixWriterDialog(QDialog):
         fd = self._current_fix_digits()
         if is_complex:
             z = complex(val)
-            return f"({_fmt_num(z.real, fix_digits=fd)},{_fmt_num(z.imag, fix_digits=fd)})"
+            sep = ';' if self._decimal_comma else ','
+            return f"({_fmt_num(z.real, fix_digits=fd, decimal_comma=self._decimal_comma)}{sep}{_fmt_num(z.imag, fix_digits=fd, decimal_comma=self._decimal_comma)})"
         if isinstance(val, complex):
             val = val.real
-        return _fmt_num(float(val), fix_digits=fd)
+        return _fmt_num(float(val), fix_digits=fd, decimal_comma=self._decimal_comma)
 
     def _set_grid_data(self, data, is_complex: bool):
         self._syncing = True
@@ -330,7 +345,7 @@ class HP48MatrixWriterDialog(QDialog):
                 item = self.table.item(i, j)
                 raw = item.text() if item else "0"
                 try:
-                    val = parse_hp48_element(raw, force_complex=force_complex)
+                    val = parse_hp48_element(raw, force_complex=force_complex, decimal_comma=self._decimal_comma)
                 except ValueError as exc:
                     self._set_status_err(f"Celda ({i+1},{j+1}): {exc}")
                     return None
@@ -343,7 +358,7 @@ class HP48MatrixWriterDialog(QDialog):
             return
         is_c = self._is_complex_mode()
         try:
-            val = parse_hp48_element(item.text(), force_complex=is_c)
+            val = parse_hp48_element(item.text(), force_complex=is_c, decimal_comma=self._decimal_comma)
         except ValueError as exc:
             self._set_status_err(f"Celda ({item.row()+1},{item.column()+1}): {exc}")
             return
@@ -409,7 +424,7 @@ class HP48MatrixWriterDialog(QDialog):
         self._syncing = True
         try:
             self.text_edit.setPlainText(
-                format_hp48_matrix(m, is_complex=is_c, multiline=True, fix_digits=fd)
+                format_hp48_matrix(m, is_complex=is_c, multiline=True, fix_digits=fd, decimal_comma=self._decimal_comma)
             )
         finally:
             self._syncing = False
@@ -417,7 +432,7 @@ class HP48MatrixWriterDialog(QDialog):
     def _sync_text_to_grid(self, silent=False):
         raw = self.text_edit.toPlainText()
         try:
-            data, detected_complex = parse_hp48_matrix(raw)
+            data, detected_complex = parse_hp48_matrix(raw, decimal_comma=self._decimal_comma)
         except ValueError as exc:
             if not silent:
                 self._set_status_err(str(exc))
@@ -447,7 +462,7 @@ class HP48MatrixWriterDialog(QDialog):
             return
         raw = self.text_edit.toPlainText()
         try:
-            data, detected_complex = parse_hp48_matrix(raw)
+            data, detected_complex = parse_hp48_matrix(raw, decimal_comma=self._decimal_comma)
         except ValueError as exc:
             self._set_status_err(str(exc))
             return
@@ -509,7 +524,7 @@ class HP48MatrixWriterDialog(QDialog):
     def _collect_matrix_payload(self):
         if self.tabs.currentIndex() == 1:
             raw = self.text_edit.toPlainText()
-            data, detected_complex = parse_hp48_matrix(raw)
+            data, detected_complex = parse_hp48_matrix(raw, decimal_comma=self._decimal_comma)
             is_c = True if self._force_complex else detected_complex
             if is_c:
                 data = [[complex(v) for v in row] for row in data]
