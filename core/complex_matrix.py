@@ -264,13 +264,22 @@ def parse_hp48_element(text: str, force_complex: bool = False):
     return complex(val, 0.0) if force_complex else val
 
 
-def _fmt_num(x: float, precision: int = 8) -> str:
+def _fmt_num(x: float, precision: int = 8, fix_digits: Optional[int] = None) -> str:
+    if fix_digits is not None:
+        if abs(round(x, fix_digits)) == 0.0:
+            x = 0.0
+        return f"{x:.{fix_digits}f}"
     if abs(x) == 0.0:
         x = 0.0
     return f"{x:.{precision}g}"
 
 
-def format_hp48_matrix(m: Matrix, is_complex: Optional[bool] = None, multiline: bool = False) -> str:
+def format_hp48_matrix(
+    m: Matrix,
+    is_complex: Optional[bool] = None,
+    multiline: bool = False,
+    fix_digits: Optional[int] = None,
+) -> str:
     """Formatea un Matrix a notacion HP-48GX [[ (re,im) ... ] [ ... ]]."""
     if is_complex is None:
         is_complex = m.name.startswith("CM") or any(
@@ -286,9 +295,11 @@ def format_hp48_matrix(m: Matrix, is_complex: Optional[bool] = None, multiline: 
             val = m.get(i, j)
             if is_complex:
                 z = complex(val)
-                elems.append(f"({_fmt_num(z.real)},{_fmt_num(z.imag)})")
+                elems.append(
+                    f"({_fmt_num(z.real, fix_digits=fix_digits)},{_fmt_num(z.imag, fix_digits=fix_digits)})"
+                )
             else:
-                elems.append(_fmt_num(float(val)))
+                elems.append(_fmt_num(float(val), fix_digits=fix_digits))
         row_strs.append("[ " + " ".join(elems) + " ]")
 
     if multiline and len(row_strs) > 1:

@@ -189,6 +189,28 @@ class TestHP48MatrixWriterDialog(unittest.TestCase):
         self.assertEqual(mod.matrices["M0"].get(2, 2), 1.0)
         dlg2.close()
 
+    def test_fix4_formatting_and_precision_preservation(self):
+        win = _DummyWindow()
+        win.display_mode = "FIX"
+        win.fix_digits = 4
+        mod = PyMATH(win)
+        mod.create_cmatrix_from_hp48("[[ (1.123456,-2e-9) (3,4) ] [ (0,0.5) (5,0) ]]")
+        self.assertEqual(
+            mod.export_matrix_hp48("CM0", fix_digits=4),
+            "[ [ (1.1235,0.0000) (3.0000,4.0000) ] [ (0.0000,0.5000) (5.0000,0.0000) ] ]",
+        )
+
+        dlg = HP48MatrixWriterDialog(mod, initial_tab=0, force_complex=False)
+        self.assertEqual(dlg.combo_fmt.currentData(), 4)
+        self.assertEqual(dlg.table.item(0, 0).text(), "(1.1235,0.0000)")
+        self.assertEqual(dlg.table.item(0, 1).text(), "(3.0000,4.0000)")
+        # Cambiar entre FIX 4 -> Auto -> FIX 4 no debe truncar el valor interno
+        dlg.combo_fmt.setCurrentIndex(0)  # Auto
+        self.assertIn("1.123456", dlg.table.item(0, 0).text())
+        dlg._save_as_new()
+        self.assertAlmostEqual(mod.cmatrices["CM1"].get(0, 0).real, 1.123456, places=6)
+        dlg.close()
+
 
 if __name__ == "__main__":
     unittest.main()
