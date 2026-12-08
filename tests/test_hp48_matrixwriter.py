@@ -193,6 +193,7 @@ class TestHP48MatrixWriterDialog(unittest.TestCase):
         win = _DummyWindow()
         win.display_mode = "FIX"
         win.fix_digits = 4
+        win.flags_numeric = {9: True}
         mod = PyMATH(win)
         mod.create_cmatrix_from_hp48("[[ (1.123456,-2e-9) (3,4) ] [ (0,0.5) (5,0) ]]")
         self.assertEqual(
@@ -210,6 +211,26 @@ class TestHP48MatrixWriterDialog(unittest.TestCase):
         dlg._save_as_new()
         self.assertAlmostEqual(mod.cmatrices["CM1"].get(0, 0).real, 1.123456, places=6)
         dlg.close()
+
+    def test_mtrw_respects_flag9_real_vs_complex(self):
+        win = _DummyWindow()
+        win.flags_numeric = {9: False}
+        mod = PyMATH(win)
+        mod.create_cmatrix_from_hp48("[[ (1,2) (3,4) ] [ (5,6) (7,8) ]]")
+        mod.create_matrix_from_hp48("[[ 9 8 ] [ 7 6 ]]")
+
+        # Flag 9 OFF -> abre Real (M0)
+        dlg_r = HP48MatrixWriterDialog(mod, initial_tab=0, force_complex=False)
+        self.assertEqual(dlg_r.combo_matrix.currentData(), ("R", "M0"))
+        self.assertFalse(bool(dlg_r.combo_type.currentData()))
+        dlg_r.close()
+
+        # Flag 9 ON -> abre Compleja (CM0)
+        win.flags_numeric[9] = True
+        dlg_c = HP48MatrixWriterDialog(mod, initial_tab=0, force_complex=False)
+        self.assertEqual(dlg_c.combo_matrix.currentData(), ("C", "CM0"))
+        self.assertTrue(bool(dlg_c.combo_type.currentData()))
+        dlg_c.close()
 
 
 if __name__ == "__main__":

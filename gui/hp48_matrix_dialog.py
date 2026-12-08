@@ -39,7 +39,14 @@ class HP48MatrixWriterDialog(QDialog):
         self.saved_matrix = None
         self._syncing = False
         self._force_complex = force_complex
-        self._backing_data = [[0j, 0j], [0j, 0j]]
+        flags = getattr(getattr(pymath, "w", None), "flags_numeric", None)
+        try:
+            flag9_on = bool(flags[9]) if flags is not None else False
+        except (KeyError, IndexError, TypeError):
+            flag9_on = False
+        self._prefer_complex = bool(force_complex or flag9_on)
+        zero_init = 0j if self._prefer_complex else 0.0
+        self._backing_data = [[zero_init, zero_init], [zero_init, zero_init]]
 
         self.setWindowTitle("pyMatrixWrite (MTRW)")
         self.resize(680, 480)
@@ -57,8 +64,7 @@ class HP48MatrixWriterDialog(QDialog):
         self.combo_type = QComboBox()
         self.combo_type.addItem("Compleja (CM*)", True)
         self.combo_type.addItem("Real (M*)", False)
-        if force_complex:
-            self.combo_type.setCurrentIndex(0)
+        self.combo_type.setCurrentIndex(0 if self._prefer_complex else 1)
         top_bar.addWidget(self.combo_type)
 
         top_bar.addWidget(QLabel("Filas:"))
@@ -203,10 +209,19 @@ class HP48MatrixWriterDialog(QDialog):
             self._syncing = False
 
     def _load_default_or_empty(self):
-        if self.combo_matrix.count() > 1 and not self._force_complex:
-            self.combo_matrix.setCurrentIndex(1)
+        target_kind = "C" if self._prefer_complex else "R"
+        match_idx = None
+        if not self._force_complex:
+            for idx in range(1, self.combo_matrix.count()):
+                data = self.combo_matrix.itemData(idx)
+                if data and data[0] == target_kind:
+                    match_idx = idx
+                    break
+        if match_idx is not None:
+            self.combo_matrix.setCurrentIndex(match_idx)
         else:
-            self._set_grid_data([[0j, 0j], [0j, 0j]] if self._is_complex_mode() else [[0.0, 0.0], [0.0, 0.0]], self._is_complex_mode())
+            is_c = self._is_complex_mode()
+            self._set_grid_data([[0j, 0j], [0j, 0j]] if is_c else [[0.0, 0.0], [0.0, 0.0]], is_c)
             self._sync_grid_to_text()
             self._update_buttons_state()
             self._set_status_ok("Lista para editar.")

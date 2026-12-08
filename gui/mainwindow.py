@@ -1305,6 +1305,9 @@ class MainWindow(ProgramRunnerMixin, ProgramIOMixin, CatalogMixin, QMainWindow):
         if cb is not None:
             cb()
 
+        if getattr(self, "_matrix_menu_panel", None) is not None:
+            self._matrix_menu_panel.set_complex_mode(bool(self.flags_numeric[9]))
+
     def refresh(self):
         text = ""
         if self.catalog_active:

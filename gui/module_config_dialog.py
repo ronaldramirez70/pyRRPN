@@ -123,7 +123,10 @@ class ModuleConfigDialog(QDialog):
             "Habilitar panel lateral de Matrices (estilo HP-48)"
         )
         self.matrix_menu_cb.setChecked(self._initial_matrix_menu)
+        self.matrix_menu_cb.setToolTip("Requiere que el modulo PyMATH este habilitado")
         gui_form.addRow(self.matrix_menu_cb)
+        self.list_widget.itemChanged.connect(self._update_matrix_menu_state)
+        self._update_matrix_menu_state()
 
         layout.addWidget(gui_group)
 
@@ -177,8 +180,19 @@ class ModuleConfigDialog(QDialog):
         else:
             self.vfd_status.setText(f"<span style='color:red'>✗ {msg}</span>")
 
+    def _update_matrix_menu_state(self, _item=None):
+        pymath_checked = False
+        for i in range(self.list_widget.count()):
+            it = self.list_widget.item(i)
+            if it.data(Qt.UserRole) == "PyMATH" and it.checkState() == Qt.Checked:
+                pymath_checked = True
+                break
+        self.matrix_menu_cb.setEnabled(pymath_checked)
+        if not pymath_checked:
+            self.matrix_menu_cb.setChecked(False)
+
     def get_matrix_menu(self):
-        return self.matrix_menu_cb.isChecked()
+        return self.matrix_menu_cb.isEnabled() and self.matrix_menu_cb.isChecked()
 
     def get_vfd_config(self):
         return {
