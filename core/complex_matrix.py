@@ -86,3 +86,211 @@ def cmatrix_hermitian(a: Matrix, name: str = "CM0") -> Matrix:
 def cmatrix_conjugate(a: Matrix, name: str = "CM0") -> Matrix:
     """Conjugada elemento a elemento."""
     return complex_array_to_matrix(matrix_to_complex_array(a).conj(), name=name)
+
+
+# =====================================================
+# PARSER Y FORMATEADOR HP-48GX (MTRW / CMATIN)
+# =====================================================
+import re as _re
+
+_HP48_TOKEN_RE = _re.compile(
+    r"\s*(?:([\[\]\(\),])|([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?))"
+)
+
+
+def _tokenize_hp48(text: str):
+    tokens = []
+    pos = 0
+    n = len(text)
+    while pos < n:
+        if text[pos].isspace():
+            pos += 1
+            continue
+        m = _HP48_TOKEN_RE.match(text, pos)
+        if not m:
+            raise ValueError(f"Caracter inesperado en posicion {pos + 1}: {text[pos]!r}")
+        sym, num = m.groups()
+        if sym is not None:
+            tokens.append(("SYM", sym))
+        else:
+            tokens.append(("NUM", float(num)))
+        pos = m.end()
+    return tokens
+
+
+def parse_hp48_matrix(text: str):
+    """Parsea notacion matricial HP-48GX:
+    - Compleja 2D: [[ (1,2) (3,-1) ] [ (0,4) (5,0) ]]
+    - Real 2D:     [[ 1 2 ] [ 3 4 ]]
+    - Mixta:       [[ (1,2) 3 ] [ -4 (5,0) ]]
+    - Vector 1D:   [ (1,2) (3,-1) ] -> matriz 1xN
+    Retorna (data, is_complex).
+    """
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("La entrada esta vacia.")
+
+    tokens = _tokenize_hp48(text)
+    idx = 0
+    total = len(tokens)
+    has_complex = False
+
+    def peek():
+        return tokens[idx] if idx < total else None
+
+    def consume(expected_sym=None):
+        nonlocal idx
+        tok = peek()
+        if tok is None:
+            if expected_sym:
+                raise ValueError(f"Se esperaba {expected_sym!r} antes del final.")
+            raise ValueError("Fin inesperado de la entrada.")
+        if expected_sym is not None and tok != ("SYM", expected_sym):
+            raise ValueError(f"Se esperaba {expected_sym!r}, se encontro {tok[1]!r}.")
+        idx += 1
+        return tok
+
+    def parse_elem():
+        nonlocal has_complex
+        tok = peek()
+        if tok is None:
+            raise ValueError("Se esperaba un numero o complejo (re,im).")
+        if tok == ("SYM", "("):
+            has_complex = True
+            consume("(")
+            t_re = peek()
+            if not t_re or t_re[0] != "NUM":
+                raise ValueError("Se esperaba parte real numerica tras '('.")
+            re_val = consume()[1]
+            consume(",")
+            t_im = peek()
+            if not t_im or t_im[0] != "NUM":
+                raise ValueError("Se esperaba parte imaginaria numerica tras ','.")
+            im_val = consume()[1]
+            consume(")")
+            return complex(re_val, im_val)
+        if tok[0] == "NUM":
+            return float(consume()[1])
+        raise ValueError(f"Elemento invalido: {tok[1]!r}")
+
+    def parse_elems_until_bracket():
+        elems = []
+        while True:
+            tok = peek()
+            if tok is None:
+                raise ValueError("Falta ']' de cierre.")
+            if tok == ("SYM", "]"):
+                break
+            if tok == ("SYM", ","):
+                if not elems:
+                    raise ValueError("Coma inesperada al inicio de fila.")
+                consume(",")
+                if peek() == ("SYM", "]"):
+                    raise ValueError("Coma final inesperada antes de ']'.")
+                continue
+            elems.append(parse_elem())
+        if not elems:
+            raise ValueError("Fila vacia no permitida.")
+        return elems
+
+    consume("[")
+    first = peek()
+    if first is None:
+        raise ValueError("Matriz vacia: falta ']' de cierre.")
+
+    rows = []
+    if first == ("SYM", "["):
+        while True:
+            tok = peek()
+            if tok is None:
+                raise ValueError("Falta ']' de cierre de matriz.")
+            if tok == ("SYM", "]"):
+                break
+            if tok == ("SYM", ","):
+                if not rows:
+                    raise ValueError("Coma inesperada al inicio de matriz.")
+                consume(",")
+                continue
+            consume("[")
+            rows.append(parse_elems_until_bracket())
+            consume("]")
+        consume("]")
+        if not rows:
+            raise ValueError("La matriz no contiene filas.")
+    else:
+        rows.append(parse_elems_until_bracket())
+        consume("]")
+
+    if idx != total:
+        raise ValueError(f"Contenido inesperado despues de ']': {tokens[idx][1]!r}")
+
+    cols = len(rows[0])
+    for r_idx, row in enumerate(rows, start=1):
+        if len(row) != cols:
+            raise ValueError(
+                f"Fila {r_idx} tiene {len(row)} columnas; se esperaban {cols}."
+            )
+
+    if has_complex:
+        rows = [[complex(v) for v in row] for row in rows]
+    return rows, has_complex
+
+
+def parse_hp48_complex_matrix(text: str):
+    """Parsea notacion HP-48GX y garantiza elementos complex."""
+    rows, _ = parse_hp48_matrix(text)
+    return [[complex(v) for v in row] for row in rows]
+
+
+def parse_hp48_element(text: str, force_complex: bool = False):
+    """Parsea una celda individual: (re,im), re, o a+bj / a+bi."""
+    s = (text or "").strip()
+    if not s:
+        raise ValueError("Celda vacia.")
+    if s.startswith("("):
+        rows, _ = parse_hp48_matrix(f"[ {s} ]")
+        return complex(rows[0][0])
+    # Soporte auxiliar tipo Python/ingenieria (1+2j, 1-2i)
+    if "i" in s.lower() or "j" in s.lower():
+        py_s = s.replace("i", "j").replace("I", "j").replace("J", "j").replace(" ", "")
+        try:
+            z = complex(py_s)
+            return z if (force_complex or z.imag != 0.0) else float(z.real)
+        except ValueError as exc:
+            raise ValueError(f"Complejo invalido: {text!r}") from exc
+    try:
+        val = float(s)
+    except ValueError as exc:
+        raise ValueError(f"Numero invalido: {text!r}") from exc
+    return complex(val, 0.0) if force_complex else val
+
+
+def _fmt_num(x: float, precision: int = 8) -> str:
+    if abs(x) == 0.0:
+        x = 0.0
+    return f"{x:.{precision}g}"
+
+
+def format_hp48_matrix(m: Matrix, is_complex: Optional[bool] = None, multiline: bool = False) -> str:
+    """Formatea un Matrix a notacion HP-48GX [[ (re,im) ... ] [ ... ]]."""
+    if is_complex is None:
+        is_complex = m.name.startswith("CM") or any(
+            isinstance(m.get(i, j), complex)
+            for i in range(m.rows)
+            for j in range(m.cols)
+        )
+
+    row_strs = []
+    for i in range(m.rows):
+        elems = []
+        for j in range(m.cols):
+            val = m.get(i, j)
+            if is_complex:
+                z = complex(val)
+                elems.append(f"({_fmt_num(z.real)},{_fmt_num(z.imag)})")
+            else:
+                elems.append(_fmt_num(float(val)))
+        row_strs.append("[ " + " ".join(elems) + " ]")
+
+    if multiline and len(row_strs) > 1:
+        return "[ " + "\n  ".join(row_strs) + " ]"
+    return "[ " + " ".join(row_strs) + " ]"

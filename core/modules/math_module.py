@@ -93,7 +93,7 @@ class PyMATH(PyModule):
              raise RuntimeError(f"{cmd}: interactive prompt not supported inside program")
 
     _INTERACTIVE_COMMANDS = {
-     "MATRIX", "CMATRIX", "CMVEC", "MVIEW", "CMVIEW", "MDEL", "CMDEL",
+     "MATRIX", "MTRW", "CMATIN", "CMATRIX", "CMVEC", "MVIEW", "CMVIEW", "MDEL", "CMDEL",
      "MEDIT", "MDET", "CMDET", "MINV", "CMINV", "MADD", "CMADD", "CM+",
      "MSUB", "CMSUB", "CM-", "MMUL", "CMMUL", "CM*", "MTRN", "CMTRN",
      "CMH", "CMCONJ", "MSOLVE", "CMSOLVE", "SIMEQ", "MSTO", "MRCL",
@@ -302,6 +302,8 @@ class PyMATH(PyModule):
             "POLY":  self.poly,
             "ROOTS": self.roots,
             "SOLVE": self.solve,
+            "MTRW":     self.mtrw,
+            "CMATIN":   self.cmatin,
             "CMATRIX":  self.cmatrix,
             "CMVEC":    self.cmvec,
             "CMLIST":   self.cmlist,
@@ -332,12 +334,12 @@ class PyMATH(PyModule):
             "Matrices":            ["MATRIX", "MLIST", "MVIEW", "MDEL", "MEDIT",
                                     "MDET", "MINV", "MADD", "MSUB", "MMUL", "MTRN",
                                     "MSOLVE", "SIMEQ", "MSTO", "MRCL",
-                                    "VCOL", "VMAT", "PVT", "TRANS"],
+                                    "VCOL", "VMAT", "PVT", "TRANS", "MTRW"],
             "Hiperbólicas":        ["SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH"],
             "Complejos":           ["CIN", "CVIEW", "C+", "C-", "C*", "C/", "CINV", "MAGZ"],
             "Complejos avanzados": ["ZN", "Z1/N", "EZ", "LNZ", "AZ", "LOGZ",
                                     "ZW", "Z1/W", "SINZ", "COSZ", "TANZ"],
-            "Matrices complejas": ["CMATRIX", "CMVEC", "CMLIST", "CMVIEW", "CMDEL",
+            "Matrices complejas": ["MTRW", "CMATIN", "CMATRIX", "CMVEC", "CMLIST", "CMVIEW", "CMDEL",
                                 "CMADD", "CMSUB", "CMMUL", "CMDET", "CMINV",
                                 "CMSOLVE", "CMTRN", "CMH", "CMCONJ"],
             "Triángulos":          ["SSS", "SAA", "ASA", "SAS", "SSA"],
@@ -2465,6 +2467,65 @@ class PyMATH(PyModule):
         self.cmatrix_state = {"rows": None, "cols": 1, "step": 0, "values": []}
         self._pending = "CMVEC"
         self.w._set_display("N?")
+
+    def create_cmatrix_from_hp48(self, text: str) -> str:
+        from core.complex_matrix import parse_hp48_complex_matrix
+        from core.matrix import Matrix
+
+        data = parse_hp48_complex_matrix(text)
+        rows, cols = len(data), len(data[0])
+        name = self._next_cmatrix_name()
+        self.cmatrices[name] = Matrix(rows, cols, data, name=name)
+        print(f"CMATIN: creada {name} ({rows}x{cols})")
+        return name
+
+    def create_matrix_from_hp48(self, text: str) -> str:
+        from core.complex_matrix import parse_hp48_matrix
+        from core.matrix import Matrix
+
+        data, is_complex = parse_hp48_matrix(text)
+        rows, cols = len(data), len(data[0])
+        if is_complex:
+            name = self._next_cmatrix_name()
+            self.cmatrices[name] = Matrix(rows, cols, data, name=name)
+        else:
+            name = self._next_matrix_name()
+            self.matrices[name] = Matrix(rows, cols, data, name=name)
+        print(f"MTRW: creada {name} ({rows}x{cols})")
+        return name
+
+    def export_matrix_hp48(self, name: str, multiline: bool = False) -> str:
+        from core.complex_matrix import format_hp48_matrix
+
+        key = name.strip().upper()
+        if key in self.cmatrices:
+            return format_hp48_matrix(self.cmatrices[key], is_complex=True, multiline=multiline)
+        if key in self.matrices:
+            return format_hp48_matrix(self.matrices[key], is_complex=False, multiline=multiline)
+        raise KeyError(f"Matriz {key} no encontrada")
+
+    def _open_matrixwriter(self, initial_tab: int = 0, force_complex: bool = False):
+        from PySide6.QtWidgets import QWidget
+        from gui.hp48_matrix_dialog import HP48MatrixWriterDialog
+
+        parent = self.w if isinstance(self.w, QWidget) else None
+        dlg = HP48MatrixWriterDialog(
+            self,
+            parent=parent,
+            initial_tab=initial_tab,
+            force_complex=force_complex,
+        )
+        if dlg.exec() and dlg.saved_name and dlg.saved_matrix is not None:
+            m = dlg.saved_matrix
+            self.w._set_display(f"{dlg.saved_name} {m.rows}X{m.cols}")
+        else:
+            self.w.refresh()
+
+    def mtrw(self):
+        self._open_matrixwriter(initial_tab=0, force_complex=False)
+
+    def cmatin(self):
+        self._open_matrixwriter(initial_tab=1, force_complex=True)
 
     def cmlist(self):
         if not self.cmatrices:
