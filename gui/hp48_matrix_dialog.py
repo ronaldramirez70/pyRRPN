@@ -39,6 +39,7 @@ class HP48MatrixWriterDialog(QDialog):
         self.saved_matrix = None
         self._syncing = False
         self._force_complex = force_complex
+        self._backing_data = [[0j, 0j], [0j, 0j]]
 
         self.setWindowTitle("MatrixWriter HP-48GX (MTRW)")
         self.resize(680, 480)
@@ -74,6 +75,18 @@ class HP48MatrixWriterDialog(QDialog):
 
         self.btn_resize = QPushButton("Redimensionar")
         top_bar.addWidget(self.btn_resize)
+
+        top_bar.addWidget(QLabel("Formato:"))
+        self.combo_fmt = QComboBox()
+        self.combo_fmt.addItem("Auto", None)
+        for d in range(10):
+            self.combo_fmt.addItem(f"FIX {d}", d)
+        w = getattr(pymath, "w", None)
+        if getattr(w, "display_mode", None) == "FIX":
+            fd = getattr(w, "fix_digits", None)
+            if isinstance(fd, int) and 0 <= fd <= 9:
+                self.combo_fmt.setCurrentIndex(fd + 1)
+        top_bar.addWidget(self.combo_fmt)
         root.addLayout(top_bar)
 
         # --- Pesta?as: Grilla (MatrixWriter) vs Texto HP-48GX ---
@@ -144,6 +157,7 @@ class HP48MatrixWriterDialog(QDialog):
         # --- Conexiones ---
         self.combo_matrix.currentIndexChanged.connect(self._on_matrix_selected)
         self.combo_type.currentIndexChanged.connect(self._on_type_changed)
+        self.combo_fmt.currentIndexChanged.connect(self._on_fmt_changed)
         self.btn_resize.clicked.connect(self._on_resize_clicked)
         self.btn_identity.clicked.connect(self._fill_identity)
         self.btn_zeros.clicked.connect(self._fill_zeros)
@@ -226,14 +240,31 @@ class HP48MatrixWriterDialog(QDialog):
         self._update_buttons_state()
         self._set_status_ok(f"Cargada {name} ({m.rows}x{m.cols}).")
 
+    def _current_fix_digits(self):
+        return self.combo_fmt.currentData()
+
+    def _on_fmt_changed(self):
+        if self._syncing:
+            return
+        is_c = self._is_complex_mode()
+        if self.tabs.currentIndex() == 1:
+            if not self._sync_text_to_grid(silent=True):
+                return
+        self._set_grid_data(self._backing_data, is_c)
+        self._sync_grid_to_text()
+        fd = self._current_fix_digits()
+        self._set_status_ok("Formato: Auto" if fd is None else f"Formato: FIX {fd}")
+
     def _on_type_changed(self):
         if self._syncing:
             return
         is_c = self._is_complex_mode()
-        data = self._read_grid_data(force_complex=is_c)
-        if data is not None:
-            self._set_grid_data(data, is_c)
-            self._sync_grid_to_text()
+        data = [
+            [complex(v) if is_c else (v.real if isinstance(v, complex) else float(v)) for v in row]
+            for row in self._backing_data
+        ]
+        self._set_grid_data(data, is_c)
+        self._sync_grid_to_text()
         self._update_buttons_state()
 
     def _update_buttons_state(self):
@@ -241,18 +272,23 @@ class HP48MatrixWriterDialog(QDialog):
         self.btn_update.setEnabled(sel is not None)
 
     def _format_cell(self, val, is_complex: bool) -> str:
+        fd = self._current_fix_digits()
         if is_complex:
             z = complex(val)
-            return f"({_fmt_num(z.real)},{_fmt_num(z.imag)})"
+            return f"({_fmt_num(z.real, fix_digits=fd)},{_fmt_num(z.imag, fix_digits=fd)})"
         if isinstance(val, complex):
             val = val.real
-        return _fmt_num(float(val))
+        return _fmt_num(float(val), fix_digits=fd)
 
     def _set_grid_data(self, data, is_complex: bool):
         self._syncing = True
         try:
-            rows = len(data)
-            cols = len(data[0]) if rows else 1
+            self._backing_data = [
+                [complex(v) if is_complex else (v.real if isinstance(v, complex) else float(v)) for v in row]
+                for row in data
+            ]
+            rows = len(self._backing_data)
+            cols = len(self._backing_data[0]) if rows else 1
             self.spin_rows.setValue(rows)
             self.spin_cols.setValue(cols)
             self.table.setRowCount(rows)
@@ -296,6 +332,9 @@ class HP48MatrixWriterDialog(QDialog):
         except ValueError as exc:
             self._set_status_err(f"Celda ({item.row()+1},{item.column()+1}): {exc}")
             return
+        r, c = item.row(), item.column()
+        if 0 <= r < len(self._backing_data) and 0 <= c < len(self._backing_data[0]):
+            self._backing_data[r][c] = val
         self._syncing = True
         try:
             item.setText(self._format_cell(val, is_c))
@@ -310,7 +349,7 @@ class HP48MatrixWriterDialog(QDialog):
         new_r = self.spin_rows.value()
         new_c = self.spin_cols.value()
         is_c = self._is_complex_mode()
-        old = self._read_grid_data(force_complex=is_c)
+        old = self._backing_data
         if old is None:
             old = []
         old_r = len(old)
@@ -347,13 +386,16 @@ class HP48MatrixWriterDialog(QDialog):
 
     def _sync_grid_to_text(self):
         is_c = self._is_complex_mode()
-        data = self._read_grid_data(force_complex=is_c)
-        if data is None:
+        data = self._backing_data
+        if not data:
             return
         m = Matrix(len(data), len(data[0]), data, name="TMP")
+        fd = self._current_fix_digits()
         self._syncing = True
         try:
-            self.text_edit.setPlainText(format_hp48_matrix(m, is_complex=is_c, multiline=True))
+            self.text_edit.setPlainText(
+                format_hp48_matrix(m, is_complex=is_c, multiline=True, fix_digits=fd)
+            )
         finally:
             self._syncing = False
 
@@ -458,10 +500,9 @@ class HP48MatrixWriterDialog(QDialog):
                 data = [[complex(v) for v in row] for row in data]
             return data, is_c
         is_c = self._is_complex_mode()
-        data = self._read_grid_data(force_complex=is_c)
-        if data is None:
+        if not self._backing_data:
             raise ValueError("Corrige las celdas con error antes de guardar.")
-        return data, is_c
+        return [row[:] for row in self._backing_data], is_c
 
     def _save_as_new(self):
         try:

@@ -2494,14 +2494,18 @@ class PyMATH(PyModule):
         print(f"MTRW: creada {name} ({rows}x{cols})")
         return name
 
-    def export_matrix_hp48(self, name: str, multiline: bool = False) -> str:
+    def export_matrix_hp48(self, name: str, multiline: bool = False, fix_digits=None) -> str:
         from core.complex_matrix import format_hp48_matrix
 
         key = name.strip().upper()
         if key in self.cmatrices:
-            return format_hp48_matrix(self.cmatrices[key], is_complex=True, multiline=multiline)
+            return format_hp48_matrix(
+                self.cmatrices[key], is_complex=True, multiline=multiline, fix_digits=fix_digits
+            )
         if key in self.matrices:
-            return format_hp48_matrix(self.matrices[key], is_complex=False, multiline=multiline)
+            return format_hp48_matrix(
+                self.matrices[key], is_complex=False, multiline=multiline, fix_digits=fix_digits
+            )
         raise KeyError(f"Matriz {key} no encontrada")
 
     def _open_matrixwriter(self, initial_tab: int = 0, force_complex: bool = False):
