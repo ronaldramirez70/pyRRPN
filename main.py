@@ -10,7 +10,7 @@ if sys.stderr is None:
 from gui.config_loader import load_config
 
 config = load_config()
-gui = config.get("gui", "bmp")
+gui = "hp48" if "--hp48" in sys.argv else config.get("gui", "bmp")
 os.environ["QT_SCALE_FACTOR"] = "1.2" if gui == "hp41" else "1"
 
 from PySide6.QtWidgets import QApplication
@@ -44,6 +44,22 @@ def _load_hp41_font() -> str | None:
     return families[0]
 
 
+
+
+def _load_hp48_font() -> str | None:
+    """Carga font/LCD4.ttf (o fonts/LCD4.ttf) y devuelve el nombre de la familia."""
+    base = Path(__file__).resolve().parent
+    for rel in ("font/LCD4.ttf", "fonts/LCD4.ttf"):
+        font_path = base / rel
+        if font_path.exists():
+            font_id = QFontDatabase.addApplicationFont(str(font_path))
+            if font_id != -1:
+                families = QFontDatabase.applicationFontFamilies(font_id)
+                if families:
+                    print(f"Fuente HP-48 LCD cargada: {families[0]}")
+                    return families[0]
+    return None
+
 app = QApplication(sys.argv)
 
 # Cargar fuente HP-41C y pasarla a MainWindow (solo para el display)
@@ -51,7 +67,7 @@ MainWindow.HP41_FONT_FAMILY = _load_hp41_font()
 
 # v1.9.0: elegir GUI según config
 config = load_config()
-gui = config.get("gui", "bmp")
+gui = "hp48" if "--hp48" in sys.argv else config.get("gui", "bmp")
 
 if gui == "hp41":
     # GUI HP-41: MainWindow (motor) + HP41Window (presentación)
@@ -62,6 +78,16 @@ if gui == "hp41":
     app.aboutToQuit.connect(mw._save_continuous_program)                  # dueña del motor (no se muestra)
     adapter = HP41Adapter(mw)
     window = HP41Window(adapter)
+    mw.set_panel_anchor(window)
+elif gui == "hp48":
+    from gui.hp48_adapter import HP48Adapter
+    from gui.hp48_window import HP48Window
+    HP48Window.LCD_FONT_FAMILY = _load_hp48_font()
+
+    mw = MainWindow(continuous_program=True)
+    app.aboutToQuit.connect(mw._save_continuous_program)
+    adapter = HP48Adapter(mw)
+    window = HP48Window(adapter)
     mw.set_panel_anchor(window)
 else:
     # GUI actual (BMP) — comportamiento idéntico a v1.8.0

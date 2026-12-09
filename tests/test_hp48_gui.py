@@ -1,0 +1,96 @@
+import math
+import os
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+
+from gui.hp48_adapter import HP48Adapter
+from gui.hp48_window import HP48GXWindow
+from gui.mainwindow import MainWindow
+
+
+class TestHP48Gui(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.mw = MainWindow(continuous_program=False)
+        self.adapter = HP48Adapter(self.mw)
+
+    def tearDown(self):
+        self.mw.close()
+
+    def test_initial_stack_levels_blank_above_x(self):
+        state = self.adapter.get_display_state()
+        self.assertEqual(state["levels"][:3], ["", "", ""])
+        self.assertEqual(state["levels"][3], "0.0000")
+
+    def test_arithmetic_and_stack_depth(self):
+        for k in ("r7c4", "r4c1_enter", "r6c2", "r8c5"):  # 3 ENTER 4 +
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 7.0)
+
+    def test_scientific_and_shifts(self):
+        # 5 -> LSHIFT + SQRT (X^2) = 25
+        self.adapter.press_key("r6c3")
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r3c4")
+        self.assertAlmostEqual(self.mw.stack.X, 25.0)
+
+        # SQRT -> 5
+        self.adapter.press_key("r3c4")
+        self.assertAlmostEqual(self.mw.stack.X, 5.0)
+
+        # RSHIFT + Y^X -> LOG(100) = 2
+        self.adapter.press_key("r7c2")
+        self.adapter.press_key("r8c2")
+        self.adapter.press_key("r8c2")
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r3c5")
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+    def test_swap_drop_clear_and_pi(self):
+        self.adapter.press_key("r7c1_rshift")  # limpiar shift previo si hubiera
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r8c4")  # LSHIFT + SPC -> PI
+        self.assertAlmostEqual(self.mw.stack.X, math.pi, places=6)
+
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r7c3")  # 2
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c6")  # LSHIFT + RIGHT -> SWAP
+        self.assertAlmostEqual(self.mw.stack.X, math.pi, places=6)
+
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c6")  # LSHIFT + <- -> DROP
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # LSHIFT + DEL -> CLEAR
+        self.assertEqual(self.mw.stack.X, 0.0)
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+    def test_menus_and_window_render(self):
+        # RSHIFT + ENTER -> MATR menu
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.active_menu, "MATR")
+
+        # NXT / PREV
+        self.adapter.press_key("r1c6")
+        self.assertEqual(self.adapter.menu_page, 1)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r1c6")
+        self.assertEqual(self.adapter.menu_page, 0)
+
+        win = HP48GXWindow(self.adapter)
+        win.show()
+        win.preview.repaint()
+        win.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
