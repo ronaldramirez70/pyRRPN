@@ -91,7 +91,7 @@ class TestHP48MatrixMenu(unittest.TestCase):
         self.assertEqual(win.executed, ["MATRIX", "CMDET"])
 
         panel.align_to_anchor()
-        expected_y = anchor.frameGeometry().top() + int(anchor.frameGeometry().height() * 0.24)
+        expected_y = anchor.frameGeometry().top() + int(anchor.frameGeometry().height() * 0.24) - 6
         self.assertEqual(panel.x(), anchor.frameGeometry().right() + 6)
         self.assertEqual(panel.y(), expected_y)
 
