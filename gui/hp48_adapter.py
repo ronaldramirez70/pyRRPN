@@ -9,6 +9,9 @@ class HP48Adapter:
 
     KEY_ID_MAP = {
         "r1c1": "MTH",
+        "r1c2": "PRG",
+        "r1c3": "CST",
+        "r1c4": "VAR",
         "r1c6": "NXT",
         "r2c2": "STO",
         "r2c6": "RIGHT",
@@ -54,19 +57,34 @@ class HP48Adapter:
         self.rshift = False
         self.alpha = False
         self.stack_depth = 1
-        self._mth_commands = [
-            "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
-            "LN", "EXP", "LOG", "10^X", "MAGZ", "MTRW",
-        ]
+        self._menus = {
+            "MTH": [
+                "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
+                "LN", "EXP", "LOG", "10^X", "MAGZ", "MTRW",
+            ],
+            "MODES": [
+                "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
+                "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
+            ],
+            "MEM": [
+                "STO", "RCL", "X<>", "VIEW", "CLRG", "CLX",
+            ],
+            "CST": [
+                "CMPLX", "MTRW", "MAGZ", "PI", "X<>Y", "CONF",
+            ],
+            "PRG": [
+                "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
+            ],
+        }
 
     def _is_complex_mode(self) -> bool:
-        flags = getattr(self.mw, "flags", None)
-        return bool(flags and flags.is_set(9))
+        flags = getattr(self.mw, "flags_numeric", None)
+        return bool(flags and flags.get(9, False))
 
     def _current_menu_commands(self) -> list[str]:
         if self.active_menu == "MATR":
             return get_matrix_menu_commands(self._is_complex_mode())
-        return self._mth_commands
+        return self._menus.get(self.active_menu, self._menus["MTH"])
 
     def _page_slice(self) -> list[str]:
         cmds = self._current_menu_commands()
@@ -79,6 +97,34 @@ class HP48Adapter:
         return page + [""] * (6 - len(page))
 
     def _run_cmd(self, cmd: str):
+        if cmd == "CMPLX":
+            flags = getattr(self.mw, "flags_numeric", None)
+            if flags is not None:
+                flags[9] = not flags.get(9, False)
+            self.mw.refresh()
+            return
+        if cmd == "DEC,":
+            flags = getattr(self.mw, "flags_numeric", None)
+            if flags is not None:
+                flags[28] = not flags.get(28, False)
+            self.mw.refresh()
+            return
+        if cmd == "CONF":
+            fn = getattr(self.mw, "open_config", None)
+            if callable(fn):
+                fn()
+            return
+        if cmd == "CAT":
+            fn = getattr(self.mw, "xeq_catalog_prompt", None)
+            if callable(fn):
+                fn()
+            self.mw.refresh()
+            return
+        if cmd in ("SF", "CF", "FS?", "FC?", "FIX", "SCI", "ENG", "STO", "RCL", "X<>", "VIEW", "XEQ"):
+            self.mw.set_pending(cmd)
+            self.mw.refresh()
+            return
+
         pymath = self.mw.pymodules.get("PyMATH")
         if pymath and cmd in pymath.functions():
             pymath.functions()[cmd]()
@@ -143,14 +189,22 @@ class HP48Adapter:
         self.lshift = False
         self.rshift = False
 
-        # Combinaciones con Left Shift (morado) y Right Shift (verde)
+        # Combinaciones con Left/Right Shift
         if used_l and key == "MTH":
-            # RAD / DEG toggle
             cur = getattr(self.mw, "angle_mode", "DEG")
             self._run_cmd("DEG" if cur == "RAD" else "RAD")
             return
+        if used_r and key == "CST":
+            self.active_menu = "MODES"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_l and key == "CST":
+            self.active_menu = "MEM"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
         if used_r and key == "ENTER":
-            # MATRIX menu
             self.active_menu = "MATR"
             self.menu_page = 0
             self.mw.refresh()
@@ -162,7 +216,6 @@ class HP48Adapter:
             self._drop_stack()
             return
         if used_l and key == "RIGHT":
-            # SWAP (X<>Y)
             self._run_cmd("X<>Y")
             return
         if used_l and key == "STO":
@@ -258,8 +311,8 @@ class HP48Adapter:
         if key == "DROP":
             self._drop_stack()
             return
-        if key == "MTH":
-            self.active_menu = "MTH"
+        if key in ("MTH", "PRG", "CST"):
+            self.active_menu = key
             self.menu_page = 0
             self.mw.refresh()
             return

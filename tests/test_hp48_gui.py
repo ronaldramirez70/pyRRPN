@@ -92,5 +92,40 @@ class TestHP48Gui(unittest.TestCase):
         win.close()
 
 
+    def test_modes_flags_and_sto_rcl(self):
+        # RSHIFT + CST -> MODES
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r1c3")
+        self.assertEqual(self.adapter.active_menu, "MODES")
+
+        # Softkey B en MODES -> RAD
+        self.adapter.press_key("soft_B")
+        self.assertEqual(self.mw.angle_mode, "RAD")
+
+        # NXT -> pagina 2 de MODES (CMPLX, DEC,, SF, CF, FS?, FC?)
+        self.adapter.press_key("r1c6")
+        self.adapter.press_key("soft_A")  # CMPLX -> Flag 9 True
+        self.assertTrue(self.mw.flags_numeric.get(9, False))
+        self.assertIn("CMPLX", self.adapter.get_display_state()["header"])
+
+        # DEC, -> Flag 28 True
+        self.adapter.press_key("soft_B")
+        self.assertTrue(self.mw.flags_numeric.get(28, False))
+
+        # STO 01 / RCL 01
+        self.adapter.press_key("r5c2")  # 7
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r2c2")  # STO
+        self.adapter.press_key("r8c2")  # 0
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        self.assertEqual(self.mw.stack.X, 0.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c2")  # RCL
+        self.adapter.press_key("r8c2")  # 0
+        self.adapter.press_key("r7c2")  # 1
+        self.assertAlmostEqual(self.mw.stack.X, 7.0)
+
 if __name__ == "__main__":
     unittest.main()
