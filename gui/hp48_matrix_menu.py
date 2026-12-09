@@ -166,7 +166,7 @@ class HP48MatrixMenuPanel(QWidget):
             y_top = min(b.mapToGlobal(QPoint(0, 0)).y() for b in btns)
         else:
             y_top = fg.top() + int(fg.height() * 0.24)
-        self.move(fg.right() + 6, y_top)
+        self.move(fg.right() + 6, y_top - 6)
 
     def _read_complex_flag(self) -> bool:
         flags = getattr(self.mw, "flags_numeric", None)
