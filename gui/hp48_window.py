@@ -680,7 +680,7 @@ class HP48GXPreview(QWidget):
             return
         key_text = event.text()
         k = event.key()
-        if key_text and key_text in "0123456789.+-*/'":
+        if key_text and key_text in "0123456789.+-*/'^()=":
             self.adapter.press_key("TICK" if key_text == "'" else key_text)
             self.update()
         elif key_text and key_text.isalpha() and getattr(self.adapter, "alpha", False):
