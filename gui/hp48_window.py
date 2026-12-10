@@ -726,7 +726,24 @@ class HP48GXWindow(QMainWindow):
         self.setWindowTitle("pyRRPN - HP-48GX")
         self.preview = HP48GXPreview(adapter, lcd_font_family=self.LCD_FONT_FAMILY)
         self.setCentralWidget(self.preview)
-        self.resize(370, 748)
+        self._build_menu_bar()
+        self.resize(370, 768)
+
+    def _build_menu_bar(self):
+        menubar = self.menuBar()
+        opts = menubar.addMenu("Opciones")
+        act_cfg = opts.addAction("Configuraci?n de m?dulos / GUI...")
+        act_cfg.setShortcut("Ctrl+,")
+        act_cfg.triggered.connect(self._open_config)
+        opts.addSeparator()
+        act_exit = opts.addAction("Salir")
+        act_exit.triggered.connect(self.close)
+
+    def _open_config(self):
+        if self.adapter is not None:
+            fn = getattr(self.adapter.mw, "open_config", None)
+            if callable(fn):
+                fn()
 
 
 HP48Window = HP48GXWindow

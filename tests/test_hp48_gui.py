@@ -309,5 +309,12 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.active_menu, "UNITS")
 
 
+    def test_hp48_window_has_options_menu_for_config(self):
+        win = HP48GXWindow(self.adapter)
+        actions = [a.text() for m in win.menuBar().actions() if m.menu() for a in m.menu().actions() if a.text()]
+        self.assertTrue(any("Configuraci" in a for a in actions))
+        win.close()
+
+
 if __name__ == "__main__":
     unittest.main()
