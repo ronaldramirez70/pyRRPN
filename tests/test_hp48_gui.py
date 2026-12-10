@@ -721,5 +721,33 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0].text, "A+B")
 
 
+    def test_unbalanced_parenthesis_keeps_cmd_line_on_enter(self):
+        self.adapter.load_command_from_history("'INTG(X^2,X,0,3")
+        self.adapter.press_key("ENTER")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG(X^2,X,0,3")
+        self.assertIn("SYNTAX ERR", self.mw.display.text())
+
+        self.adapter.press_key(")")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=3)
+
+
+    def test_algebraic_func_autoclose_parens_cursor_inside(self):
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")  # inserta INTG() con cursor dentro
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        for ch in "X^2,X,0,3":
+            self.adapter.press_key(ch)
+        self.assertEqual(self.adapter.cmd_line, "'INTG(X^2,X,0,3)")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=3)
+
+
 if __name__ == "__main__":
     unittest.main()

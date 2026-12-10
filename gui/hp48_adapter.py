@@ -374,7 +374,8 @@ class HP48Adapter:
                 self.obj_stack[0] = float(val)
                 self._sync_mw_from_obj_stack()
             except Exception:
-                pass
+                self.mw.display.setText("ERROR")
+                return
             self.mw.refresh()
             return
         if isinstance(top, HP48Program):
@@ -392,6 +393,20 @@ class HP48Adapter:
         if not self.cmd_active:
             return False
         raw = self.cmd_line.strip()
+        if raw:
+            check_src = raw + "'" if (raw.startswith("'") and len(raw) >= 2 and not raw.endswith("'")) else raw
+            if check_src.startswith(("'", "(", "[", "{", "«")):
+                from core.hp48_edit import check_delimiters_balanced
+                ok_bal, bal_msg = check_delimiters_balanced(check_src)
+                if not ok_bal:
+                    self.mw.display.setText(f"SYNTAX ERR: {bal_msg}")
+                    return False
+                if check_src.startswith("'") and check_src.endswith("'") and len(check_src) >= 2:
+                    from core.hp48_eqw import validate_eqw_expr
+                    ok_eqw, eqw_msg = validate_eqw_expr(check_src[1:-1])
+                    if not ok_eqw:
+                        self.mw.display.setText(f"SYNTAX ERR: {eqw_msg}")
+                        return False
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
@@ -1085,14 +1100,18 @@ class HP48Adapter:
                     if key in ("+", "-", "*", "/"):
                         self._insert_cmd_text(key)
                         return
-                    if key in ("Y^X", "^"):
+                    if key == "Y^X":
                         self._insert_cmd_text("^")
                         return
                     if key == "1/X":
-                        self._insert_cmd_text("INV(")
+                        self._insert_cmd_text("INV()")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
                         return
                     if key in ("SIN", "COS", "TAN", "SQRT"):
-                        self._insert_cmd_text(f"{key}(")
+                        self._insert_cmd_text(f"{key}()")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
                         return
                 elif used_l:
                     l_alg = {
@@ -1100,7 +1119,13 @@ class HP48Adapter:
                         "SQRT": "^2", "Y^X": "10^(", "1/X": "EXP(",
                     }
                     if key in l_alg:
-                        self._insert_cmd_text(l_alg[key])
+                        tok = l_alg[key]
+                        if tok.endswith("("):
+                            self._insert_cmd_text(f"{tok})")
+                            self.cmd_cursor -= 1
+                            self.mw.refresh()
+                        else:
+                            self._insert_cmd_text(tok)
                         return
                 elif used_r:
                     r_alg = {
@@ -1108,7 +1133,9 @@ class HP48Adapter:
                         "Y^X": "LOG(", "1/X": "LN(",
                     }
                     if key in r_alg:
-                        self._insert_cmd_text(r_alg[key])
+                        self._insert_cmd_text(f"{r_alg[key]})")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
                         return
             elif not used_l and not used_r and (in_prg_lit or self.entry_mode == "PRG"):
                 if key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
