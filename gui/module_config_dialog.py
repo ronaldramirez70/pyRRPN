@@ -16,7 +16,7 @@ class ModuleConfigDialog(QDialog):
 
     Muestra lista con checkboxes. Al aceptar, get_selected() devuelve
     la lista de módulos marcados. get_quiet() devuelve el estado del
-    checkbox "Modo silencioso". get_gui() devuelve "bmp" | "hp41".
+    checkbox "Modo silencioso". get_gui() devuelve "bmp" | "hp41" | "hp48".
     """
 
     def __init__(self, discovered_modules, enabled, quiet=False,
@@ -108,6 +108,7 @@ class ModuleConfigDialog(QDialog):
         self.gui_combo = QComboBox()
         self.gui_combo.addItem("BMP (actual)", "bmp")
         self.gui_combo.addItem("HP-41 (código)", "hp41")
+        self.gui_combo.addItem("HP-48GX (c?digo)", "hp48")
         idx = self.gui_combo.findData(self._initial_gui)
         if idx >= 0:
             self.gui_combo.setCurrentIndex(idx)
@@ -213,5 +214,5 @@ class ModuleConfigDialog(QDialog):
         return self.quiet_checkbox.isChecked()
 
     def get_gui(self):
-        return self.gui_combo.currentData()   # "bmp" | "hp41"
+        return self.gui_combo.currentData()   # "bmp" | "hp41" | "hp48"
 

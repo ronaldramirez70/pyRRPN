@@ -273,5 +273,12 @@ class TestHP48Gui(unittest.TestCase):
         self.assertIn("MSOLVE", self.adapter.get_display_state()["menu_labels"])
 
 
+    def test_module_config_dialog_includes_hp48_option(self):
+        from gui.module_config_dialog import ModuleConfigDialog
+        dlg = ModuleConfigDialog(self.mw.pymodules, ["PyMATH"], gui="hp48")
+        self.assertEqual(dlg.get_gui(), "hp48")
+        dlg.close()
+
+
 if __name__ == "__main__":
     unittest.main()
