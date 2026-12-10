@@ -690,5 +690,36 @@ class TestHP48Gui(unittest.TestCase):
         self.assertNotAlmostEqual(top.im, 0.0, places=4)
 
 
+    def test_pc_keyboard_algebraic_fkeys_and_string_ops(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QKeyEvent
+        from PySide6.QtCore import QEvent
+
+        win = HP48GXWindow(self.adapter)
+        # Teclear 'SIN(X)' usando teclado fisico sin activar ALPHA
+        for ch in ("'", "s", "i", "n", "(", "x", ")"):
+            ev = QKeyEvent(QEvent.Type.KeyPress, 0, Qt.KeyboardModifier.NoModifier, ch)
+            win.preview.keyPressEvent(ev)
+        self.assertEqual(self.adapter.cmd_line, "'SIN(X)")
+        self.adapter.press_key("ON")
+
+        # F1 ejecuta soft_A (SIN)
+        self.adapter.press_key("0")
+        self.adapter.press_key("ENTER")
+        ev_f1 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F1, Qt.KeyboardModifier.NoModifier, "")
+        win.preview.keyPressEvent(ev_f1)
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 0.0, places=6)
+
+        # Operador '+' dentro de "..." con alpha=False
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("-")
+        self.adapter.alpha = False
+        self.adapter.press_key("A")
+        self.adapter.press_key("+")
+        self.adapter.press_key("B")
+        self.adapter.press_key("ENTER")
+        self.assertEqual(self.adapter.obj_stack[0].text, "A+B")
+
+
 if __name__ == "__main__":
     unittest.main()

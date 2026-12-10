@@ -1075,13 +1075,17 @@ class HP48Adapter:
                 self._commit_command_line(enter_after=False, eval_after=True)
                 return
             in_prg_lit = self.cmd_line.lstrip().startswith("«")
+            in_str_lit = self.cmd_line.lstrip().startswith('"')
+            if in_str_lit and not used_l and not used_r and key in ("+", "-", "*", "/", "^"):
+                self._insert_cmd_text(key)
+                return
             is_alg = self.cmd_line.lstrip().startswith(("'", "(", "[", "{")) or self.alpha
             if is_alg and not in_prg_lit:
                 if not used_l and not used_r:
                     if key in ("+", "-", "*", "/"):
                         self._insert_cmd_text(key)
                         return
-                    if key == "Y^X":
+                    if key in ("Y^X", "^"):
                         self._insert_cmd_text("^")
                         return
                     if key == "1/X":

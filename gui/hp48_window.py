@@ -685,9 +685,13 @@ class HP48GXPreview(QWidget):
             self.update()
         elif key_text and key_text.isalpha() and (
             getattr(self.adapter, "alpha", False)
-            or (getattr(self.adapter, "cmd_active", False) and getattr(self.adapter, "cmd_line", "").lstrip().startswith('"'))
+            or getattr(self.adapter, "cmd_active", False)
         ):
             self.adapter.press_key(key_text.upper())
+            self.update()
+        elif Qt.Key.Key_F1 <= k <= Qt.Key.Key_F6:
+            idx = k - Qt.Key.Key_F1
+            self.adapter.press_key(f"soft_{chr(65 + idx)}")
             self.update()
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.adapter.press_key("ENTER")
