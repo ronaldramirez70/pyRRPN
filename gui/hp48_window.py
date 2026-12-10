@@ -738,6 +738,7 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_cmd_picker = self._open_cmd_picker
             self.adapter._on_eqw = self._open_eqw_dialog
             self.adapter._on_pyedit = self._open_edit_dialog
+            self.adapter._on_chars = self._open_chars_dialog
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -755,6 +756,35 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_chars_dialog(self):
+        from PySide6.QtWidgets import QDialog, QVBoxLayout, QGridLayout, QPushButton
+        dlg = QDialog(self)
+        dlg.setWindowTitle("CHARS - Caracteres HP-48GX")
+        lay = QVBoxLayout(dlg)
+        grid = QGridLayout()
+        symbols = [
+            "π", "∠", "√", "∫", "∂", "Σ",
+            "Π", "→", "≤", "≥", "≠", "∞",
+            "°", "«", "»", "α", "β", "θ",
+            "Δ", "Ω", "^2", "EXP(", "LN(", "LOG(",
+        ]
+        chosen = {"val": None}
+        for idx, sym in enumerate(symbols):
+            btn = QPushButton(sym, dlg)
+            btn.setMinimumWidth(42)
+            def _pick(checked=False, s=sym):
+                chosen["val"] = s
+                dlg.accept()
+            btn.clicked.connect(_pick)
+            grid.addWidget(btn, idx // 6, idx % 6)
+        lay.addLayout(grid)
+        btn_cancel = QPushButton("Cancelar", dlg)
+        btn_cancel.clicked.connect(dlg.reject)
+        lay.addWidget(btn_cancel)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return chosen["val"]
+        return None
 
     def _open_edit_dialog(self, initial_text: str = ""):
         from PySide6.QtWidgets import QDialog

@@ -123,6 +123,7 @@ class HP48Adapter:
         self._on_cmd_picker = None
         self._on_eqw = None
         self._on_pyedit = None
+        self._on_chars = None
         self.edit_clipboard = ""
         self.insert_mode = True
         self._pre_edit_menu = "MTH"
@@ -1204,6 +1205,17 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
+        if used_r and key == "PRG":
+            if callable(self._on_chars):
+                ch = self._on_chars()
+                if ch:
+                    self._insert_cmd_text(ch)
+            return
+        if used_r and key == "VAR":
+            self.active_menu = "MEM"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
         if used_l and key == "CST":
             self.active_menu = "MEM"
             self.menu_page = 0
@@ -1347,6 +1359,12 @@ class HP48Adapter:
             self._commit_command_line(enter_after=False)
 
         # Fila 3: funciones cientificas + sus shifts
+        if key in ("SIN", "COS", "TAN") and used_r:
+            calc_map = {"SIN": "DERIV", "COS": "INTG", "TAN": "SUM"}
+            self._insert_cmd_text(f"'{calc_map[key]}()")
+            self.cmd_cursor -= 1
+            self.mw.refresh()
+            return
         if key == "SIN":
             self._run_cmd("ASIN" if used_l else "SIN")
             return

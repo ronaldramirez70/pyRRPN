@@ -749,5 +749,27 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=3)
 
 
+    def test_verde_calc_from_stack_morada_var_and_chars(self):
+        # Verde + COS desde el stack abre 'INTG() con cursor adentro
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        self.assertEqual(self.adapter.cmd_cursor, len("'INTG("))
+        self.adapter.press_key("ON")
+
+        # Verde + VAR abre menu MEM
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("VAR")
+        self.assertEqual(self.adapter.active_menu, "MEM")
+
+        # Verde + PRG invoca _on_chars e inserta el simbolo elegido
+        self.adapter._on_chars = lambda: "∠"
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("PRG")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "∠")
+
+
 if __name__ == "__main__":
     unittest.main()
