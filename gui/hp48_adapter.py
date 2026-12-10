@@ -120,6 +120,12 @@ class HP48Adapter:
         self.history_idx = -1
         self._undo_stack = []
         self._on_cmd_picker = None
+        self._on_eqw = None
+        self.edit_clipboard = ""
+        self.insert_mode = True
+        self._pre_edit_menu = "MTH"
+        self._pre_edit_page = 0
+        self._edit_from_stack = False
         self._menus = {
             "MTH": [
                 "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
@@ -155,6 +161,10 @@ class HP48Adapter:
             ],
             "UNITS": [
                 "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
+            ],
+            "EDIT": [
+                "BEG", "END", "CUT\u2190", "CUT\u2192", "CLR", "EXIT",
+                "COPY", "PASTE", "SKIP\u2190", "SKIP\u2192", "INS", "CANCL",
             ],
         }
 
@@ -202,9 +212,15 @@ class HP48Adapter:
 
     def _insert_cmd_text(self, text: str):
         self.cmd_active = True
-        self.cmd_line = (
-            self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
-        )
+        if self.insert_mode or self.cmd_cursor >= len(self.cmd_line):
+            self.cmd_line = (
+                self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
+            )
+        else:
+            end_ow = min(len(self.cmd_line), self.cmd_cursor + len(text))
+            self.cmd_line = (
+                self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[end_ow:]
+            )
         self.cmd_cursor += len(text)
         self.mw.refresh()
 
@@ -240,8 +256,13 @@ class HP48Adapter:
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
+        self.history_idx = -1
         self.alpha = False
         self.entry_mode = "IMM"
+        self._edit_from_stack = False
+        if self.active_menu == "EDIT":
+            self.active_menu = self._pre_edit_menu
+            self.menu_page = self._pre_edit_page
         self.mw.refresh()
 
     def _sync_mw_from_obj_stack(self):
@@ -392,7 +413,11 @@ class HP48Adapter:
             return False
 
         self._save_undo()
-        was_has_x = self.has_x
+        was_has_x = False if self._edit_from_stack else self.has_x
+        self._edit_from_stack = False
+        if self.active_menu == "EDIT":
+            self.active_menu = self._pre_edit_menu
+            self.menu_page = self._pre_edit_page
 
         if raw.startswith("'") and len(raw) >= 2 and not raw.endswith("'"):
             raw = raw + "'"
@@ -419,6 +444,78 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd == "BEG":
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "END":
+            self.cmd_cursor = len(self.cmd_line)
+            self.mw.refresh()
+            return
+        if cmd == "CUT\u2190":
+            self.edit_clipboard = self.cmd_line[:self.cmd_cursor]
+            self.cmd_line = self.cmd_line[self.cmd_cursor:]
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "CUT\u2192":
+            self.edit_clipboard = self.cmd_line[self.cmd_cursor:]
+            self.cmd_line = self.cmd_line[:self.cmd_cursor]
+            self.mw.refresh()
+            return
+        if cmd == "CLR":
+            self.edit_clipboard = self.cmd_line
+            self.cmd_line = ""
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "EXIT":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            else:
+                self._edit_from_stack = False
+                if self.active_menu == "EDIT":
+                    self.active_menu = self._pre_edit_menu
+                    self.menu_page = self._pre_edit_page
+                self.mw.refresh()
+            return
+        if cmd == "COPY":
+            self.edit_clipboard = self.cmd_line
+            self.mw.refresh()
+            return
+        if cmd == "PASTE":
+            if self.edit_clipboard:
+                self._insert_cmd_text(self.edit_clipboard)
+            return
+        if cmd == "SKIP\u2190":
+            pos = self.cmd_cursor
+            while pos > 0 and self.cmd_line[pos - 1].isspace():
+                pos -= 1
+            while pos > 0 and not self.cmd_line[pos - 1].isspace():
+                pos -= 1
+            self.cmd_cursor = pos
+            self.mw.refresh()
+            return
+        if cmd == "SKIP\u2192":
+            pos = self.cmd_cursor
+            n = len(self.cmd_line)
+            while pos < n and self.cmd_line[pos].isspace():
+                pos += 1
+            while pos < n and not self.cmd_line[pos].isspace():
+                pos += 1
+            self.cmd_cursor = pos
+            self.mw.refresh()
+            return
+        if cmd == "INS":
+            self.insert_mode = not self.insert_mode
+            self.mw.refresh()
+            return
+        if cmd == "CANCL":
+            self._clear_command_line()
+            return
+        if cmd == "EQW":
+            self._open_eqw()
+            return
         if cmd in ("SWAP", "X<>Y"):
             if len(self.obj_stack) >= 2:
                 self.obj_stack[0], self.obj_stack[1] = self.obj_stack[1], self.obj_stack[0]
@@ -656,6 +753,38 @@ class HP48Adapter:
             return
         self._apply_stack_list(vals[-1:] + vals[:-1])
 
+    def _open_eqw(self):
+        replace_top = bool(self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic))
+        initial = self.obj_stack[0].expr if replace_top else ""
+        if callable(self._on_eqw):
+            res = self._on_eqw(initial)
+            if not res:
+                return
+            mode, expr = res
+            clean = expr.strip()
+            if clean.startswith("'") and clean.endswith("'") and len(clean) >= 2:
+                clean = clean[1:-1].strip()
+            if not clean:
+                return
+            self._save_undo()
+            lift = not replace_top
+            if mode == "EVAL":
+                try:
+                    val = self._eval_expression(clean)
+                    self._push_object(float(val), lift=lift)
+                except Exception:
+                    self._push_object(HP48Algebraic(clean), lift=lift)
+            else:
+                self._push_object(HP48Algebraic(clean), lift=lift)
+            return
+        if replace_top:
+            self._edit_x()
+        else:
+            self.cmd_line = "'"
+            self.cmd_cursor = 1
+            self.cmd_active = True
+            self.mw.refresh()
+
     def _edit_x(self):
         if not self.obj_stack:
             text = "0"
@@ -666,6 +795,12 @@ class HP48Adapter:
                 text = str(int(fx)) if fx.is_integer() else f"{fx:g}"
             else:
                 text = format_hp48_object(x, self.mw.format_number).strip()
+        self._edit_from_stack = bool(self.obj_stack)
+        if self.active_menu != "EDIT":
+            self._pre_edit_menu = self.active_menu
+            self._pre_edit_page = self.menu_page
+        self.active_menu = "EDIT"
+        self.menu_page = 0
         self.cmd_line = text
         self.cmd_cursor = len(text)
         self.cmd_active = True
@@ -1010,6 +1145,11 @@ class HP48Adapter:
             self.active_menu = "MATR"
             self.menu_page = 0
             self.mw.refresh()
+            return
+        if used_l and key == "ENTER":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._open_eqw()
             return
         if used_l and key == "DEL":
             self._clear_stack()

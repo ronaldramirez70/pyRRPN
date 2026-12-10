@@ -529,5 +529,82 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r2c3")  # EVAL
         self.assertAlmostEqual(self.adapter.obj_stack[0], 14.0)
 
+
+    def test_pyedit_menu_operations_and_in_place_replace(self):
+        # Poner "{ 1 2 3 }" en nivel 1 y "99" en nivel 2
+        self.adapter.load_command_from_history("99")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("{ 1 2 3 }")
+        self.adapter.press_key("r4c1_enter")
+
+        # Morada + +/- abre EDIT menu
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c3")
+        self.assertEqual(self.adapter.active_menu, "EDIT")
+        self.assertEqual(
+            self.adapter.get_display_state()["menu_labels"],
+            ["BEG", "END", "CUT\u2190", "CUT\u2192", "CLR", "EXIT"],
+        )
+
+        # BEG -> cursor 0; SKIP-> avanza token; COPY + END + PASTE
+        self.adapter.press_key("soft_A")  # BEG
+        self.assertEqual(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("r1c6")  # NXT -> pag 2
+        self.assertEqual(
+            self.adapter.get_display_state()["menu_labels"],
+            ["COPY", "PASTE", "SKIP\u2190", "SKIP\u2192", "INS", "CANCL"],
+        )
+        self.adapter.press_key("soft_D")  # SKIP->
+        self.assertGreater(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("soft_A")  # COPY
+        self.adapter.press_key("r1c6")  # NXT -> pag 1
+
+        # CUT-> corta desde cursor hasta el final, luego CANCL restaura pila sin cambios
+        self.adapter.press_key("soft_D")  # CUT->
+        self.assertLess(len(self.adapter.cmd_line), 15)
+        self.adapter.press_key("r1c6")  # pag 2
+        self.adapter.press_key("soft_F")  # CANCL
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.active_menu, "MTH")
+        self.assertEqual(len(self.adapter.obj_stack), 2)
+
+        # Editar de nuevo, CLR + reemplazar texto y confirmar con EXIT (sin duplicar nivel 1)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c3")  # EDIT
+        self.adapter.press_key("soft_E")  # CLR
+        self.assertEqual(self.adapter.cmd_line, "")
+        self.adapter.load_command_from_history("{ 1 2 4 }")
+        self.adapter.press_key("soft_F")  # EXIT
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.active_menu, "MTH")
+        self.assertEqual(len(self.adapter.obj_stack), 2)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "{  1.0000  2.0000  4.0000 }")
+        self.assertEqual(self.adapter.get_display_state()["levels"][2], " 99.0000")
+
+
+    def test_equation_writer_morada_enter_stack_edit_and_eval(self):
+        from core.hp48_objects import HP48Algebraic
+        from gui.hp48_eqw_dialog import HP48EqwDialog
+
+        # Morada + ENTER apila '2+3*4' sin evaluar
+        self.adapter._on_eqw = lambda init: ("STACK", "2+3*4")
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("2+3*4"))
+
+        # Morada + ENTER sobre algebraico existente lo edita en sitio y EVAL evalua
+        seen = []
+        self.adapter._on_eqw = lambda init: (seen.append(init), ("EVAL", f"({init})+1"))[1]
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(seen, ["2+3*4"])
+        self.assertEqual(len(self.adapter.obj_stack), 1)
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 15.0)
+
+        # Dialogo HP48EqwDialog renderiza 2D en vivo
+        dlg = HP48EqwDialog("(a+b)/2")
+        self.assertIn("\u2500", dlg.preview.toPlainText())
+        dlg.close()
+
 if __name__ == "__main__":
     unittest.main()

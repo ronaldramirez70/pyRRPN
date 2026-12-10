@@ -732,6 +732,7 @@ class HP48GXWindow(QMainWindow):
         self._build_menu_bar()
         if self.adapter is not None:
             self.adapter._on_cmd_picker = self._open_cmd_picker
+            self.adapter._on_eqw = self._open_eqw_dialog
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -749,6 +750,14 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_eqw_dialog(self, initial_expr: str = ""):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_eqw_dialog import HP48EqwDialog
+        dlg = HP48EqwDialog(initial_expr=initial_expr, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_expr:
+            return (dlg.result_mode, dlg.result_expr)
+        return None
 
     def _open_cmd_picker(self, items):
         from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton
