@@ -100,6 +100,8 @@ class HP48Adapter:
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
+        self.cmd_history = []
+        self.history_idx = -1
         self._menus = {
             "MTH": [
                 "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
@@ -118,15 +120,46 @@ class HP48Adapter:
             "PRG": [
                 "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
             ],
+            "STAT": [
+                "?+", "?-", "CL?", "MEAN", "SDEV", "MEAN Y",
+            ],
+            "TIME": [
+                "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
+            ],
+            "SOLVE": [
+                "SIMEQ", "MSOLVE", "MDET", "MINV", "MTRW", "MVIEW",
+            ],
+            "LIBRARY": [
+                "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
+            ],
         }
 
     def _is_complex_mode(self) -> bool:
         flags = getattr(self.mw, "flags_numeric", None)
         return bool(flags and flags.get(9, False))
 
+    def _var_menu_commands(self) -> list[str]:
+        items = []
+        regs = getattr(self.mw, "registers", {}) or {}
+        for k in sorted(regs.keys(), key=lambda x: (0, int(x)) if isinstance(x, int) or str(x).isdigit() else (1, str(x))):
+            if isinstance(k, int) or str(k).isdigit():
+                items.append(f"R{int(k):02d}")
+            else:
+                items.append(str(k))
+        pymath = self.mw.pymodules.get("PyMATH")
+        mats = getattr(pymath, "matrices", None) if pymath else None
+        if isinstance(mats, dict):
+            for name in sorted(mats.keys()):
+                items.append(str(name))
+        if not items:
+            return ["STO", "RCL", "CLRG", "MTRW", "MLIST", "VIEW"]
+        return items
+
     def _current_menu_commands(self) -> list[str]:
         if self.active_menu == "MATR":
             return get_matrix_menu_commands(self._is_complex_mode())
+        if self.active_menu == "VAR":
+            return self._var_menu_commands()
         return self._menus.get(self.active_menu, self._menus["MTH"])
 
     def _page_slice(self) -> list[str]:
@@ -212,8 +245,15 @@ class HP48Adapter:
         self.alpha = False
 
         if not raw:
+            self.history_idx = -1
             self.mw.refresh()
             return False
+
+        if not self.cmd_history or self.cmd_history[-1] != raw:
+            self.cmd_history.append(raw)
+            if len(self.cmd_history) > 20:
+                self.cmd_history.pop(0)
+        self.history_idx = -1
 
         if raw.startswith("'") and raw.endswith("'") and len(raw) >= 2:
             raw = raw[1:-1].strip()
@@ -246,6 +286,15 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if len(cmd) >= 2 and cmd.startswith("R") and cmd[1:].isdigit():
+            regs = getattr(self.mw, "registers", {}) or {}
+            reg_idx = int(cmd[1:])
+            if reg_idx in regs or cmd in regs:
+                val = regs.get(reg_idx, regs.get(cmd, 0.0))
+                was_has_x = self.has_x
+                self.has_x = True
+                self._push_number_to_mw(repr(float(val)), lift=was_has_x)
+                return
         if cmd == "CMPLX":
             flags = getattr(self.mw, "flags_numeric", None)
             if flags is not None:
@@ -296,6 +345,64 @@ class HP48Adapter:
         else:
             st.T = 0.0
             self.stack_depth = max(1, self.stack_depth - 1)
+
+    def _stack_list(self) -> list[float]:
+        st = self.mw.stack
+        vals = [st.X, st.Y, st.Z, st.T][:self.stack_depth]
+        if self.extra_stack:
+            vals.extend(reversed(self.extra_stack))
+        return vals
+
+    def _apply_stack_list(self, vals: list[float]):
+        st = self.mw.stack
+        st.X = vals[0] if len(vals) > 0 else 0.0
+        st.Y = vals[1] if len(vals) > 1 else 0.0
+        st.Z = vals[2] if len(vals) > 2 else 0.0
+        st.T = vals[3] if len(vals) > 3 else 0.0
+        self.extra_stack = list(reversed(vals[4:]))
+        self.stack_depth = max(1, min(4, len(vals)))
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.refresh()
+
+    def _roll_down(self):
+        vals = self._stack_list()
+        if len(vals) <= 1:
+            return
+        self._apply_stack_list(vals[1:] + vals[:1])
+
+    def _roll_up(self):
+        vals = self._stack_list()
+        if len(vals) <= 1:
+            return
+        self._apply_stack_list(vals[-1:] + vals[:-1])
+
+    def _edit_x(self):
+        x = self.mw.stack.X
+        if isinstance(x, float) and x.is_integer():
+            text = str(int(x))
+        else:
+            text = f"{x:g}"
+        self.cmd_line = text
+        self.cmd_cursor = len(text)
+        self.cmd_active = True
+        self.history_idx = -1
+        self.mw.refresh()
+
+    def _recall_last_cmd(self):
+        if not self.cmd_history:
+            return
+        self.history_idx = len(self.cmd_history) - 1
+        self.cmd_line = self.cmd_history[self.history_idx]
+        self.cmd_cursor = len(self.cmd_line)
+        self.cmd_active = True
+        self.mw.refresh()
+
+    def _push_lastx(self):
+        lx = getattr(self.mw.stack, "lastx", 0.0)
+        was_has_x = self.has_x
+        self.has_x = True
+        self._push_number_to_mw(repr(lx), lift=was_has_x)
 
     def _drop_stack(self):
         st = self.mw.stack
@@ -364,9 +471,13 @@ class HP48Adapter:
             self.mw.refresh()
             return
         if key == "ALPHA":
-            self.alpha = not self.alpha
-            self.lshift = False
-            self.rshift = False
+            if self.lshift:
+                self.lshift = False
+                self.mw.flag_user = not getattr(self.mw, "flag_user", False)
+            else:
+                self.alpha = not self.alpha
+                self.lshift = False
+                self.rshift = False
             self.mw.refresh()
             return
 
@@ -401,6 +512,11 @@ class HP48Adapter:
 
         # Edicion dentro de la linea de comandos
         if key == "ON":
+            if used_r:
+                fn = getattr(self.mw, "close", None)
+                if callable(fn):
+                    fn()
+                return
             if self.cmd_active:
                 self._clear_command_line()
                 return
@@ -438,6 +554,27 @@ class HP48Adapter:
             if key == "RIGHT" and not used_l and not used_r:
                 self.cmd_cursor = min(len(self.cmd_line), self.cmd_cursor + 1)
                 self.mw.refresh()
+                return
+            if key == "UP" and not used_l and not used_r:
+                if self.cmd_history:
+                    if self.history_idx == -1:
+                        self.history_idx = len(self.cmd_history) - 1
+                    elif self.history_idx > 0:
+                        self.history_idx -= 1
+                    self.cmd_line = self.cmd_history[self.history_idx]
+                    self.cmd_cursor = len(self.cmd_line)
+                    self.mw.refresh()
+                return
+            if key == "DOWN" and not used_l and not used_r:
+                if self.cmd_history and self.history_idx != -1:
+                    if self.history_idx < len(self.cmd_history) - 1:
+                        self.history_idx += 1
+                        self.cmd_line = self.cmd_history[self.history_idx]
+                    else:
+                        self.history_idx = -1
+                        self.cmd_line = ""
+                    self.cmd_cursor = len(self.cmd_line)
+                    self.mw.refresh()
                 return
             if key == "<-" and not used_l and not used_r:
                 if self.cmd_cursor > 0:
@@ -519,6 +656,22 @@ class HP48Adapter:
                 self._commit_command_line(enter_after=False)
             self._run_cmd("X<>Y")
             return
+        if used_r and key == "UP":
+            self._recall_last_cmd()
+            return
+        if used_l and key == "DOWN":
+            self._edit_x()
+            return
+        if used_l and key == "EVAL":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._push_lastx()
+            return
+        if (used_l or used_r) and key == "TICK":
+            self.active_menu = "MTH"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
         if used_l and key == "STO":
             if self.cmd_active:
                 self._commit_command_line(enter_after=False)
@@ -537,6 +690,37 @@ class HP48Adapter:
             return
         if used_r and key == "NXT":
             self.active_menu = "MTH"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        # Shifts de las filas 5-8: delimitadores y simbolos
+        if used_l and key in ("/", "*", "-", "+", "0", "."):
+            pair_map = {"/": "()", "*": "[]", "-": "??", "+": "{}"}
+            if key in pair_map:
+                self._insert_cmd_text(pair_map[key])
+                self.cmd_cursor -= 1
+                self.mw.refresh()
+            elif key == "0":
+                self._insert_cmd_text("=")
+            elif key == ".":
+                self._insert_cmd_text(",")
+            return
+        if used_r and key in ("/", "*", "+"):
+            if key == "/":
+                self._insert_cmd_text("#")
+            elif key == "*":
+                self._insert_cmd_text("_")
+            elif key == "+":
+                self._insert_cmd_text("::")
+                self.cmd_cursor -= 1
+                self.mw.refresh()
+            return
+
+        # Shifts de las filas 5-8: menus (STAT, TIME, SOLVE, LIBRARY)
+        if used_r and key in ("5", "4", "7", "2"):
+            menu_map = {"5": "STAT", "4": "TIME", "7": "SOLVE", "2": "LIBRARY"}
+            self.active_menu = menu_map[key]
             self.menu_page = 0
             self.mw.refresh()
             return
@@ -613,7 +797,7 @@ class HP48Adapter:
         if key == "DROP":
             self._drop_stack()
             return
-        if key in ("MTH", "PRG", "CST"):
+        if key in ("MTH", "PRG", "CST", "VAR"):
             self.active_menu = key
             self.menu_page = 0
             self.mw.refresh()
@@ -633,6 +817,21 @@ class HP48Adapter:
             self.has_x = True
             self.mw.enter()
             self.stack_depth = min(4, self.stack_depth + 1)
+            return
+        if key == "RIGHT":
+            self._run_cmd("X<>Y")
+            return
+        if key == "LEFT":
+            self._edit_x()
+            return
+        if key == "DOWN":
+            self._roll_down()
+            return
+        if key == "UP":
+            self._roll_up()
+            return
+        if key == "EVAL":
+            self.mw.refresh()
             return
 
     def press_softkey(self, index: int):

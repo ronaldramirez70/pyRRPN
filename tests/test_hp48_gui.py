@@ -184,5 +184,94 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
 
 
+    def test_navigation_history_roll_edit_and_lastx(self):
+        # 1 ENTER 2 ENTER 3 ENTER -> R_down (r2c5) y R_up (r1c5)
+        for k in ("r7c2", "r4c1_enter", "r7c3", "r4c1_enter", "r7c4", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+        self.adapter.press_key("r2c5")  # DOWN -> R_down: X=2.0
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+        self.adapter.press_key("r1c5")  # UP -> R_up: X=3.0
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+
+        # RIGHT sin shift -> SWAP (X pasa a 2.0)
+        self.adapter.press_key("r2c6")
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+        # LEFT -> EDIT carga X en cmd_line y ON cancela
+        self.adapter.press_key("r2c4")
+        self.assertTrue(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "2")
+        self.adapter.press_key("r8c1_on")
+        self.assertFalse(self.adapter.get_display_state()["cmd_active"])
+
+        # RSHIFT + UP -> CMD recupera ultimo comando ("3")
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r1c5")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "3")
+        self.adapter.press_key("r8c1_on")
+
+        # LSHIFT + EVAL -> LASTX tras 5 ENTER 3 + (=8.0, lastx=3.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        for k in ("r6c3", "r4c1_enter", "r7c4", "r8c5"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c3")  # LSHIFT + EVAL -> LASTX
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+        self.assertAlmostEqual(self.mw.stack.Y, 8.0)
+
+
+    def test_var_menu_lists_and_recalls_registers(self):
+        # Sin registros -> fallback de accesos rapidos
+        self.adapter.press_key("r1c4")  # VAR
+        self.assertEqual(self.adapter.active_menu, "VAR")
+        self.assertIn("STO", self.adapter.get_display_state()["menu_labels"])
+
+        # Guardar 42 en R01 y verificar que VAR lo liste y recupere al pulsar soft_A
+        for k in ("r6c2", "r7c3", "r4c1_enter", "r2c2", "r8c2", "r7c2"):  # 4 2 ENTER STO 0 1
+            self.adapter.press_key(k)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        self.adapter.press_key("r1c4")  # VAR
+        labels = self.adapter.get_display_state()["menu_labels"]
+        self.assertEqual(labels[0], "R01")
+        self.adapter.press_key("soft_A")
+        self.assertAlmostEqual(self.mw.stack.X, 42.0)
+
+
+    def test_rows_5_to_8_delimiters_user_and_menus(self):
+        # LSHIFT + ALPHA -> USER anunciador
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r5c1_alpha")
+        self.assertTrue(self.adapter.get_display_state()["user"])
+
+        # LSHIFT + * -> "[]" con cursor dentro, luego "1" queda "[1]"
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r6c5")
+        self.adapter.press_key("r7c2")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "[1]")
+        self.adapter.press_key("r8c1_on")
+
+        # RSHIFT + 5 -> STAT (?+, MEAN)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r6c3")
+        self.assertEqual(self.adapter.active_menu, "STAT")
+        self.assertIn("?+", self.adapter.get_display_state()["menu_labels"])
+
+        # RSHIFT + 4 -> TIME
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r6c2")
+        self.assertEqual(self.adapter.active_menu, "TIME")
+        self.assertIn("HMS", self.adapter.get_display_state()["menu_labels"])
+
+        # RSHIFT + 7 -> SOLVE
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r5c2")
+        self.assertEqual(self.adapter.active_menu, "SOLVE")
+        self.assertIn("MSOLVE", self.adapter.get_display_state()["menu_labels"])
+
+
 if __name__ == "__main__":
     unittest.main()

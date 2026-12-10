@@ -704,6 +704,12 @@ class HP48GXPreview(QWidget):
         elif k == Qt.Key.Key_Right:
             self.adapter.press_key("RIGHT")
             self.update()
+        elif k == Qt.Key.Key_Up:
+            self.adapter.press_key("UP")
+            self.update()
+        elif k == Qt.Key.Key_Down:
+            self.adapter.press_key("DOWN")
+            self.update()
         elif k == Qt.Key.Key_Escape:
             self.adapter.press_key("ON")
             self.update()
