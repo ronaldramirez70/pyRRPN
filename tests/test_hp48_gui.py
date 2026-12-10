@@ -127,5 +127,62 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r7c2")  # 1
         self.assertAlmostEqual(self.mw.stack.X, 7.0)
 
+    def test_command_line_edit_cancel_multi_token_and_alpha(self):
+        # Edicion + cancelacion con ON sin alterar X
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r7c3")  # 2
+        self.assertTrue(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "12")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "")
+        self.adapter.press_key("r4c6")  # <-
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "1")
+        self.adapter.press_key("r8c1_on")  # ON cancela
+        self.assertFalse(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.mw.stack.X, 0.0)
+
+        # Entrada multi-token RPN: "5 3 +" -> 8.0
+        for k in ("r6c3", "r8c4", "r7c4", "r8c4", "r8c5", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+
+        # ALPHA A-Z: soft_A..soft_F -> "ABCDEF", luego ON cancela
+        self.adapter.press_key("r5c1_alpha")  # ALPHA ON
+        for k in ("soft_A", "soft_B", "soft_C", "soft_D", "soft_E", "soft_F"):
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "ABCDEF")
+        self.adapter.press_key("r8c1_on")  # cancela cmd_line y alpha
+
+        # ALPHA + SQRT real -> "9" ENTER ALPHA S(r3c1) Q(r2c5) R(r2c6) T(r3c2) ENTER -> 3.0
+        self.adapter.press_key("r5c4")  # 9
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r5c1_alpha")  # ALPHA ON
+        for k in ("r3c1", "r2c5", "r2c6", "r3c2"):  # S Q R T
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "SQRT")
+        self.adapter.press_key("r4c1_enter")
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+
+
+    def test_hp48_stack_no_t_replication_and_unlimited_depth(self):
+        # 1 ENTER no debe mostrar 2: 0.0000
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+        # 2 ENTER 3 ENTER 4 ENTER 5 ENTER -> 5 niveles (1 en extra_stack)
+        for k in ("r7c3", "r4c1_enter", "r7c4", "r4c1_enter", "r6c2", "r4c1_enter", "r6c3", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertEqual(len(self.adapter.extra_stack), 1)
+
+        # + + + + -> 15.0 y niveles 4..2 vacios (sin replicar T)
+        for _ in range(4):
+            self.adapter.press_key("r8c5")
+        self.assertAlmostEqual(self.mw.stack.X, 15.0)
+        self.assertEqual(self.mw.stack.Y, 0.0)
+        self.assertEqual(self.mw.stack.Z, 0.0)
+        self.assertEqual(self.mw.stack.T, 0.0)
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -294,14 +294,31 @@ class HP48GXPreview(QWidget):
         painter.drawLine(QPointF(gx + 3, gy + 30), QPointF(gx + gw - 3, gy + 30))
 
         stack_family = "Lucida Console"
-        for i, lvl in enumerate(["4", "3", "2", "1"]):
-            y_row = gy + 33 + i * 14
-            self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
-                      8, dk, False, Qt.AlignmentFlag.AlignLeft)
-            val = levels[i] if i < len(levels) else ""
-            if val:
-                self._text(painter, val, gx + 22, y_row, gw - 28, 13,
-                          9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
+        cmd_active = bool(state.get("cmd_active", False)) if self.adapter is not None and hasattr(self.adapter, "get_display_state") else False
+        if cmd_active:
+            cmd_line = state.get("cmd_line", "")
+            cmd_cursor = max(0, min(len(cmd_line), state.get("cmd_cursor", len(cmd_line))))
+            for i, (lvl, lvl_idx) in enumerate([("3", 1), ("2", 2), ("1", 3)]):
+                y_row = gy + 33 + i * 14
+                self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
+                          8, dk, False, Qt.AlignmentFlag.AlignLeft)
+                val = levels[lvl_idx] if lvl_idx < len(levels) else ""
+                if val:
+                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
+            y_cmd = gy + 33 + 3 * 14
+            cmd_disp = cmd_line[:cmd_cursor] + "_" + cmd_line[cmd_cursor:]
+            self._text(painter, cmd_disp, gx + 4, y_cmd, gw - 10, 13,
+                      9, dk, True, Qt.AlignmentFlag.AlignLeft, family=stack_family)
+        else:
+            for i, lvl in enumerate(["4", "3", "2", "1"]):
+                y_row = gy + 33 + i * 14
+                self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
+                          8, dk, False, Qt.AlignmentFlag.AlignLeft)
+                val = levels[i] if i < len(levels) else ""
+                if val:
+                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
 
         mw = (gw - 11) / 6
         my = gy + gh - 16
@@ -663,14 +680,32 @@ class HP48GXPreview(QWidget):
             return
         key_text = event.text()
         k = event.key()
-        if key_text in "0123456789.+-*/":
-            self.adapter.press_key(key_text)
+        if key_text and key_text in "0123456789.+-*/'":
+            self.adapter.press_key("TICK" if key_text == "'" else key_text)
+            self.update()
+        elif key_text and key_text.isalpha() and getattr(self.adapter, "alpha", False):
+            self.adapter.press_key(key_text.upper())
             self.update()
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.adapter.press_key("ENTER")
             self.update()
+        elif k == Qt.Key.Key_Space:
+            self.adapter.press_key("SPC")
+            self.update()
         elif k == Qt.Key.Key_Backspace:
             self.adapter.press_key("<-")
+            self.update()
+        elif k == Qt.Key.Key_Delete:
+            self.adapter.press_key("DEL")
+            self.update()
+        elif k == Qt.Key.Key_Left:
+            self.adapter.press_key("LEFT")
+            self.update()
+        elif k == Qt.Key.Key_Right:
+            self.adapter.press_key("RIGHT")
+            self.update()
+        elif k == Qt.Key.Key_Escape:
+            self.adapter.press_key("ON")
             self.update()
         else:
             super().keyPressEvent(event)

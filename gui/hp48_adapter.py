@@ -1,7 +1,11 @@
 """Adaptador entre HP48GXWindow y MainWindow/PyMATH."""
 
+import re
+
 from core.matrix_menu import get_matrix_menu_commands
 from gui.xeq_registry import build_xeq_registry
+
+_NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
 class HP48Adapter:
@@ -12,8 +16,13 @@ class HP48Adapter:
         "r1c2": "PRG",
         "r1c3": "CST",
         "r1c4": "VAR",
+        "r1c5": "UP",
         "r1c6": "NXT",
+        "r2c1": "TICK",
         "r2c2": "STO",
+        "r2c3": "EVAL",
+        "r2c4": "LEFT",
+        "r2c5": "DOWN",
         "r2c6": "RIGHT",
         "r3c1": "SIN",
         "r3c2": "COS",
@@ -48,6 +57,35 @@ class HP48Adapter:
         "r8c5": "+",
     }
 
+    ALPHA_CHAR_MAP = {
+        "soft_A": "A", "soft_B": "B", "soft_C": "C", "soft_D": "D", "soft_E": "E", "soft_F": "F",
+        "r1c1": "G", "r1c2": "H", "r1c3": "I", "r1c4": "J", "r1c5": "K", "r1c6": "L",
+        "r2c1": "M", "r2c2": "N", "r2c3": "O", "r2c4": "P", "r2c5": "Q", "r2c6": "R",
+        "r3c1": "S", "r3c2": "T", "r3c3": "U", "r3c4": "V", "r3c5": "W", "r3c6": "X",
+        "r4c3": "Y", "r4c4": "Z",
+    }
+
+    _DIGIT_TECLAS = {
+        "0": "tecla82",
+        "1": "tecla72",
+        "2": "tecla73",
+        "3": "tecla74",
+        "4": "tecla62",
+        "5": "tecla63",
+        "6": "tecla64",
+        "7": "tecla52",
+        "8": "tecla53",
+        "9": "tecla54",
+        ".": "tecla83",
+    }
+
+    _OP_TECLAS = {
+        "-": "tecla51",
+        "+": "tecla61",
+        "*": "tecla71",
+        "/": "tecla81",
+    }
+
     def __init__(self, main_window):
         self.mw = main_window
         self._xeq = build_xeq_registry(main_window)
@@ -57,6 +95,11 @@ class HP48Adapter:
         self.rshift = False
         self.alpha = False
         self.stack_depth = 1
+        self.has_x = False
+        self.extra_stack = []
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
         self._menus = {
             "MTH": [
                 "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
@@ -96,6 +139,112 @@ class HP48Adapter:
         page = cmds[start:start + 6]
         return page + [""] * (6 - len(page))
 
+    def _insert_cmd_text(self, text: str):
+        self.cmd_active = True
+        self.cmd_line = (
+            self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
+        )
+        self.cmd_cursor += len(text)
+        self.mw.refresh()
+
+    def _toggle_cmd_sign(self):
+        self.cmd_active = True
+        before = self.cmd_line[:self.cmd_cursor]
+        # Si estamos justo despues de E/e o en el exponente, alternar signo del exponente
+        e_idx = max(before.rfind("E"), before.rfind("e"))
+        last_sep = max(before.rfind(" "), before.rfind("'"))
+        if e_idx > last_sep:
+            pos = e_idx + 1
+            if pos < len(self.cmd_line) and self.cmd_line[pos] == "-":
+                self.cmd_line = self.cmd_line[:pos] + self.cmd_line[pos + 1:]
+                if self.cmd_cursor > pos:
+                    self.cmd_cursor -= 1
+            else:
+                self.cmd_line = self.cmd_line[:pos] + "-" + self.cmd_line[pos:]
+                if self.cmd_cursor >= pos:
+                    self.cmd_cursor += 1
+        else:
+            start = last_sep + 1
+            if start < len(self.cmd_line) and self.cmd_line[start] == "-":
+                self.cmd_line = self.cmd_line[:start] + self.cmd_line[start + 1:]
+                if self.cmd_cursor > start:
+                    self.cmd_cursor -= 1
+            else:
+                self.cmd_line = self.cmd_line[:start] + "-" + self.cmd_line[start:]
+                if self.cmd_cursor >= start:
+                    self.cmd_cursor += 1
+        self.mw.refresh()
+
+    def _clear_command_line(self):
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
+        self.alpha = False
+        self.mw.refresh()
+
+    def _push_number_to_mw(self, num_str: str, lift: bool = True):
+        s = num_str.strip()
+        if not s:
+            return
+        val = float(s)
+        st = self.mw.stack
+        if lift:
+            if self.stack_depth >= 4:
+                self.extra_stack.append(st.T)
+            else:
+                self.stack_depth += 1
+            st.T = st.Z
+            st.Z = st.Y
+            st.Y = st.X
+        st.X = val
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.lift_enabled = True
+        self.mw.refresh()
+
+    def _commit_command_line(self, enter_after: bool = False) -> bool:
+        if not self.cmd_active:
+            return False
+        raw = self.cmd_line.strip()
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
+        self.alpha = False
+
+        if not raw:
+            self.mw.refresh()
+            return False
+
+        if raw.startswith("'") and raw.endswith("'") and len(raw) >= 2:
+            raw = raw[1:-1].strip()
+
+        tokens = raw.split()
+        if not tokens:
+            self.mw.refresh()
+            return False
+
+        was_has_x = self.has_x
+        self.has_x = True
+        if len(tokens) == 1 and _NUM_RE.match(tokens[0]):
+            self._push_number_to_mw(tokens[0], lift=was_has_x)
+            return True
+
+        first_num = not was_has_x
+        for tok in tokens:
+            if _NUM_RE.match(tok):
+                self._push_number_to_mw(tok, lift=not first_num)
+                first_num = False
+            elif tok in self._OP_TECLAS:
+                self.mw.press_key(self._OP_TECLAS[tok])
+                self._on_binary_pop()
+                first_num = False
+            else:
+                self._run_cmd(tok.upper())
+                first_num = False
+
+        self.mw.refresh()
+        return True
+
     def _run_cmd(self, cmd: str):
         if cmd == "CMPLX":
             flags = getattr(self.mw, "flags_numeric", None)
@@ -125,6 +274,7 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
+        self.has_x = True
         pymath = self.mw.pymodules.get("PyMATH")
         if pymath and cmd in pymath.functions():
             pymath.functions()[cmd]()
@@ -138,14 +288,30 @@ class HP48Adapter:
         if callable(fn):
             fn(cmd)
 
+    def _on_binary_pop(self):
+        st = self.mw.stack
+        if self.extra_stack:
+            st.T = self.extra_stack.pop()
+            self.stack_depth = 4
+        else:
+            st.T = 0.0
+            self.stack_depth = max(1, self.stack_depth - 1)
+
     def _drop_stack(self):
         st = self.mw.stack
         st.X = st.Y
         st.Y = st.Z
         st.Z = st.T
+        if self.extra_stack:
+            st.T = self.extra_stack.pop()
+            self.stack_depth = 4
+        else:
+            st.T = 0.0
+            self.stack_depth = max(1, self.stack_depth - 1)
         self.mw.typing = False
         self.mw.entry = ""
-        self.stack_depth = max(1, self.stack_depth - 1)
+        if self.stack_depth <= 1 and st.X == 0.0:
+            self.has_x = False
         self.mw.refresh()
 
     def _clear_stack(self):
@@ -157,14 +323,34 @@ class HP48Adapter:
         self.mw.typing = False
         self.mw.entry = ""
         self.stack_depth = 1
-        self.mw.refresh()
+        self.has_x = False
+        self.extra_stack.clear()
+        self._clear_command_line()
+
+    def _log_stack(self):
+        if getattr(self.mw, "_on_ui_change", None) is None:
+            return
+        st = self.mw.stack
+        cmd = f" | CMD='{self.cmd_line}'" if self.cmd_active else ""
+        extra = f" (+{len(self.extra_stack)} arriba)" if self.extra_stack else ""
+        print(f"STACK: T(4)={st.T} | Z(3)={st.Z} | Y(2)={st.Y} | X(1)={st.X}{extra}{cmd}")
 
     def press_key(self, key: str):
+        self._press_key_impl(key)
+        self._log_stack()
+
+    def _press_key_impl(self, key: str):
         if key.startswith("soft_") and len(key) == 6:
+            if self.alpha and not self.lshift and not self.rshift:
+                self._insert_cmd_text(self.ALPHA_CHAR_MAP[key])
+                return
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             idx = ord(key[-1]) - 65
             self.press_softkey(idx)
             return
 
+        raw_key = key
         key = self.KEY_ID_MAP.get(key, key)
 
         if key == "LSHIFT":
@@ -179,9 +365,9 @@ class HP48Adapter:
             return
         if key == "ALPHA":
             self.alpha = not self.alpha
-            self.mw.press_key("teclaalpha")
             self.lshift = False
             self.rshift = False
+            self.mw.refresh()
             return
 
         used_l = self.lshift
@@ -189,8 +375,117 @@ class HP48Adapter:
         self.lshift = False
         self.rshift = False
 
+        # Si hay una operacion pending (ej. STO 01, RCL 01, FIX 04), enviar directo a MainWindow
+        if getattr(self.mw, "pending", None) is not None:
+            if key in self._DIGIT_TECLAS:
+                self.mw.press_key(self._DIGIT_TECLAS[key])
+                return
+            if key == "<-":
+                self.mw.press_key("tecla44")
+                return
+            if key == "ON":
+                self.mw.pending = None
+                self.mw.typing = False
+                self.mw.entry = ""
+                self.mw.refresh()
+                return
+
+        # Modo ALPHA activo: letras A-Z hacia la linea de comandos
+        if self.alpha and not used_l and not used_r:
+            if raw_key in self.ALPHA_CHAR_MAP:
+                self._insert_cmd_text(self.ALPHA_CHAR_MAP[raw_key])
+                return
+            if len(raw_key) == 1 and raw_key.isalpha():
+                self._insert_cmd_text(raw_key.upper())
+                return
+
+        # Edicion dentro de la linea de comandos
+        if key == "ON":
+            if self.cmd_active:
+                self._clear_command_line()
+                return
+            if getattr(self.mw, "typing", False):
+                self.mw.typing = False
+                self.mw.entry = ""
+                self.mw.refresh()
+            else:
+                self.mw.press_key("teclaon")
+            return
+
+        if self.cmd_active:
+            if key in "0123456789.":
+                self._insert_cmd_text(key)
+                return
+            if key == "EEX":
+                before = self.cmd_line[:self.cmd_cursor]
+                last_sep = max(before.rfind(" "), before.rfind("'"))
+                cur_tok = before[last_sep + 1:]
+                self._insert_cmd_text("E" if cur_tok else "1E")
+                return
+            if key in ("+/-", "CHS"):
+                self._toggle_cmd_sign()
+                return
+            if key == "SPC" and not used_l and not used_r:
+                self._insert_cmd_text(" ")
+                return
+            if key == "TICK":
+                self._insert_cmd_text("'")
+                return
+            if key == "LEFT" and not used_l and not used_r:
+                self.cmd_cursor = max(0, self.cmd_cursor - 1)
+                self.mw.refresh()
+                return
+            if key == "RIGHT" and not used_l and not used_r:
+                self.cmd_cursor = min(len(self.cmd_line), self.cmd_cursor + 1)
+                self.mw.refresh()
+                return
+            if key == "<-" and not used_l and not used_r:
+                if self.cmd_cursor > 0:
+                    self.cmd_line = (
+                        self.cmd_line[:self.cmd_cursor - 1]
+                        + self.cmd_line[self.cmd_cursor:]
+                    )
+                    self.cmd_cursor -= 1
+                if not self.cmd_line:
+                    self.cmd_active = False
+                self.mw.refresh()
+                return
+            if key == "DEL" and not used_l and not used_r:
+                if self.cmd_cursor < len(self.cmd_line):
+                    self.cmd_line = (
+                        self.cmd_line[:self.cmd_cursor]
+                        + self.cmd_line[self.cmd_cursor + 1:]
+                    )
+                elif self.cmd_cursor > 0:
+                    self.cmd_line = self.cmd_line[:-1]
+                    self.cmd_cursor -= 1
+                if not self.cmd_line:
+                    self.cmd_active = False
+                self.mw.refresh()
+                return
+            if key == "ENTER" and not used_r:
+                self._commit_command_line(enter_after=True)
+                return
+            if key == "EVAL" and not used_l and not used_r:
+                self._commit_command_line(enter_after=False)
+                return
+
+        # Abrir linea de comandos desde cero
+        if not used_l and not used_r:
+            if key in "0123456789.":
+                self._insert_cmd_text(key)
+                return
+            if key == "EEX":
+                self._insert_cmd_text("1E")
+                return
+            if key == "TICK":
+                self._insert_cmd_text("'")
+                return
+
         # Combinaciones con Left/Right Shift
         if used_l and key == "MTH":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             cur = getattr(self.mw, "angle_mode", "DEG")
             self._run_cmd("DEG" if cur == "RAD" else "RAD")
             return
@@ -205,6 +500,8 @@ class HP48Adapter:
             self.mw.refresh()
             return
         if used_r and key == "ENTER":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             self.active_menu = "MATR"
             self.menu_page = 0
             self.mw.refresh()
@@ -213,15 +510,23 @@ class HP48Adapter:
             self._clear_stack()
             return
         if used_l and key == "<-":
+            if self.cmd_active:
+                self._clear_command_line()
             self._drop_stack()
             return
         if used_l and key == "RIGHT":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             self._run_cmd("X<>Y")
             return
         if used_l and key == "STO":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             self._run_cmd("RCL")
             return
         if used_l and key == "SPC":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
             self._run_cmd("PI")
             return
         if used_l and key == "NXT":
@@ -235,6 +540,10 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
+
+        # Si hay cmd_line activa antes de una funcion/operador, comprometerla primero
+        if self.cmd_active and key in ("SIN", "COS", "TAN", "SQRT", "Y^X", "1/X", "STO", "+", "-", "*", "/"):
+            self._commit_command_line(enter_after=False)
 
         # Fila 3: funciones cientificas + sus shifts
         if key == "SIN":
@@ -256,7 +565,7 @@ class HP48Adapter:
                 self._run_cmd("LOG")
             else:
                 self._run_cmd("Y^X")
-                self.stack_depth = max(1, self.stack_depth - 1)
+                self._on_binary_pop()
             return
         if key == "1/X":
             if used_l:
@@ -271,40 +580,33 @@ class HP48Adapter:
             self._run_cmd("STO")
             return
 
-        key_map = {
-            "0": "tecla82",
-            "1": "tecla72",
-            "2": "tecla73",
-            "3": "tecla74",
-            "4": "tecla62",
-            "5": "tecla63",
-            "6": "tecla64",
-            "7": "tecla52",
-            "8": "tecla53",
-            "9": "tecla54",
-            ".": "tecla83",
-            "ENTER": "tecla41",
-            "+/-": "tecla42",
-            "CHS": "tecla42",
-            "EEX": "tecla43",
-            "<-": "tecla44",
-            "-": "tecla51",
-            "+": "tecla61",
-            "*": "tecla71",
-            "/": "tecla81",
-        }
-        if key in key_map:
-            was_typing = getattr(self.mw, "typing", False)
-            prev_y = self.mw.stack.Y
-            self.mw.press_key(key_map[key])
-            if key == "ENTER":
-                self.stack_depth = min(4, self.stack_depth + 1)
-            elif key in ("+", "-", "*", "/"):
-                self.stack_depth = max(1, self.stack_depth - 1)
-            elif key in "0123456789." and not was_typing and self.mw.stack.Y != prev_y:
-                self.stack_depth = min(4, self.stack_depth + 1)
+        if key in self._OP_TECLAS:
+            self.has_x = True
+            self.mw.press_key(self._OP_TECLAS[key])
+            self._on_binary_pop()
             return
 
+        if key == "ENTER":
+            st = self.mw.stack
+            if self.stack_depth >= 4:
+                self.extra_stack.append(st.T)
+            else:
+                self.stack_depth += 1
+            st.T = st.Z
+            st.Z = st.Y
+            st.Y = st.X
+            self.has_x = True
+            self.mw.typing = False
+            self.mw.entry = ""
+            self.mw.refresh()
+            return
+        if key in ("+/-", "CHS"):
+            self.has_x = True
+            self.mw.press_key("tecla42")
+            return
+        if key == "<-":
+            self.mw.press_key("tecla44")
+            return
         if key == "DEL":
             self.mw.clear_x()
             return
@@ -328,17 +630,9 @@ class HP48Adapter:
             self.mw.refresh()
             return
         if key == "SPC":
+            self.has_x = True
             self.mw.enter()
             self.stack_depth = min(4, self.stack_depth + 1)
-            return
-        if key == "ON":
-            if getattr(self.mw, "pending", None) is not None or getattr(self.mw, "typing", False):
-                self.mw.pending = None
-                self.mw.typing = False
-                self.mw.entry = ""
-                self.mw.refresh()
-            else:
-                self.mw.press_key("teclaon")
             return
 
     def press_softkey(self, index: int):
@@ -362,7 +656,7 @@ class HP48Adapter:
 
         fmt = self.mw.format_number
         stack = self.mw.stack
-        lvl1 = self.mw.display.text().strip() or fmt(stack.X)
+        lvl1 = "" if (self.cmd_active and not self.has_x) else (self.mw.display.text().strip() or fmt(stack.X))
 
         depth = self.stack_depth
         if stack.T != 0.0:
@@ -386,4 +680,7 @@ class HP48Adapter:
             "header": header,
             "levels": levels,
             "menu_labels": self._page_slice(),
+            "cmd_active": self.cmd_active,
+            "cmd_line": self.cmd_line,
+            "cmd_cursor": self.cmd_cursor,
         }
