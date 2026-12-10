@@ -1289,7 +1289,7 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
-        if used_l and key == "STO":
+        if used_r and key == "STO":
             if self.cmd_active:
                 self._commit_command_line(enter_after=False)
             self._run_cmd("RCL")

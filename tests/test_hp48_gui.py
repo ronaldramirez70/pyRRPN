@@ -122,7 +122,7 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r6c1_lshift")
         self.adapter.press_key("r4c5")  # CLEAR
         self.assertEqual(self.mw.stack.X, 0.0)
-        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r7c1_rshift")
         self.adapter.press_key("r2c2")  # RCL
         self.adapter.press_key("r8c2")  # 0
         self.adapter.press_key("r7c2")  # 1
