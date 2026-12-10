@@ -627,5 +627,68 @@ class TestHP48Gui(unittest.TestCase):
         self.assertIn("OK", dlg.status_lbl.text())
         dlg.close()
 
+    def test_row2_row3_algebraic_shifts_and_clear_cmd(self):
+        # Verde + RIGHT en cmd_active mueve cursor al final sin hacer X<>Y
+        self.adapter.press_key("1")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("2")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("X")
+        self.adapter.press_key("LEFT")
+        self.assertEqual(self.adapter.cmd_cursor, 1)
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("RIGHT")
+        self.assertEqual(self.adapter.cmd_cursor, len(self.adapter.cmd_line))
+        self.assertTrue(self.adapter.cmd_active)
+
+        # Morada + DEL limpia cmd_line y stack
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("DEL")
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.obj_stack, [])
+
+        # Fila 3 en modo algebraico: 1/X, Morada y Verde
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("1/X")
+        self.assertIn("INV(", self.adapter.cmd_line)
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SIN")
+        self.assertIn("ASIN(", self.adapter.cmd_line)
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")
+        self.assertIn("INTG(", self.adapter.cmd_line)
+        self.adapter.press_key("ON")
+
+    def test_row3_complex_scientific_and_powers(self):
+        # (1, 2) -> X^2 = (-3, 4)
+        self.adapter.load_command_from_history("(1,2)")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SQRT")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, -3.0, places=6)
+        self.assertAlmostEqual(top.im, 4.0, places=6)
+
+        # SQRT(-3, 4) -> (1, 2)
+        self.adapter.press_key("SQRT")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, 1.0, places=6)
+        self.assertAlmostEqual(top.im, 2.0, places=6)
+
+        # (1, 2) ^ 2 -> (-3, 4)
+        self.adapter.press_key("2")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("Y^X")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, -3.0, places=6)
+        self.assertAlmostEqual(top.im, 4.0, places=6)
+
+        # SIN(1, 2) mantiene parte imaginaria no nula
+        self.adapter.press_key("SIN")
+        top = self.adapter.obj_stack[0]
+        self.assertNotAlmostEqual(top.im, 0.0, places=4)
+
+
 if __name__ == "__main__":
     unittest.main()
