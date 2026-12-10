@@ -703,11 +703,14 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.cmd_line, "'SIN(X)")
         self.adapter.press_key("ON")
 
-        # F1 ejecuta soft_A (SIN)
+        # F1 abre TRIG desde MTH y F1 ejecuta SIN(0) = 0
         self.adapter.press_key("0")
         self.adapter.press_key("ENTER")
+        ev_f6 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F6, Qt.KeyboardModifier.NoModifier, "")
+        win.preview.keyPressEvent(ev_f6)  # MTH -> TRIG
+        self.assertEqual(self.adapter.active_menu, "TRIG")
         ev_f1 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F1, Qt.KeyboardModifier.NoModifier, "")
-        win.preview.keyPressEvent(ev_f1)
+        win.preview.keyPressEvent(ev_f1)  # SIN
         self.assertAlmostEqual(self.adapter.obj_stack[0], 0.0, places=6)
 
         # Operador '+' dentro de "..." con alpha=False
@@ -781,6 +784,82 @@ class TestHP48Gui(unittest.TestCase):
         self.assertFalse(self.adapter.cmd_active)
         self.adapter.press_key("EVAL")
         self.assertAlmostEqual(self.adapter.obj_stack[0], math.pi, places=6)
+
+
+    def test_stack_menu_hp48_operations(self):
+        # Apilar 10, 20, 30 -> nivel 1=30, 2=20, 3=10
+        for n in ("10", "20", "30"):
+            self.adapter.load_command_from_history(n)
+            self.adapter.press_key("ENTER")
+
+        # OVER -> [20, 30, 20, 10]
+        self.adapter._run_cmd("OVER")
+        self.assertEqual(self.adapter.obj_stack[:4], [20.0, 30.0, 20.0, 10.0])
+
+        # DROP -> [30, 20, 10]; ROT -> [10, 30, 20]
+        self.adapter._run_cmd("DROP")
+        self.adapter._run_cmd("ROT")
+        self.assertEqual(self.adapter.obj_stack[:3], [10.0, 30.0, 20.0])
+
+        # PICK 3 -> copia nivel 3 (20) al nivel 1 -> [20, 10, 30, 20]
+        self.adapter.load_command_from_history("3")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("PICK")
+        self.assertEqual(self.adapter.obj_stack[:4], [20.0, 10.0, 30.0, 20.0])
+
+        # DEPTH -> [4, 20, 10, 30, 20]
+        self.adapter._run_cmd("DEPTH")
+        self.assertEqual(self.adapter.obj_stack[0], 4.0)
+
+        # DROP2 -> [10, 30, 20]
+        self.adapter._run_cmd("DROP2")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 20.0])
+
+        # DUP2 -> [10, 30, 10, 30, 20]
+        self.adapter._run_cmd("DUP2")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 10.0, 30.0, 20.0])
+
+        # 2 DUPN -> duplica los 2 superiores -> [10, 30, 10, 30, 10, 30, 20]
+        self.adapter.load_command_from_history("2")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("DUPN")
+        self.assertEqual(self.adapter.obj_stack[:4], [10.0, 30.0, 10.0, 30.0])
+
+        # 4 DROPN -> elimina los 4 superiores -> [10, 30, 20]
+        self.adapter.load_command_from_history("4")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("DROPN")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 20.0])
+
+
+    def test_hp48gx_full_menus_and_submenus(self):
+        # Verde + 1..9 abren los 9 menus estandar HP-48GX
+        expected_verde = {
+            "1": "I/O", "2": "LIBRARY", "3": "EQ LIB",
+            "4": "TIME", "5": "STAT", "6": "UNITS",
+            "7": "SOLVE", "8": "PLOT", "9": "SYMBOLIC",
+        }
+        for k, mname in expected_verde.items():
+            self.adapter.press_key("RSHIFT")
+            self.adapter.press_key(k)
+            self.assertEqual(self.adapter.active_menu, mname)
+
+        # MTH tiene submenus originales HP-48GX navegables
+        self.adapter.press_key("MTH")
+        self.assertEqual(self.adapter.get_display_state()["menu_labels"], ["VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG"])
+        self.adapter.press_key("soft_D")  # HYPR
+        self.assertEqual(self.adapter.active_menu, "HYPR")
+        self.assertIn("SINH", self.adapter.get_display_state()["menu_labels"])
+        self.adapter.press_key("MTH")
+        self.assertEqual(self.adapter.active_menu, "MTH")
+
+        # SYMBOLIC -> INTG abre 'INTG()
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("9")
+        self.adapter.press_key("soft_C")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        self.adapter.press_key("ON")
 
 
 if __name__ == "__main__":

@@ -131,8 +131,25 @@ class HP48Adapter:
         self._edit_from_stack = False
         self._menus = {
             "MTH": [
-                "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
-                "LN", "EXP", "LOG", "10^X", "MAGZ", "MTRW",
+                "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
+            ],
+            "VECTR": [
+                "P-R", "R-P", "TRIANG", "ASA", "SAS", "SSS",
+                "SAA", "SSA", "", "", "", "",
+            ],
+            "CMPLX": [
+                "COMPLEX", "MAGZ", "SINZ", "COSZ", "TANZ", "LNZ",
+                "LOGZ", "EZ", "AZ", "ZN", "Z1/N", "CINV",
+            ],
+            "HYPR": [
+                "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH",
+            ],
+            "REAL": [
+                "ABS", "INT", "FRC", "RND", "MOD", "SIGN",
+                "%", "%CH", "FACT", "PI", "SQRT", "1/X",
+            ],
+            "TRIG": [
+                "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
             ],
             "MODES": [
                 "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
@@ -140,34 +157,54 @@ class HP48Adapter:
             ],
             "MEM": [
                 "STO", "RCL", "X<>", "VIEW", "CLRG", "CLX",
+                "MSTO", "MRCL", "CLST", "CLP", "CLD", "LASTX",
             ],
             "CST": [
                 "CMPLX", "MTRW", "MAGZ", "PI", "X<>Y", "CONF",
             ],
             "PRG": [
-                "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
+                "STACK", "EDIT", "CAT", "XEQ", "CONF", "MMENU",
+                "BEEP", "TONE", "PROMPT", "AVIEW", "PSE", "RTN",
+            ],
+            "I/O": [
+                "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "AVIEW",
+                "CAT", "CONF", "BEEP", "TONE", "PROMPT", "MLIST",
+            ],
+            "EQ LIB": [
+                "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
+                "SAA", "POLY", "ROOTS", "SIMEQ", "MSOLVE", "MVIEW",
             ],
             "STAT": [
-                "\u03A3+", "\u03A3-", "CL\u03A3", "MEAN", "SDEV", "MEAN Y",
+                "Σ+", "Σ-", "CLΣ", "MEAN", "SDEV", "MEAN Y",
+                "MEAN X", "SDEV X", "SDEV Y", "LR", "ΣREG", "STAT",
             ],
             "TIME": [
                 "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
             ],
             "SOLVE": [
                 "SIMEQ", "MSOLVE", "MDET", "MINV", "MTRW", "MVIEW",
+                "POLY", "ROOTS", "SOLVE", "INTEGRAL", "DERIVADA", "PVT",
+            ],
+            "PLOT": [
+                "EQW", "VIEW", "MVIEW", "CVIEW", "MLIST", "CMLIST",
+            ],
+            "SYMBOLIC": [
+                "EQW", "DERIV", "INTG", "SUM", "PROD", "EVAL",
             ],
             "LIBRARY": [
                 "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
             ],
             "STACK": [
-                "SWAP", "DROP", "DUP", "ROLL", "ROLLD", "CLEAR",
+                "DUP", "SWAP", "DROP", "OVER", "ROT", "PICK",
+                "ROLL", "ROLLD", "DEPTH", "DUP2", "DUPN", "DROP2",
+                "DROPN", "CLEAR", "LASTX", "CLST", "X<>Y", "",
             ],
             "UNITS": [
                 "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
             ],
             "EDIT": [
-                "BEG", "END", "CUT\u2190", "CUT\u2192", "CLR", "EXIT",
-                "COPY", "PASTE", "SKIP\u2190", "SKIP\u2192", "INS", "CANCL",
+                "BEG", "END", "CUT←", "CUT→", "CLR", "EXIT",
+                "COPY", "PASTE", "SKIP←", "SKIP→", "INS", "CANCL",
             ],
         }
 
@@ -571,6 +608,22 @@ class HP48Adapter:
         if cmd == "PYEDIT":
             self._open_pyedit()
             return
+        if cmd == "EDIT":
+            self._edit_x()
+            return
+        if cmd == "EVAL":
+            self._eval_top()
+            return
+        if cmd in ("DERIV", "INTG", "SUM", "PROD"):
+            self._insert_cmd_text(f"'{cmd}()")
+            self.cmd_cursor -= 1
+            self.mw.refresh()
+            return
+        if cmd in ("VECTR", "MATR", "HYPR", "REAL", "TRIG", "STACK") or (cmd == "CMPLX" and self.active_menu == "MTH"):
+            self.active_menu = cmd
+            self.menu_page = 0
+            self.mw.refresh()
+            return
         if cmd in ("SWAP", "X<>Y"):
             if len(self.obj_stack) >= 2:
                 self.obj_stack[0], self.obj_stack[1] = self.obj_stack[1], self.obj_stack[0]
@@ -593,6 +646,74 @@ class HP48Adapter:
             return
         if cmd == "ROLLD":
             self._roll_down()
+            return
+        if cmd == "OVER":
+            if len(self.obj_stack) >= 2:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[1]] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "ROT":
+            if len(self.obj_stack) >= 3:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[2], self.obj_stack[0], self.obj_stack[1]] + self.obj_stack[3:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DEPTH":
+            self._save_undo()
+            self.obj_stack = [float(len(self.obj_stack))] + self.obj_stack
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "DUP2":
+            if len(self.obj_stack) >= 2:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[0], self.obj_stack[1]] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DROP2":
+            if self.obj_stack:
+                self._save_undo()
+                self.obj_stack = self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("PICK", "DUPN", "DROPN"):
+            if not self.obj_stack:
+                self.mw.display.setText("ERROR")
+                return
+            try:
+                n = int(float(self.obj_stack[0]))
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            rest = self.obj_stack[1:]
+            if cmd == "PICK":
+                if n < 1 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = [rest[n - 1]] + rest
+            elif cmd == "DUPN":
+                if n < 0 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = rest[:n] + rest
+            else:  # DROPN
+                if n < 0 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = rest[n:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "LASTX":
+            self._push_lastx()
             return
         if cmd == "PI":
             self._push_object(math.pi, lift=self.has_x)
@@ -1353,9 +1474,19 @@ class HP48Adapter:
                 self._insert_cmd_text("∠")
             return
 
-        # Shifts de las filas 5-8: menus (STAT, TIME, SOLVE, LIBRARY)
-        if used_r and key in ("5", "4", "6", "7", "2"):
-            menu_map = {"5": "STAT", "4": "TIME", "6": "UNITS", "7": "SOLVE", "2": "LIBRARY"}
+        # Shifts de las filas 5-8: menus HP-48GX (Verde + 1..9)
+        if used_r and key in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+            menu_map = {
+                "1": "I/O",
+                "2": "LIBRARY",
+                "3": "EQ LIB",
+                "4": "TIME",
+                "5": "STAT",
+                "6": "UNITS",
+                "7": "SOLVE",
+                "8": "PLOT",
+                "9": "SYMBOLIC",
+            }
             self.active_menu = menu_map[key]
             self.menu_page = 0
             self.mw.refresh()
