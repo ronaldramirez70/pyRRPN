@@ -102,9 +102,11 @@ class HP48Adapter:
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
+        self.entry_mode = "IMM"
         self.cmd_history = []
         self.history_idx = -1
         self._undo_stack = []
+        self._on_cmd_picker = None
         self._menus = {
             "MTH": [
                 "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
@@ -124,7 +126,7 @@ class HP48Adapter:
                 "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
             ],
             "STAT": [
-                "?+", "?-", "CL?", "MEAN", "SDEV", "MEAN Y",
+                "\u03A3+", "\u03A3-", "CL\u03A3", "MEAN", "SDEV", "MEAN Y",
             ],
             "TIME": [
                 "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
@@ -181,6 +183,10 @@ class HP48Adapter:
         page = cmds[start:start + 6]
         return page + [""] * (6 - len(page))
 
+    def _insert_prg_token(self, token: str):
+        prefix = " " if (self.cmd_line and not self.cmd_line.endswith(" ")) else ""
+        self._insert_cmd_text(f"{prefix}{token} ")
+
     def _insert_cmd_text(self, text: str):
         self.cmd_active = True
         self.cmd_line = (
@@ -222,6 +228,7 @@ class HP48Adapter:
         self.cmd_cursor = 0
         self.cmd_active = False
         self.alpha = False
+        self.entry_mode = "IMM"
         self.mw.refresh()
 
     def _push_number_to_mw(self, num_str: str, lift: bool = True):
@@ -252,6 +259,7 @@ class HP48Adapter:
         self.cmd_cursor = 0
         self.cmd_active = False
         self.alpha = False
+        self.entry_mode = "IMM"
 
         if not raw:
             self.history_idx = -1
@@ -260,7 +268,7 @@ class HP48Adapter:
 
         if not self.cmd_history or self.cmd_history[-1] != raw:
             self.cmd_history.append(raw)
-            if len(self.cmd_history) > 20:
+            if len(self.cmd_history) > 4:
                 self.cmd_history.pop(0)
         self.history_idx = -1
 
@@ -568,8 +576,19 @@ class HP48Adapter:
         self.history_idx = -1
         self.mw.refresh()
 
+    def load_command_from_history(self, cmd: str):
+        self.cmd_line = cmd
+        self.cmd_cursor = len(cmd)
+        self.cmd_active = True
+        self.history_idx = -1
+        self.mw.refresh()
+
     def _recall_last_cmd(self):
         if not self.cmd_history:
+            return
+        items = list(reversed(self.cmd_history[-4:]))
+        if callable(self._on_cmd_picker):
+            self._on_cmd_picker(items)
             return
         self.history_idx = len(self.cmd_history) - 1
         self.cmd_line = self.cmd_history[self.history_idx]
@@ -630,6 +649,16 @@ class HP48Adapter:
             if self.alpha and not self.lshift and not self.rshift:
                 self._insert_cmd_text(self.ALPHA_CHAR_MAP[key])
                 return
+            idx = ord(key[-1]) - 65
+            if self.entry_mode == "PRG" and self.active_menu != "EDIT":
+                labels = self._page_slice()
+                if 0 <= idx < len(labels) and labels[idx]:
+                    self._insert_prg_token(labels[idx])
+                return
+            if self.cmd_active and self.active_menu != "EDIT":
+                self._commit_command_line(enter_after=False)
+            self.press_softkey(idx)
+            return
             if self.cmd_active:
                 self._commit_command_line(enter_after=False)
             idx = ord(key[-1]) - 65
@@ -653,6 +682,9 @@ class HP48Adapter:
             if self.lshift:
                 self.lshift = False
                 self.mw.flag_user = not getattr(self.mw, "flag_user", False)
+            elif self.rshift:
+                self.rshift = False
+                self.entry_mode = "PRG" if self.entry_mode == "IMM" else "IMM"
             else:
                 self.alpha = not self.alpha
                 self.lshift = False
@@ -729,15 +761,19 @@ class HP48Adapter:
             if key in ("^", "(", ")", "="):
                 self._insert_cmd_text(key)
                 return
-            if key == "LEFT" and not used_l and not used_r:
-                self.cmd_cursor = max(0, self.cmd_cursor - 1)
+            if key == "LEFT":
+                self.cmd_cursor = 0 if (used_l or used_r) else max(0, self.cmd_cursor - 1)
                 self.mw.refresh()
                 return
-            if key == "RIGHT" and not used_l and not used_r:
-                self.cmd_cursor = min(len(self.cmd_line), self.cmd_cursor + 1)
+            if key == "RIGHT" and not used_r:
+                self.cmd_cursor = len(self.cmd_line) if used_l else min(len(self.cmd_line), self.cmd_cursor + 1)
                 self.mw.refresh()
                 return
-            if key == "UP" and not used_l and not used_r:
+            if key == "UP":
+                if used_l or used_r:
+                    self.cmd_cursor = 0
+                    self.mw.refresh()
+                    return
                 if self.cmd_history:
                     if self.history_idx == -1:
                         self.history_idx = len(self.cmd_history) - 1
@@ -747,7 +783,11 @@ class HP48Adapter:
                     self.cmd_cursor = len(self.cmd_line)
                     self.mw.refresh()
                 return
-            if key == "DOWN" and not used_l and not used_r:
+            if key == "DOWN":
+                if used_l or used_r:
+                    self.cmd_cursor = len(self.cmd_line)
+                    self.mw.refresh()
+                    return
                 if self.cmd_history and self.history_idx != -1:
                     if self.history_idx < len(self.cmd_history) - 1:
                         self.history_idx += 1
@@ -775,9 +815,6 @@ class HP48Adapter:
                         self.cmd_line[:self.cmd_cursor]
                         + self.cmd_line[self.cmd_cursor + 1:]
                     )
-                elif self.cmd_cursor > 0:
-                    self.cmd_line = self.cmd_line[:-1]
-                    self.cmd_cursor -= 1
                 if not self.cmd_line:
                     self.cmd_active = False
                 self.mw.refresh()
@@ -788,19 +825,29 @@ class HP48Adapter:
             if key == "EVAL" and not used_l and not used_r:
                 self._commit_command_line(enter_after=False)
                 return
-            if not used_l and not used_r and (self.cmd_line.lstrip().startswith(("'", "(", "[", "{")) or self.alpha):
-                if key in ("+", "-", "*", "/"):
-                    self._insert_cmd_text(key)
-                    return
-                if key == "Y^X":
-                    self._insert_cmd_text("^")
-                    return
-                if key in ("SIN", "COS", "TAN", "SQRT"):
-                    self._insert_cmd_text(f"{key}(")
-                    return
+            is_alg = self.cmd_line.lstrip().startswith(("'", "(", "[", "{")) or self.alpha
+            if not used_l and not used_r and (is_alg or self.entry_mode == "PRG"):
+                if is_alg:
+                    if key in ("+", "-", "*", "/"):
+                        self._insert_cmd_text(key)
+                        return
+                    if key == "Y^X":
+                        self._insert_cmd_text("^")
+                        return
+                    if key in ("SIN", "COS", "TAN", "SQRT"):
+                        self._insert_cmd_text(f"{key}(")
+                        return
+                else:
+                    if key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
+                        prefix = " " if (self.cmd_line and not self.cmd_line.endswith(" ")) else ""
+                        self._insert_cmd_text(f"{prefix}{key} ")
+                        return
 
         # Abrir linea de comandos desde cero
         if not used_l and not used_r:
+            if self.entry_mode == "PRG" and key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
+                self._insert_cmd_text(f"{key} ")
+                return
             if key in "0123456789.":
                 self._insert_cmd_text(key)
                 return
@@ -810,6 +857,30 @@ class HP48Adapter:
             if key == "TICK":
                 self._insert_cmd_text("'")
                 return
+
+        if self.entry_mode == "PRG" and not self.alpha:
+            is_alg = self.cmd_line.lstrip().startswith(("'", "(", "[", "{"))
+            if not is_alg:
+                prg_token = None
+                if not used_l and not used_r and key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
+                    prg_token = key
+                elif used_l:
+                    l_map = {
+                        "SIN": "ASIN", "COS": "ACOS", "TAN": "ATAN",
+                        "SQRT": "X^2", "Y^X": "10^X", "1/X": "E^X",
+                        "SPC": "PI",
+                    }
+                    if key in l_map:
+                        prg_token = l_map[key]
+                    elif key == "RIGHT" and not self.cmd_active:
+                        prg_token = "X<>Y"
+                elif used_r:
+                    r_map = {"Y^X": "LOG", "1/X": "LN"}
+                    if key in r_map:
+                        prg_token = r_map[key]
+                if prg_token is not None:
+                    self._insert_prg_token(prg_token)
+                    return
 
         # Combinaciones con Left/Right Shift
         if used_r and key == "MTH":
@@ -918,7 +989,7 @@ class HP48Adapter:
 
         # Shifts de las filas 5-8: delimitadores y simbolos
         if used_l and key in ("/", "*", "-", "+", "0", "."):
-            pair_map = {"/": "()", "*": "[]", "-": "??", "+": "{}"}
+            pair_map = {"/": "()", "*": "[]", "-": "\u00AB\u00BB", "+": "{}"}
             if key in pair_map:
                 self._insert_cmd_text(pair_map[key])
                 self.cmd_cursor -= 1
@@ -1077,6 +1148,8 @@ class HP48Adapter:
         header = f"{{ HOME }}  {angle}"
         if cmplx:
             header += "  CMPLX"
+        if self.entry_mode == "PRG":
+            header += "  PRG"
         header += f"  [{self.active_menu} {self.menu_page + 1}/{total_pages}]"
 
         fmt = self.mw.format_number

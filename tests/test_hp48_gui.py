@@ -60,6 +60,7 @@ class TestHP48Gui(unittest.TestCase):
 
         self.adapter.press_key("r4c1_enter")
         self.adapter.press_key("r7c3")  # 2
+        self.adapter.press_key("r4c1_enter")
         self.adapter.press_key("r6c1_lshift")
         self.adapter.press_key("r2c6")  # LSHIFT + RIGHT -> SWAP
         self.assertAlmostEqual(self.mw.stack.X, math.pi, places=6)
@@ -258,7 +259,7 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r7c1_rshift")
         self.adapter.press_key("r6c3")
         self.assertEqual(self.adapter.active_menu, "STAT")
-        self.assertIn("?+", self.adapter.get_display_state()["menu_labels"])
+        self.assertIn("\u03A3+", self.adapter.get_display_state()["menu_labels"])
 
         # RSHIFT + 4 -> TIME
         self.adapter.press_key("r7c1_rshift")
@@ -314,6 +315,109 @@ class TestHP48Gui(unittest.TestCase):
         actions = [a.text() for m in win.menuBar().actions() if m.menu() for a in m.menu().actions() if a.text()]
         self.assertTrue(any("Configuraci" in a for a in actions))
         win.close()
+
+
+    def test_command_line_cursor_shifts_backspace_and_del(self):
+        # Escribir "12345" -> cursor en 5
+        for k in ("r7c2", "r7c3", "r7c4", "r6c2", "r6c3"):
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.cmd_cursor, 5)
+
+        # DEL al final no borra nada
+        self.adapter.press_key("r4c5")
+        self.assertEqual(self.adapter.cmd_line, "12345")
+
+        # LEFT + LEFT -> cursor en 3, DEL borra '4' (en el cursor) -> "1235"
+        self.adapter.press_key("r2c4")
+        self.adapter.press_key("r2c4")
+        self.assertEqual(self.adapter.cmd_cursor, 3)
+        self.adapter.press_key("r4c5")
+        self.assertEqual(self.adapter.cmd_line, "1235")
+
+        # <- (backspace) borra a la izquierda ('3') -> "125", cursor en 2
+        self.adapter.press_key("r4c6")
+        self.assertEqual(self.adapter.cmd_line, "125")
+        self.assertEqual(self.adapter.cmd_cursor, 2)
+
+        # Verde (RSHIFT) + LEFT -> inicio (0), Morada (LSHIFT) + RIGHT -> final (3)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r2c4")
+        self.assertEqual(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c6")
+        self.assertEqual(self.adapter.cmd_cursor, 3)
+
+        # LSHIFT + UP -> inicio (0), RSHIFT + DOWN -> final (3)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r1c5")
+        self.assertEqual(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r2c5")
+        self.assertEqual(self.adapter.cmd_cursor, 3)
+        self.adapter.press_key("r8c1_on")
+
+
+    def test_verde_entry_program_mode_enter_and_cancel(self):
+        # Verde (RSHIFT) + ALPHA -> modo PRG en header
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r5c1_alpha")
+        self.assertEqual(self.adapter.entry_mode, "PRG")
+        self.assertIn("PRG", self.adapter.get_display_state()["header"])
+
+        # En modo PRG, 5 SPC 3 + no ejecuta hasta ENTER
+        for k in ("r6c3", "r8c4", "r7c4", "r8c5"):  # 5 SPC 3 +
+            self.adapter.press_key(k)
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.mw.stack.X, 0.0)
+        self.adapter.press_key("r4c1_enter")
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+        self.assertEqual(self.adapter.entry_mode, "IMM")
+
+        # CANCEL (ON) en modo PRG anula toda la linea y vuelve a IMM sin tocar X
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r5c1_alpha")  # PRG
+        self.adapter.press_key("r7c2")
+        self.adapter.press_key("r3c1")  # SIN
+        self.assertTrue(self.adapter.cmd_active)
+        self.adapter.press_key("r8c1_on")
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.entry_mode, "IMM")
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+
+        # Ejemplo exacto: 12 SPC 100 VERDE+ENTRY VERDE+LOG -> "12 100 LOG " -> ENTER => X=2.0, Y=12.0
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        for k in ("r7c2", "r7c3", "r8c4", "r7c2", "r8c2", "r8c2"):  # 1 2 SPC 1 0 0
+            self.adapter.press_key(k)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r5c1_alpha")  # VERDE + ENTRY -> PRG
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r3c5")  # VERDE + LOG
+        self.assertEqual(self.adapter.cmd_line, "12 100 LOG ")
+        self.adapter.press_key("r4c1_enter")
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+        self.assertAlmostEqual(self.mw.stack.Y, 12.0)
+        self.assertEqual(self.adapter.entry_mode, "IMM")
+        self.adapter.press_key("r7c5")  # "-" directo -> 10.0
+        self.assertAlmostEqual(self.mw.stack.X, 10.0)
+
+
+    def test_cmd_history_keeps_last_4_and_picker_loads_selection(self):
+        for val_key in ("r7c2", "r7c3", "r7c4", "r6c2", "r6c3"):  # 1, 2, 3, 4, 5
+            self.adapter.press_key(val_key)
+            self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.cmd_history, ["2", "3", "4", "5"])
+
+        captured = []
+        self.adapter._on_cmd_picker = lambda items: (
+            captured.extend(items),
+            self.adapter.load_command_from_history(items[2]),  # elige "3"
+        )
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r4c3")  # Verde + CMD (+/-)
+        self.assertEqual(captured, ["5", "4", "3", "2"])
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "3")
 
 
 if __name__ == "__main__":

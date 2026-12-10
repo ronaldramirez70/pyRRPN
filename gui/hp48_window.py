@@ -727,6 +727,8 @@ class HP48GXWindow(QMainWindow):
         self.preview = HP48GXPreview(adapter, lcd_font_family=self.LCD_FONT_FAMILY)
         self.setCentralWidget(self.preview)
         self._build_menu_bar()
+        if self.adapter is not None:
+            self.adapter._on_cmd_picker = self._open_cmd_picker
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -744,6 +746,32 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_cmd_picker(self, items):
+        from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton
+        dlg = QDialog(self)
+        dlg.setWindowTitle("CMD - Ultimas 4 lineas")
+        dlg.setMinimumWidth(280)
+        lay = QVBoxLayout(dlg)
+        lw = QListWidget(dlg)
+        for it in items[:4]:
+            lw.addItem(it)
+        if lw.count() > 0:
+            lw.setCurrentRow(0)
+        lay.addWidget(lw)
+        btns = QHBoxLayout()
+        btn_ok = QPushButton("OK", dlg)
+        btn_cancel = QPushButton("Cancelar", dlg)
+        btn_ok.setDefault(True)
+        btns.addWidget(btn_ok)
+        btns.addWidget(btn_cancel)
+        lay.addLayout(btns)
+        btn_ok.clicked.connect(dlg.accept)
+        btn_cancel.clicked.connect(dlg.reject)
+        lw.itemDoubleClicked.connect(lambda _: dlg.accept())
+        if dlg.exec() == QDialog.DialogCode.Accepted and lw.currentItem() is not None:
+            self.adapter.load_command_from_history(lw.currentItem().text())
+            self.preview.update()
 
 
 HP48Window = HP48GXWindow
