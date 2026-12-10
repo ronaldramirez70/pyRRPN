@@ -1296,6 +1296,13 @@ class HP48Adapter:
             return
         if used_l and key == "SPC":
             if self.cmd_active:
+                stripped = self.cmd_line.lstrip()
+                if stripped.startswith("«") or (self.entry_mode == "PRG" and not stripped.startswith(("'", "(", "[", "{", '"'))):
+                    self._insert_prg_token("PI")
+                    return
+                if stripped.startswith(("'", "(", "[", "{", '"')) or self.alpha:
+                    self._insert_cmd_text("π")
+                    return
                 self._commit_command_line(enter_after=False)
             self._run_cmd("PI")
             return

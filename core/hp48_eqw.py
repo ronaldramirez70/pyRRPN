@@ -8,6 +8,7 @@ from core.hp48_objects import HP48Algebraic
 
 
 def _prepare_ast_expr(expr: str) -> str:
+    expr = expr.replace("π", "PI")
     s = expr.strip()
     if s.startswith("'") and s.endswith("'") and len(s) >= 2:
         s = s[1:-1].strip()
@@ -270,10 +271,7 @@ def _eval_ast(node: ast.AST, env: Dict[str, float], angle_mode: str) -> float:
 
 
 def eval_eqw_expr(expr: str, angle_mode: str = "DEG", variables: Optional[Dict[str, float]] = None) -> float:
-    s = expr.strip()
-    if s.startswith("'") and s.endswith("'") and len(s) >= 2:
-        s = s[1:-1].strip()
-    tree = ast.parse(s.replace("^", "**"), mode="eval")
+    tree = ast.parse(_prepare_ast_expr(expr), mode="eval")
     env = {k.upper(): float(v) for k, v in (variables or {}).items()}
     return float(_eval_ast(tree, env, angle_mode))
 

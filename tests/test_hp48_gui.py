@@ -771,5 +771,17 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.cmd_line, "∠")
 
 
+    def test_algebraic_pi_via_morada_spc_and_eval(self):
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SPC")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'π")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], math.pi, places=6)
+
+
 if __name__ == "__main__":
     unittest.main()
