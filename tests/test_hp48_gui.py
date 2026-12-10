@@ -601,9 +601,11 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(len(self.adapter.obj_stack), 1)
         self.assertAlmostEqual(self.adapter.obj_stack[0], 15.0)
 
-        # Dialogo HP48EqwDialog renderiza 2D en vivo
+        # Dialogo HP48EqwDialog renderiza LaTeX real a QPixmap en vivo
         dlg = HP48EqwDialog("(a+b)/2")
-        self.assertIn("\u2500", dlg.preview.toPlainText())
+        self.assertEqual(dlg.current_latex, r"\frac{a + b}{2}")
+        self.assertIsNotNone(dlg.latex_lbl.pixmap())
+        self.assertFalse(dlg.latex_lbl.pixmap().isNull())
         dlg.close()
 
 if __name__ == "__main__":

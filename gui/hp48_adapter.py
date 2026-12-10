@@ -634,70 +634,9 @@ class HP48Adapter:
         return r
 
     def _eval_expression(self, expr: str) -> float:
-        s = expr.strip()
-        if s.startswith("'") and s.endswith("'") and len(s) >= 2:
-            s = s[1:-1].strip()
-        s = s.replace("^", "**")
-        node = ast.parse(s, mode="eval")
-        funcs = {
-            "SIN": lambda v: math.sin(self._angle_to_rad(v)),
-            "COS": lambda v: math.cos(self._angle_to_rad(v)),
-            "TAN": lambda v: math.tan(self._angle_to_rad(v)),
-            "ASIN": lambda v: self._rad_to_angle(math.asin(v)),
-            "ACOS": lambda v: self._rad_to_angle(math.acos(v)),
-            "ATAN": lambda v: self._rad_to_angle(math.atan(v)),
-            "SQRT": math.sqrt,
-            "LN": math.log,
-            "LOG": math.log10,
-            "EXP": math.exp,
-            "ABS": abs,
-            "INT": lambda v: float(int(v)),
-            "FRC": lambda v: v - float(int(v)),
-            "INV": lambda v: 1.0 / v,
-            "FACT": lambda v: float(math.factorial(int(v))),
-        }
-        consts = {"PI": math.pi, "E": math.e}
-
-        def _ev(n):
-            if isinstance(n, ast.Expression):
-                return _ev(n.body)
-            if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-                return float(n.value)
-            if isinstance(n, ast.Name):
-                up = n.id.upper()
-                if up in consts:
-                    return consts[up]
-                raise ValueError(f"Unknown symbol: {n.id}")
-            if isinstance(n, ast.UnaryOp):
-                v = _ev(n.operand)
-                if isinstance(n.op, ast.UAdd):
-                    return v
-                if isinstance(n.op, ast.USub):
-                    return -v
-                raise ValueError("Unsupported unary op")
-            if isinstance(n, ast.BinOp):
-                a, b = _ev(n.left), _ev(n.right)
-                if isinstance(n.op, ast.Add):
-                    return a + b
-                if isinstance(n.op, ast.Sub):
-                    return a - b
-                if isinstance(n.op, ast.Mult):
-                    return a * b
-                if isinstance(n.op, ast.Div):
-                    return a / b
-                if isinstance(n.op, ast.Pow):
-                    return a ** b
-                if isinstance(n.op, ast.Mod):
-                    return a % b
-                raise ValueError("Unsupported binary op")
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name):
-                fn = funcs.get(n.func.id.upper())
-                if fn is None or len(n.args) != 1 or n.keywords:
-                    raise ValueError(f"Unsupported call: {n.func.id}")
-                return float(fn(_ev(n.args[0])))
-            raise ValueError("Unsupported expression")
-
-        return float(_ev(node))
+        from core.hp48_eqw import eval_eqw_expr
+        mode = getattr(self.mw, "angle_mode", "DEG")
+        return eval_eqw_expr(expr, angle_mode=mode)
 
     def _x_root_y(self):
         self._save_undo()
@@ -1327,7 +1266,8 @@ class HP48Adapter:
                 self._sync_obj_after_unary_mw()
             return
         if key == "<-":
-            self.mw.press_key("tecla44")
+            self._save_undo()
+            self._drop_stack()
             return
         if key == "DEL":
             self.mw.clear_x()
