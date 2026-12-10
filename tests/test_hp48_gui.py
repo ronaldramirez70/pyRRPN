@@ -1,0 +1,284 @@
+import math
+import os
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+
+from gui.hp48_adapter import HP48Adapter
+from gui.hp48_window import HP48GXWindow
+from gui.mainwindow import MainWindow
+
+
+class TestHP48Gui(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.mw = MainWindow(continuous_program=False)
+        self.adapter = HP48Adapter(self.mw)
+
+    def tearDown(self):
+        self.mw.close()
+
+    def test_initial_stack_levels_blank_above_x(self):
+        state = self.adapter.get_display_state()
+        self.assertEqual(state["levels"][:3], ["", "", ""])
+        self.assertEqual(state["levels"][3], "0.0000")
+
+    def test_arithmetic_and_stack_depth(self):
+        for k in ("r7c4", "r4c1_enter", "r6c2", "r8c5"):  # 3 ENTER 4 +
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 7.0)
+
+    def test_scientific_and_shifts(self):
+        # 5 -> LSHIFT + SQRT (X^2) = 25
+        self.adapter.press_key("r6c3")
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r3c4")
+        self.assertAlmostEqual(self.mw.stack.X, 25.0)
+
+        # SQRT -> 5
+        self.adapter.press_key("r3c4")
+        self.assertAlmostEqual(self.mw.stack.X, 5.0)
+
+        # RSHIFT + Y^X -> LOG(100) = 2
+        self.adapter.press_key("r7c2")
+        self.adapter.press_key("r8c2")
+        self.adapter.press_key("r8c2")
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r3c5")
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+    def test_swap_drop_clear_and_pi(self):
+        self.adapter.press_key("r7c1_rshift")  # limpiar shift previo si hubiera
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r8c4")  # LSHIFT + SPC -> PI
+        self.assertAlmostEqual(self.mw.stack.X, math.pi, places=6)
+
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r7c3")  # 2
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c6")  # LSHIFT + RIGHT -> SWAP
+        self.assertAlmostEqual(self.mw.stack.X, math.pi, places=6)
+
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c6")  # LSHIFT + <- -> DROP
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # LSHIFT + DEL -> CLEAR
+        self.assertEqual(self.mw.stack.X, 0.0)
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+    def test_menus_and_window_render(self):
+        # RSHIFT + ENTER -> MATR menu
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.active_menu, "MATR")
+
+        # NXT / PREV
+        self.adapter.press_key("r1c6")
+        self.assertEqual(self.adapter.menu_page, 1)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r1c6")
+        self.assertEqual(self.adapter.menu_page, 0)
+
+        win = HP48GXWindow(self.adapter)
+        win.show()
+        win.preview.repaint()
+        win.close()
+
+
+    def test_modes_flags_and_sto_rcl(self):
+        # RSHIFT + CST -> MODES
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r1c3")
+        self.assertEqual(self.adapter.active_menu, "MODES")
+
+        # Softkey B en MODES -> RAD
+        self.adapter.press_key("soft_B")
+        self.assertEqual(self.mw.angle_mode, "RAD")
+
+        # NXT -> pagina 2 de MODES (CMPLX, DEC,, SF, CF, FS?, FC?)
+        self.adapter.press_key("r1c6")
+        self.adapter.press_key("soft_A")  # CMPLX -> Flag 9 True
+        self.assertTrue(self.mw.flags_numeric.get(9, False))
+        self.assertIn("CMPLX", self.adapter.get_display_state()["header"])
+
+        # DEC, -> Flag 28 True
+        self.adapter.press_key("soft_B")
+        self.assertTrue(self.mw.flags_numeric.get(28, False))
+
+        # STO 01 / RCL 01
+        self.adapter.press_key("r5c2")  # 7
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r2c2")  # STO
+        self.adapter.press_key("r8c2")  # 0
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        self.assertEqual(self.mw.stack.X, 0.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c2")  # RCL
+        self.adapter.press_key("r8c2")  # 0
+        self.adapter.press_key("r7c2")  # 1
+        self.assertAlmostEqual(self.mw.stack.X, 7.0)
+
+    def test_command_line_edit_cancel_multi_token_and_alpha(self):
+        # Edicion + cancelacion con ON sin alterar X
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r7c3")  # 2
+        self.assertTrue(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "12")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "")
+        self.adapter.press_key("r4c6")  # <-
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "1")
+        self.adapter.press_key("r8c1_on")  # ON cancela
+        self.assertFalse(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.mw.stack.X, 0.0)
+
+        # Entrada multi-token RPN: "5 3 +" -> 8.0
+        for k in ("r6c3", "r8c4", "r7c4", "r8c4", "r8c5", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+
+        # ALPHA A-Z: soft_A..soft_F -> "ABCDEF", luego ON cancela
+        self.adapter.press_key("r5c1_alpha")  # ALPHA ON
+        for k in ("soft_A", "soft_B", "soft_C", "soft_D", "soft_E", "soft_F"):
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "ABCDEF")
+        self.adapter.press_key("r8c1_on")  # cancela cmd_line y alpha
+
+        # ALPHA + SQRT real -> "9" ENTER ALPHA S(r3c1) Q(r2c5) R(r2c6) T(r3c2) ENTER -> 3.0
+        self.adapter.press_key("r5c4")  # 9
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r5c1_alpha")  # ALPHA ON
+        for k in ("r3c1", "r2c5", "r2c6", "r3c2"):  # S Q R T
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "SQRT")
+        self.adapter.press_key("r4c1_enter")
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+
+
+    def test_hp48_stack_no_t_replication_and_unlimited_depth(self):
+        # 1 ENTER no debe mostrar 2: 0.0000
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+        # 2 ENTER 3 ENTER 4 ENTER 5 ENTER -> 5 niveles (1 en extra_stack)
+        for k in ("r7c3", "r4c1_enter", "r7c4", "r4c1_enter", "r6c2", "r4c1_enter", "r6c3", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertEqual(len(self.adapter.extra_stack), 1)
+
+        # + + + + -> 15.0 y niveles 4..2 vacios (sin replicar T)
+        for _ in range(4):
+            self.adapter.press_key("r8c5")
+        self.assertAlmostEqual(self.mw.stack.X, 15.0)
+        self.assertEqual(self.mw.stack.Y, 0.0)
+        self.assertEqual(self.mw.stack.Z, 0.0)
+        self.assertEqual(self.mw.stack.T, 0.0)
+        self.assertEqual(self.adapter.get_display_state()["levels"][:3], ["", "", ""])
+
+
+    def test_navigation_history_roll_edit_and_lastx(self):
+        # 1 ENTER 2 ENTER 3 ENTER -> R_down (r2c5) y R_up (r1c5)
+        for k in ("r7c2", "r4c1_enter", "r7c3", "r4c1_enter", "r7c4", "r4c1_enter"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+        self.adapter.press_key("r2c5")  # DOWN -> R_down: X=2.0
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+        self.adapter.press_key("r1c5")  # UP -> R_up: X=3.0
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+
+        # RIGHT sin shift -> SWAP (X pasa a 2.0)
+        self.adapter.press_key("r2c6")
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+
+        # LEFT -> EDIT carga X en cmd_line y ON cancela
+        self.adapter.press_key("r2c4")
+        self.assertTrue(self.adapter.get_display_state()["cmd_active"])
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "2")
+        self.adapter.press_key("r8c1_on")
+        self.assertFalse(self.adapter.get_display_state()["cmd_active"])
+
+        # RSHIFT + UP -> CMD recupera ultimo comando ("3")
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r1c5")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "3")
+        self.adapter.press_key("r8c1_on")
+
+        # LSHIFT + EVAL -> LASTX tras 5 ENTER 3 + (=8.0, lastx=3.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        for k in ("r6c3", "r4c1_enter", "r7c4", "r8c5"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 8.0)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c3")  # LSHIFT + EVAL -> LASTX
+        self.assertAlmostEqual(self.mw.stack.X, 3.0)
+        self.assertAlmostEqual(self.mw.stack.Y, 8.0)
+
+
+    def test_var_menu_lists_and_recalls_registers(self):
+        # Sin registros -> fallback de accesos rapidos
+        self.adapter.press_key("r1c4")  # VAR
+        self.assertEqual(self.adapter.active_menu, "VAR")
+        self.assertIn("STO", self.adapter.get_display_state()["menu_labels"])
+
+        # Guardar 42 en R01 y verificar que VAR lo liste y recupere al pulsar soft_A
+        for k in ("r6c2", "r7c3", "r4c1_enter", "r2c2", "r8c2", "r7c2"):  # 4 2 ENTER STO 0 1
+            self.adapter.press_key(k)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c5")  # CLEAR
+        self.adapter.press_key("r1c4")  # VAR
+        labels = self.adapter.get_display_state()["menu_labels"]
+        self.assertEqual(labels[0], "R01")
+        self.adapter.press_key("soft_A")
+        self.assertAlmostEqual(self.mw.stack.X, 42.0)
+
+
+    def test_rows_5_to_8_delimiters_user_and_menus(self):
+        # LSHIFT + ALPHA -> USER anunciador
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r5c1_alpha")
+        self.assertTrue(self.adapter.get_display_state()["user"])
+
+        # LSHIFT + * -> "[]" con cursor dentro, luego "1" queda "[1]"
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r6c5")
+        self.adapter.press_key("r7c2")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "[1]")
+        self.adapter.press_key("r8c1_on")
+
+        # RSHIFT + 5 -> STAT (?+, MEAN)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r6c3")
+        self.assertEqual(self.adapter.active_menu, "STAT")
+        self.assertIn("?+", self.adapter.get_display_state()["menu_labels"])
+
+        # RSHIFT + 4 -> TIME
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r6c2")
+        self.assertEqual(self.adapter.active_menu, "TIME")
+        self.assertIn("HMS", self.adapter.get_display_state()["menu_labels"])
+
+        # RSHIFT + 7 -> SOLVE
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r5c2")
+        self.assertEqual(self.adapter.active_menu, "SOLVE")
+        self.assertIn("MSOLVE", self.adapter.get_display_state()["menu_labels"])
+
+
+    def test_module_config_dialog_includes_hp48_option(self):
+        from gui.module_config_dialog import ModuleConfigDialog
+        dlg = ModuleConfigDialog(self.mw.pymodules, ["PyMATH"], gui="hp48")
+        self.assertEqual(dlg.get_gui(), "hp48")
+        dlg.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

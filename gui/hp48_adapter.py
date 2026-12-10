@@ -1,0 +1,885 @@
+"""Adaptador entre HP48GXWindow y MainWindow/PyMATH."""
+
+import re
+
+from core.matrix_menu import get_matrix_menu_commands
+from gui.xeq_registry import build_xeq_registry
+
+_NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
+
+
+class HP48Adapter:
+    """Puente entre HP48GXWindow/HP48GXPreview y el motor MainWindow + PyMATH."""
+
+    KEY_ID_MAP = {
+        "r1c1": "MTH",
+        "r1c2": "PRG",
+        "r1c3": "CST",
+        "r1c4": "VAR",
+        "r1c5": "UP",
+        "r1c6": "NXT",
+        "r2c1": "TICK",
+        "r2c2": "STO",
+        "r2c3": "EVAL",
+        "r2c4": "LEFT",
+        "r2c5": "DOWN",
+        "r2c6": "RIGHT",
+        "r3c1": "SIN",
+        "r3c2": "COS",
+        "r3c3": "TAN",
+        "r3c4": "SQRT",
+        "r3c5": "Y^X",
+        "r3c6": "1/X",
+        "r4c1_enter": "ENTER",
+        "r4c3": "+/-",
+        "r4c4": "EEX",
+        "r4c5": "DEL",
+        "r4c6": "<-",
+        "r5c1_alpha": "ALPHA",
+        "r5c2": "7",
+        "r5c3": "8",
+        "r5c4": "9",
+        "r5c5": "/",
+        "r6c1_lshift": "LSHIFT",
+        "r6c2": "4",
+        "r6c3": "5",
+        "r6c4": "6",
+        "r6c5": "*",
+        "r7c1_rshift": "RSHIFT",
+        "r7c2": "1",
+        "r7c3": "2",
+        "r7c4": "3",
+        "r7c5": "-",
+        "r8c1_on": "ON",
+        "r8c2": "0",
+        "r8c3": ".",
+        "r8c4": "SPC",
+        "r8c5": "+",
+    }
+
+    ALPHA_CHAR_MAP = {
+        "soft_A": "A", "soft_B": "B", "soft_C": "C", "soft_D": "D", "soft_E": "E", "soft_F": "F",
+        "r1c1": "G", "r1c2": "H", "r1c3": "I", "r1c4": "J", "r1c5": "K", "r1c6": "L",
+        "r2c1": "M", "r2c2": "N", "r2c3": "O", "r2c4": "P", "r2c5": "Q", "r2c6": "R",
+        "r3c1": "S", "r3c2": "T", "r3c3": "U", "r3c4": "V", "r3c5": "W", "r3c6": "X",
+        "r4c3": "Y", "r4c4": "Z",
+    }
+
+    _DIGIT_TECLAS = {
+        "0": "tecla82",
+        "1": "tecla72",
+        "2": "tecla73",
+        "3": "tecla74",
+        "4": "tecla62",
+        "5": "tecla63",
+        "6": "tecla64",
+        "7": "tecla52",
+        "8": "tecla53",
+        "9": "tecla54",
+        ".": "tecla83",
+    }
+
+    _OP_TECLAS = {
+        "-": "tecla51",
+        "+": "tecla61",
+        "*": "tecla71",
+        "/": "tecla81",
+    }
+
+    def __init__(self, main_window):
+        self.mw = main_window
+        self._xeq = build_xeq_registry(main_window)
+        self.active_menu = "MTH"
+        self.menu_page = 0
+        self.lshift = False
+        self.rshift = False
+        self.alpha = False
+        self.stack_depth = 1
+        self.has_x = False
+        self.extra_stack = []
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
+        self.cmd_history = []
+        self.history_idx = -1
+        self._menus = {
+            "MTH": [
+                "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
+                "LN", "EXP", "LOG", "10^X", "MAGZ", "MTRW",
+            ],
+            "MODES": [
+                "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
+                "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
+            ],
+            "MEM": [
+                "STO", "RCL", "X<>", "VIEW", "CLRG", "CLX",
+            ],
+            "CST": [
+                "CMPLX", "MTRW", "MAGZ", "PI", "X<>Y", "CONF",
+            ],
+            "PRG": [
+                "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
+            ],
+            "STAT": [
+                "?+", "?-", "CL?", "MEAN", "SDEV", "MEAN Y",
+            ],
+            "TIME": [
+                "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
+            ],
+            "SOLVE": [
+                "SIMEQ", "MSOLVE", "MDET", "MINV", "MTRW", "MVIEW",
+            ],
+            "LIBRARY": [
+                "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
+            ],
+        }
+
+    def _is_complex_mode(self) -> bool:
+        flags = getattr(self.mw, "flags_numeric", None)
+        return bool(flags and flags.get(9, False))
+
+    def _var_menu_commands(self) -> list[str]:
+        items = []
+        regs = getattr(self.mw, "registers", {}) or {}
+        for k in sorted(regs.keys(), key=lambda x: (0, int(x)) if isinstance(x, int) or str(x).isdigit() else (1, str(x))):
+            if isinstance(k, int) or str(k).isdigit():
+                items.append(f"R{int(k):02d}")
+            else:
+                items.append(str(k))
+        pymath = self.mw.pymodules.get("PyMATH")
+        mats = getattr(pymath, "matrices", None) if pymath else None
+        if isinstance(mats, dict):
+            for name in sorted(mats.keys()):
+                items.append(str(name))
+        if not items:
+            return ["STO", "RCL", "CLRG", "MTRW", "MLIST", "VIEW"]
+        return items
+
+    def _current_menu_commands(self) -> list[str]:
+        if self.active_menu == "MATR":
+            return get_matrix_menu_commands(self._is_complex_mode())
+        if self.active_menu == "VAR":
+            return self._var_menu_commands()
+        return self._menus.get(self.active_menu, self._menus["MTH"])
+
+    def _page_slice(self) -> list[str]:
+        cmds = self._current_menu_commands()
+        if not cmds:
+            return [""] * 6
+        total_pages = max(1, (len(cmds) + 5) // 6)
+        self.menu_page %= total_pages
+        start = self.menu_page * 6
+        page = cmds[start:start + 6]
+        return page + [""] * (6 - len(page))
+
+    def _insert_cmd_text(self, text: str):
+        self.cmd_active = True
+        self.cmd_line = (
+            self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
+        )
+        self.cmd_cursor += len(text)
+        self.mw.refresh()
+
+    def _toggle_cmd_sign(self):
+        self.cmd_active = True
+        before = self.cmd_line[:self.cmd_cursor]
+        # Si estamos justo despues de E/e o en el exponente, alternar signo del exponente
+        e_idx = max(before.rfind("E"), before.rfind("e"))
+        last_sep = max(before.rfind(" "), before.rfind("'"))
+        if e_idx > last_sep:
+            pos = e_idx + 1
+            if pos < len(self.cmd_line) and self.cmd_line[pos] == "-":
+                self.cmd_line = self.cmd_line[:pos] + self.cmd_line[pos + 1:]
+                if self.cmd_cursor > pos:
+                    self.cmd_cursor -= 1
+            else:
+                self.cmd_line = self.cmd_line[:pos] + "-" + self.cmd_line[pos:]
+                if self.cmd_cursor >= pos:
+                    self.cmd_cursor += 1
+        else:
+            start = last_sep + 1
+            if start < len(self.cmd_line) and self.cmd_line[start] == "-":
+                self.cmd_line = self.cmd_line[:start] + self.cmd_line[start + 1:]
+                if self.cmd_cursor > start:
+                    self.cmd_cursor -= 1
+            else:
+                self.cmd_line = self.cmd_line[:start] + "-" + self.cmd_line[start:]
+                if self.cmd_cursor >= start:
+                    self.cmd_cursor += 1
+        self.mw.refresh()
+
+    def _clear_command_line(self):
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
+        self.alpha = False
+        self.mw.refresh()
+
+    def _push_number_to_mw(self, num_str: str, lift: bool = True):
+        s = num_str.strip()
+        if not s:
+            return
+        val = float(s)
+        st = self.mw.stack
+        if lift:
+            if self.stack_depth >= 4:
+                self.extra_stack.append(st.T)
+            else:
+                self.stack_depth += 1
+            st.T = st.Z
+            st.Z = st.Y
+            st.Y = st.X
+        st.X = val
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.lift_enabled = True
+        self.mw.refresh()
+
+    def _commit_command_line(self, enter_after: bool = False) -> bool:
+        if not self.cmd_active:
+            return False
+        raw = self.cmd_line.strip()
+        self.cmd_line = ""
+        self.cmd_cursor = 0
+        self.cmd_active = False
+        self.alpha = False
+
+        if not raw:
+            self.history_idx = -1
+            self.mw.refresh()
+            return False
+
+        if not self.cmd_history or self.cmd_history[-1] != raw:
+            self.cmd_history.append(raw)
+            if len(self.cmd_history) > 20:
+                self.cmd_history.pop(0)
+        self.history_idx = -1
+
+        if raw.startswith("'") and raw.endswith("'") and len(raw) >= 2:
+            raw = raw[1:-1].strip()
+
+        tokens = raw.split()
+        if not tokens:
+            self.mw.refresh()
+            return False
+
+        was_has_x = self.has_x
+        self.has_x = True
+        if len(tokens) == 1 and _NUM_RE.match(tokens[0]):
+            self._push_number_to_mw(tokens[0], lift=was_has_x)
+            return True
+
+        first_num = not was_has_x
+        for tok in tokens:
+            if _NUM_RE.match(tok):
+                self._push_number_to_mw(tok, lift=not first_num)
+                first_num = False
+            elif tok in self._OP_TECLAS:
+                self.mw.press_key(self._OP_TECLAS[tok])
+                self._on_binary_pop()
+                first_num = False
+            else:
+                self._run_cmd(tok.upper())
+                first_num = False
+
+        self.mw.refresh()
+        return True
+
+    def _run_cmd(self, cmd: str):
+        if len(cmd) >= 2 and cmd.startswith("R") and cmd[1:].isdigit():
+            regs = getattr(self.mw, "registers", {}) or {}
+            reg_idx = int(cmd[1:])
+            if reg_idx in regs or cmd in regs:
+                val = regs.get(reg_idx, regs.get(cmd, 0.0))
+                was_has_x = self.has_x
+                self.has_x = True
+                self._push_number_to_mw(repr(float(val)), lift=was_has_x)
+                return
+        if cmd == "CMPLX":
+            flags = getattr(self.mw, "flags_numeric", None)
+            if flags is not None:
+                flags[9] = not flags.get(9, False)
+            self.mw.refresh()
+            return
+        if cmd == "DEC,":
+            flags = getattr(self.mw, "flags_numeric", None)
+            if flags is not None:
+                flags[28] = not flags.get(28, False)
+            self.mw.refresh()
+            return
+        if cmd == "CONF":
+            fn = getattr(self.mw, "open_config", None)
+            if callable(fn):
+                fn()
+            return
+        if cmd == "CAT":
+            fn = getattr(self.mw, "xeq_catalog_prompt", None)
+            if callable(fn):
+                fn()
+            self.mw.refresh()
+            return
+        if cmd in ("SF", "CF", "FS?", "FC?", "FIX", "SCI", "ENG", "STO", "RCL", "X<>", "VIEW", "XEQ"):
+            self.mw.set_pending(cmd)
+            self.mw.refresh()
+            return
+
+        self.has_x = True
+        pymath = self.mw.pymodules.get("PyMATH")
+        if pymath and cmd in pymath.functions():
+            pymath.functions()[cmd]()
+            self.mw.refresh()
+            return
+        if cmd in self._xeq:
+            self._xeq[cmd]()
+            self.mw.refresh()
+            return
+        fn = getattr(self.mw, "_execute_xeq", None)
+        if callable(fn):
+            fn(cmd)
+
+    def _on_binary_pop(self):
+        st = self.mw.stack
+        if self.extra_stack:
+            st.T = self.extra_stack.pop()
+            self.stack_depth = 4
+        else:
+            st.T = 0.0
+            self.stack_depth = max(1, self.stack_depth - 1)
+
+    def _stack_list(self) -> list[float]:
+        st = self.mw.stack
+        vals = [st.X, st.Y, st.Z, st.T][:self.stack_depth]
+        if self.extra_stack:
+            vals.extend(reversed(self.extra_stack))
+        return vals
+
+    def _apply_stack_list(self, vals: list[float]):
+        st = self.mw.stack
+        st.X = vals[0] if len(vals) > 0 else 0.0
+        st.Y = vals[1] if len(vals) > 1 else 0.0
+        st.Z = vals[2] if len(vals) > 2 else 0.0
+        st.T = vals[3] if len(vals) > 3 else 0.0
+        self.extra_stack = list(reversed(vals[4:]))
+        self.stack_depth = max(1, min(4, len(vals)))
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.refresh()
+
+    def _roll_down(self):
+        vals = self._stack_list()
+        if len(vals) <= 1:
+            return
+        self._apply_stack_list(vals[1:] + vals[:1])
+
+    def _roll_up(self):
+        vals = self._stack_list()
+        if len(vals) <= 1:
+            return
+        self._apply_stack_list(vals[-1:] + vals[:-1])
+
+    def _edit_x(self):
+        x = self.mw.stack.X
+        if isinstance(x, float) and x.is_integer():
+            text = str(int(x))
+        else:
+            text = f"{x:g}"
+        self.cmd_line = text
+        self.cmd_cursor = len(text)
+        self.cmd_active = True
+        self.history_idx = -1
+        self.mw.refresh()
+
+    def _recall_last_cmd(self):
+        if not self.cmd_history:
+            return
+        self.history_idx = len(self.cmd_history) - 1
+        self.cmd_line = self.cmd_history[self.history_idx]
+        self.cmd_cursor = len(self.cmd_line)
+        self.cmd_active = True
+        self.mw.refresh()
+
+    def _push_lastx(self):
+        lx = getattr(self.mw.stack, "lastx", 0.0)
+        was_has_x = self.has_x
+        self.has_x = True
+        self._push_number_to_mw(repr(lx), lift=was_has_x)
+
+    def _drop_stack(self):
+        st = self.mw.stack
+        st.X = st.Y
+        st.Y = st.Z
+        st.Z = st.T
+        if self.extra_stack:
+            st.T = self.extra_stack.pop()
+            self.stack_depth = 4
+        else:
+            st.T = 0.0
+            self.stack_depth = max(1, self.stack_depth - 1)
+        self.mw.typing = False
+        self.mw.entry = ""
+        if self.stack_depth <= 1 and st.X == 0.0:
+            self.has_x = False
+        self.mw.refresh()
+
+    def _clear_stack(self):
+        st = self.mw.stack
+        st.X = 0.0
+        st.Y = 0.0
+        st.Z = 0.0
+        st.T = 0.0
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.stack_depth = 1
+        self.has_x = False
+        self.extra_stack.clear()
+        self._clear_command_line()
+
+    def _log_stack(self):
+        if getattr(self.mw, "_on_ui_change", None) is None:
+            return
+        st = self.mw.stack
+        cmd = f" | CMD='{self.cmd_line}'" if self.cmd_active else ""
+        extra = f" (+{len(self.extra_stack)} arriba)" if self.extra_stack else ""
+        print(f"STACK: T(4)={st.T} | Z(3)={st.Z} | Y(2)={st.Y} | X(1)={st.X}{extra}{cmd}")
+
+    def press_key(self, key: str):
+        self._press_key_impl(key)
+        self._log_stack()
+
+    def _press_key_impl(self, key: str):
+        if key.startswith("soft_") and len(key) == 6:
+            if self.alpha and not self.lshift and not self.rshift:
+                self._insert_cmd_text(self.ALPHA_CHAR_MAP[key])
+                return
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            idx = ord(key[-1]) - 65
+            self.press_softkey(idx)
+            return
+
+        raw_key = key
+        key = self.KEY_ID_MAP.get(key, key)
+
+        if key == "LSHIFT":
+            self.lshift = not self.lshift
+            self.rshift = False
+            self.mw.refresh()
+            return
+        if key == "RSHIFT":
+            self.rshift = not self.rshift
+            self.lshift = False
+            self.mw.refresh()
+            return
+        if key == "ALPHA":
+            if self.lshift:
+                self.lshift = False
+                self.mw.flag_user = not getattr(self.mw, "flag_user", False)
+            else:
+                self.alpha = not self.alpha
+                self.lshift = False
+                self.rshift = False
+            self.mw.refresh()
+            return
+
+        used_l = self.lshift
+        used_r = self.rshift
+        self.lshift = False
+        self.rshift = False
+
+        # Si hay una operacion pending (ej. STO 01, RCL 01, FIX 04), enviar directo a MainWindow
+        if getattr(self.mw, "pending", None) is not None:
+            if key in self._DIGIT_TECLAS:
+                self.mw.press_key(self._DIGIT_TECLAS[key])
+                return
+            if key == "<-":
+                self.mw.press_key("tecla44")
+                return
+            if key == "ON":
+                self.mw.pending = None
+                self.mw.typing = False
+                self.mw.entry = ""
+                self.mw.refresh()
+                return
+
+        # Modo ALPHA activo: letras A-Z hacia la linea de comandos
+        if self.alpha and not used_l and not used_r:
+            if raw_key in self.ALPHA_CHAR_MAP:
+                self._insert_cmd_text(self.ALPHA_CHAR_MAP[raw_key])
+                return
+            if len(raw_key) == 1 and raw_key.isalpha():
+                self._insert_cmd_text(raw_key.upper())
+                return
+
+        # Edicion dentro de la linea de comandos
+        if key == "ON":
+            if used_r:
+                fn = getattr(self.mw, "close", None)
+                if callable(fn):
+                    fn()
+                return
+            if self.cmd_active:
+                self._clear_command_line()
+                return
+            if getattr(self.mw, "typing", False):
+                self.mw.typing = False
+                self.mw.entry = ""
+                self.mw.refresh()
+            else:
+                self.mw.press_key("teclaon")
+            return
+
+        if self.cmd_active:
+            if key in "0123456789.":
+                self._insert_cmd_text(key)
+                return
+            if key == "EEX":
+                before = self.cmd_line[:self.cmd_cursor]
+                last_sep = max(before.rfind(" "), before.rfind("'"))
+                cur_tok = before[last_sep + 1:]
+                self._insert_cmd_text("E" if cur_tok else "1E")
+                return
+            if key in ("+/-", "CHS"):
+                self._toggle_cmd_sign()
+                return
+            if key == "SPC" and not used_l and not used_r:
+                self._insert_cmd_text(" ")
+                return
+            if key == "TICK":
+                self._insert_cmd_text("'")
+                return
+            if key == "LEFT" and not used_l and not used_r:
+                self.cmd_cursor = max(0, self.cmd_cursor - 1)
+                self.mw.refresh()
+                return
+            if key == "RIGHT" and not used_l and not used_r:
+                self.cmd_cursor = min(len(self.cmd_line), self.cmd_cursor + 1)
+                self.mw.refresh()
+                return
+            if key == "UP" and not used_l and not used_r:
+                if self.cmd_history:
+                    if self.history_idx == -1:
+                        self.history_idx = len(self.cmd_history) - 1
+                    elif self.history_idx > 0:
+                        self.history_idx -= 1
+                    self.cmd_line = self.cmd_history[self.history_idx]
+                    self.cmd_cursor = len(self.cmd_line)
+                    self.mw.refresh()
+                return
+            if key == "DOWN" and not used_l and not used_r:
+                if self.cmd_history and self.history_idx != -1:
+                    if self.history_idx < len(self.cmd_history) - 1:
+                        self.history_idx += 1
+                        self.cmd_line = self.cmd_history[self.history_idx]
+                    else:
+                        self.history_idx = -1
+                        self.cmd_line = ""
+                    self.cmd_cursor = len(self.cmd_line)
+                    self.mw.refresh()
+                return
+            if key == "<-" and not used_l and not used_r:
+                if self.cmd_cursor > 0:
+                    self.cmd_line = (
+                        self.cmd_line[:self.cmd_cursor - 1]
+                        + self.cmd_line[self.cmd_cursor:]
+                    )
+                    self.cmd_cursor -= 1
+                if not self.cmd_line:
+                    self.cmd_active = False
+                self.mw.refresh()
+                return
+            if key == "DEL" and not used_l and not used_r:
+                if self.cmd_cursor < len(self.cmd_line):
+                    self.cmd_line = (
+                        self.cmd_line[:self.cmd_cursor]
+                        + self.cmd_line[self.cmd_cursor + 1:]
+                    )
+                elif self.cmd_cursor > 0:
+                    self.cmd_line = self.cmd_line[:-1]
+                    self.cmd_cursor -= 1
+                if not self.cmd_line:
+                    self.cmd_active = False
+                self.mw.refresh()
+                return
+            if key == "ENTER" and not used_r:
+                self._commit_command_line(enter_after=True)
+                return
+            if key == "EVAL" and not used_l and not used_r:
+                self._commit_command_line(enter_after=False)
+                return
+
+        # Abrir linea de comandos desde cero
+        if not used_l and not used_r:
+            if key in "0123456789.":
+                self._insert_cmd_text(key)
+                return
+            if key == "EEX":
+                self._insert_cmd_text("1E")
+                return
+            if key == "TICK":
+                self._insert_cmd_text("'")
+                return
+
+        # Combinaciones con Left/Right Shift
+        if used_l and key == "MTH":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            cur = getattr(self.mw, "angle_mode", "DEG")
+            self._run_cmd("DEG" if cur == "RAD" else "RAD")
+            return
+        if used_r and key == "CST":
+            self.active_menu = "MODES"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_l and key == "CST":
+            self.active_menu = "MEM"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_r and key == "ENTER":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self.active_menu = "MATR"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_l and key == "DEL":
+            self._clear_stack()
+            return
+        if used_l and key == "<-":
+            if self.cmd_active:
+                self._clear_command_line()
+            self._drop_stack()
+            return
+        if used_l and key == "RIGHT":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._run_cmd("X<>Y")
+            return
+        if used_r and key == "UP":
+            self._recall_last_cmd()
+            return
+        if used_l and key == "DOWN":
+            self._edit_x()
+            return
+        if used_l and key == "EVAL":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._push_lastx()
+            return
+        if (used_l or used_r) and key == "TICK":
+            self.active_menu = "MTH"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_l and key == "STO":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._run_cmd("RCL")
+            return
+        if used_l and key == "SPC":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._run_cmd("PI")
+            return
+        if used_l and key == "NXT":
+            cmds = self._current_menu_commands()
+            total_pages = max(1, (len(cmds) + 5) // 6)
+            self.menu_page = (self.menu_page - 1) % total_pages
+            self.mw.refresh()
+            return
+        if used_r and key == "NXT":
+            self.active_menu = "MTH"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        # Shifts de las filas 5-8: delimitadores y simbolos
+        if used_l and key in ("/", "*", "-", "+", "0", "."):
+            pair_map = {"/": "()", "*": "[]", "-": "??", "+": "{}"}
+            if key in pair_map:
+                self._insert_cmd_text(pair_map[key])
+                self.cmd_cursor -= 1
+                self.mw.refresh()
+            elif key == "0":
+                self._insert_cmd_text("=")
+            elif key == ".":
+                self._insert_cmd_text(",")
+            return
+        if used_r and key in ("/", "*", "+"):
+            if key == "/":
+                self._insert_cmd_text("#")
+            elif key == "*":
+                self._insert_cmd_text("_")
+            elif key == "+":
+                self._insert_cmd_text("::")
+                self.cmd_cursor -= 1
+                self.mw.refresh()
+            return
+
+        # Shifts de las filas 5-8: menus (STAT, TIME, SOLVE, LIBRARY)
+        if used_r and key in ("5", "4", "7", "2"):
+            menu_map = {"5": "STAT", "4": "TIME", "7": "SOLVE", "2": "LIBRARY"}
+            self.active_menu = menu_map[key]
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        # Si hay cmd_line activa antes de una funcion/operador, comprometerla primero
+        if self.cmd_active and key in ("SIN", "COS", "TAN", "SQRT", "Y^X", "1/X", "STO", "+", "-", "*", "/"):
+            self._commit_command_line(enter_after=False)
+
+        # Fila 3: funciones cientificas + sus shifts
+        if key == "SIN":
+            self._run_cmd("ASIN" if used_l else "SIN")
+            return
+        if key == "COS":
+            self._run_cmd("ACOS" if used_l else "COS")
+            return
+        if key == "TAN":
+            self._run_cmd("ATAN" if used_l else "TAN")
+            return
+        if key == "SQRT":
+            self._run_cmd("X^2" if used_l else "SQRT")
+            return
+        if key == "Y^X":
+            if used_l:
+                self._run_cmd("10^X")
+            elif used_r:
+                self._run_cmd("LOG")
+            else:
+                self._run_cmd("Y^X")
+                self._on_binary_pop()
+            return
+        if key == "1/X":
+            if used_l:
+                self._run_cmd("E^X")
+            elif used_r:
+                self._run_cmd("LN")
+            else:
+                self._run_cmd("1/X")
+            return
+
+        if key == "STO":
+            self._run_cmd("STO")
+            return
+
+        if key in self._OP_TECLAS:
+            self.has_x = True
+            self.mw.press_key(self._OP_TECLAS[key])
+            self._on_binary_pop()
+            return
+
+        if key == "ENTER":
+            st = self.mw.stack
+            if self.stack_depth >= 4:
+                self.extra_stack.append(st.T)
+            else:
+                self.stack_depth += 1
+            st.T = st.Z
+            st.Z = st.Y
+            st.Y = st.X
+            self.has_x = True
+            self.mw.typing = False
+            self.mw.entry = ""
+            self.mw.refresh()
+            return
+        if key in ("+/-", "CHS"):
+            self.has_x = True
+            self.mw.press_key("tecla42")
+            return
+        if key == "<-":
+            self.mw.press_key("tecla44")
+            return
+        if key == "DEL":
+            self.mw.clear_x()
+            return
+        if key == "DROP":
+            self._drop_stack()
+            return
+        if key in ("MTH", "PRG", "CST", "VAR"):
+            self.active_menu = key
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if key == "MATR":
+            self.active_menu = "MATR"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if key == "NXT":
+            cmds = self._current_menu_commands()
+            total_pages = max(1, (len(cmds) + 5) // 6)
+            self.menu_page = (self.menu_page + 1) % total_pages
+            self.mw.refresh()
+            return
+        if key == "SPC":
+            self.has_x = True
+            self.mw.enter()
+            self.stack_depth = min(4, self.stack_depth + 1)
+            return
+        if key == "RIGHT":
+            self._run_cmd("X<>Y")
+            return
+        if key == "LEFT":
+            self._edit_x()
+            return
+        if key == "DOWN":
+            self._roll_down()
+            return
+        if key == "UP":
+            self._roll_up()
+            return
+        if key == "EVAL":
+            self.mw.refresh()
+            return
+
+    def press_softkey(self, index: int):
+        labels = self._page_slice()
+        if not (0 <= index < len(labels)):
+            return
+        cmd = labels[index]
+        if not cmd:
+            return
+        self._run_cmd(cmd)
+
+    def get_display_state(self) -> dict:
+        angle = getattr(self.mw, "angle_mode", "DEG")
+        cmplx = self._is_complex_mode()
+        cmds = self._current_menu_commands()
+        total_pages = max(1, (len(cmds) + 5) // 6)
+        header = f"{{ HOME }}  {angle}"
+        if cmplx:
+            header += "  CMPLX"
+        header += f"  [{self.active_menu} {self.menu_page + 1}/{total_pages}]"
+
+        fmt = self.mw.format_number
+        stack = self.mw.stack
+        lvl1 = "" if (self.cmd_active and not self.has_x) else (self.mw.display.text().strip() or fmt(stack.X))
+
+        depth = self.stack_depth
+        if stack.T != 0.0:
+            depth = max(depth, 4)
+        elif stack.Z != 0.0:
+            depth = max(depth, 3)
+        elif stack.Y != 0.0:
+            depth = max(depth, 2)
+
+        levels = [
+            fmt(stack.T) if depth >= 4 else "",
+            fmt(stack.Z) if depth >= 3 else "",
+            fmt(stack.Y) if depth >= 2 else "",
+            lvl1,
+        ]
+        return {
+            "lshift": self.lshift,
+            "rshift": self.rshift,
+            "alpha": bool(getattr(self.mw, "flag_alpha", False) or self.alpha),
+            "user": bool(getattr(self.mw, "flag_user", False)),
+            "header": header,
+            "levels": levels,
+            "menu_labels": self._page_slice(),
+            "cmd_active": self.cmd_active,
+            "cmd_line": self.cmd_line,
+            "cmd_cursor": self.cmd_cursor,
+        }
