@@ -608,5 +608,24 @@ class TestHP48Gui(unittest.TestCase):
         self.assertFalse(dlg.latex_lbl.pixmap().isNull())
         dlg.close()
 
+
+    def test_pyedit_dialog_and_morada_down(self):
+        from core.hp48_objects import HP48Program
+        from gui.hp48_edit_dialog import HP48EditDialog
+
+        self.adapter.load_command_from_history("\u00AB 5 3 + \u00BB")
+        self.adapter.press_key("r4c1_enter")
+        seen = []
+        self.adapter._on_pyedit = lambda txt: (seen.append(txt), ("SAVE", "\u00AB 10 2 * \u00BB"))[1]
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c5")  # Morada + DOWN -> _open_pyedit
+        self.assertEqual(seen, ["\u00AB 5 3 + \u00BB"])
+        self.assertEqual(self.adapter.obj_stack[0], HP48Program("10 2 *"))
+
+        dlg = HP48EditDialog("\u00AB 5 3 + \u00BB")
+        self.assertIn("Programa", dlg.kind_lbl.text())
+        self.assertIn("OK", dlg.status_lbl.text())
+        dlg.close()
+
 if __name__ == "__main__":
     unittest.main()

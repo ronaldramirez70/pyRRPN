@@ -121,6 +121,7 @@ class HP48Adapter:
         self._undo_stack = []
         self._on_cmd_picker = None
         self._on_eqw = None
+        self._on_pyedit = None
         self.edit_clipboard = ""
         self.insert_mode = True
         self._pre_edit_menu = "MTH"
@@ -516,6 +517,9 @@ class HP48Adapter:
         if cmd == "EQW":
             self._open_eqw()
             return
+        if cmd == "PYEDIT":
+            self._open_pyedit()
+            return
         if cmd in ("SWAP", "X<>Y"):
             if len(self.obj_stack) >= 2:
                 self.obj_stack[0], self.obj_stack[1] = self.obj_stack[1], self.obj_stack[0]
@@ -692,6 +696,37 @@ class HP48Adapter:
             return
         self._apply_stack_list(vals[-1:] + vals[:-1])
 
+    def _open_pyedit(self):
+        replace_top = bool(self.obj_stack and not self.cmd_active)
+        if self.cmd_active:
+            initial = self.cmd_line
+            replace_top = self._edit_from_stack
+        elif self.obj_stack:
+            x = self.obj_stack[0]
+            if isinstance(x, (int, float)):
+                fx = float(x)
+                initial = str(int(fx)) if fx.is_integer() else f"{fx:g}"
+            else:
+                initial = format_hp48_object(x, self.mw.format_number).strip()
+        else:
+            initial = ""
+
+        if callable(self._on_pyedit):
+            res = self._on_pyedit(initial)
+            if not res:
+                return
+            mode, txt = res
+            self._clear_command_line()
+            if not txt.strip():
+                return
+            self._edit_from_stack = replace_top
+            self.cmd_line = txt.strip()
+            self.cmd_cursor = len(self.cmd_line)
+            self.cmd_active = True
+            self._commit_command_line(enter_after=False, eval_after=(mode == "EVAL"))
+            return
+        self._edit_x()
+
     def _open_eqw(self):
         replace_top = bool(self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic))
         initial = self.obj_stack[0].expr if replace_top else ""
@@ -726,7 +761,7 @@ class HP48Adapter:
 
     def _edit_x(self):
         if not self.obj_stack:
-            text = "0"
+            text = ""
         else:
             x = self.obj_stack[0]
             if isinstance(x, (int, float)):
@@ -1115,7 +1150,10 @@ class HP48Adapter:
             self._undo()
             return
         if used_l and key == "+/-":
-            self._edit_x()
+            if self.cmd_active and self.active_menu == "EDIT" and callable(self._on_pyedit):
+                self._open_pyedit()
+            else:
+                self._edit_x()
             return
         if used_r and key == "+/-":
             self._recall_last_cmd()
@@ -1132,7 +1170,7 @@ class HP48Adapter:
             self._recall_last_cmd()
             return
         if used_l and key == "DOWN":
-            self._edit_x()
+            self._open_pyedit()
             return
         if used_l and key == "EVAL":
             if self.cmd_active:
