@@ -420,5 +420,114 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.cmd_line, "3")
 
 
+
+    def test_object_stack_types_eval_and_ops(self):
+        from core.hp48_objects import HP48Algebraic, HP48Complex, HP48List, HP48Program, HP48String
+
+        # Algebraico con ENTER queda en pila sin evaluar; EVAL lo evalua
+        self.adapter.load_command_from_history("'2+3*4'")
+        self.adapter.press_key("r4c1_enter")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48Algebraic)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "'2+3*4'")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 14.0)
+
+        # Complejos: (1,2) ENTER (3,4) ENTER + => (4, 6)
+        self.adapter.load_command_from_history("(1,2)")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("(3,4)")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")  # +
+        self.assertEqual(self.adapter.obj_stack[0], HP48Complex(4.0, 6.0))
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(4.0000, 6.0000)")
+
+        # Cadenas: "HOLA" + " MUNDO" => "HOLA MUNDO"
+        self.adapter.load_command_from_history('"HOLA"')
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history('" MUNDO"')
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")
+        self.assertEqual(self.adapter.obj_stack[0], HP48String("HOLA MUNDO"))
+
+        # Listas: { 1 2 } + { 3 4 }
+        self.adapter.load_command_from_history("{ 1 2 }")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("{ 3 4 }")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 2.0, 3.0, 4.0]))
+
+        # Programa: « 5 3 + » con ENTER queda en pila; EVAL lo ejecuta => 8.0
+        self.adapter.load_command_from_history("« 5 3 + »")
+        self.adapter.press_key("r4c1_enter")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48Program)
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 8.0)
+
+
+    def test_complex_comma_via_lshift_dot_and_keyboard(self):
+        # Via teclas HP-48: Morada+/ -> (), 1, Morada+. -> ",", 2, ENTER => (1.0000, 2.0000)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r5c5")  # / -> () con cursor en 1
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r8c3")  # Morada + . -> ,
+        self.adapter.press_key("r7c3")  # 2
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "(1,2)")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(1.0000, 2.0000)")
+
+        # Via teclado fisico directo: (3,4) ENTER + => (4.0000, 6.0000)
+        for ch in ("(", "3", ",", "4", ")", "ENTER", "+"):
+            self.adapter.press_key(ch)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(4.0000, 6.0000)")
+
+
+    def test_verde_minus_inserts_quotes(self):
+        # Verde (RSHIFT) + "-" -> "" con cursor en medio (1)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r7c5")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], '""')
+        self.assertEqual(self.adapter.cmd_cursor, 1)
+        self.assertTrue(self.adapter.alpha)
+        self.adapter.press_key("r1c2")  # H
+        self.adapter.press_key("r2c3")  # O
+        self.adapter.press_key("r1c6")  # L
+        self.adapter.press_key("soft_A")  # A
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], '"HOLA"')
+
+
+    def test_pc_keyboard_letters_inside_quotes(self):
+        # Verde + "-" -> "" y luego letras directas del teclado PC sin activar ALPHA
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r7c5")
+        for ch in ("H", "O", "L", "A"):
+            self.adapter.press_key(ch)
+        self.adapter.press_key("ENTER")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], '"HOLA"')
+
+
+    def test_program_delimiters_and_unclosed_algebraic(self):
+        # Morada + "-" -> <<>> y dentro 5 SPC 3 + ENTER => << 5 3 + >>, luego EVAL => 8.0
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r7c5")  # <<>>
+        for k in ("r6c3", "r8c4", "r7c4", "r8c5"):  # 5 SPC 3 +
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "«5 3 +»")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "« 5 3 + »")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 8.0)
+
+        # '2+3*4 sin comilla final + ENTER => '2+3*4', luego EVAL => 14.0
+        self.adapter.press_key("r2c1")  # '
+        for k in ("r7c3", "r8c5", "r7c4", "r6c5", "r6c2"):
+            self.adapter.press_key(k)
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "'2+3*4'")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 14.0)
+
 if __name__ == "__main__":
     unittest.main()

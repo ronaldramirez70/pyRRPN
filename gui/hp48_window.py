@@ -680,10 +680,13 @@ class HP48GXPreview(QWidget):
             return
         key_text = event.text()
         k = event.key()
-        if key_text and key_text in "0123456789.+-*/'^()=":
+        if key_text and key_text in "0123456789.+-*/'^()=,{}[]\"_#:\u00AB\u00BB":
             self.adapter.press_key("TICK" if key_text == "'" else key_text)
             self.update()
-        elif key_text and key_text.isalpha() and getattr(self.adapter, "alpha", False):
+        elif key_text and key_text.isalpha() and (
+            getattr(self.adapter, "alpha", False)
+            or (getattr(self.adapter, "cmd_active", False) and getattr(self.adapter, "cmd_line", "").lstrip().startswith('"'))
+        ):
             self.adapter.press_key(key_text.upper())
             self.update()
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
