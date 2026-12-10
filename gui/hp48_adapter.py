@@ -1,5 +1,7 @@
 """Adaptador entre HP48GXWindow y MainWindow/PyMATH."""
 
+import ast
+import math
 import re
 
 from core.matrix_menu import get_matrix_menu_commands
@@ -102,6 +104,7 @@ class HP48Adapter:
         self.cmd_active = False
         self.cmd_history = []
         self.history_idx = -1
+        self._undo_stack = []
         self._menus = {
             "MTH": [
                 "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
@@ -131,6 +134,12 @@ class HP48Adapter:
             ],
             "LIBRARY": [
                 "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
+            ],
+            "STACK": [
+                "SWAP", "DROP", "DUP", "ROLL", "ROLLD", "CLEAR",
+            ],
+            "UNITS": [
+                "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
             ],
         }
 
@@ -255,19 +264,28 @@ class HP48Adapter:
                 self.cmd_history.pop(0)
         self.history_idx = -1
 
-        if raw.startswith("'") and raw.endswith("'") and len(raw) >= 2:
-            raw = raw[1:-1].strip()
+        raw = raw.strip("'").strip()
 
         tokens = raw.split()
         if not tokens:
             self.mw.refresh()
             return False
 
+        self._save_undo()
         was_has_x = self.has_x
         self.has_x = True
         if len(tokens) == 1 and _NUM_RE.match(tokens[0]):
             self._push_number_to_mw(tokens[0], lift=was_has_x)
             return True
+
+        # Evaluar como expresion algebraica si contiene operadores/parentesis (o comillas)
+        if any(ch in raw for ch in "+-*/^()") or (self.cmd_line.strip().startswith("'")):
+            try:
+                val = self._eval_expression(raw)
+                self._push_number_to_mw(repr(val), lift=was_has_x)
+                return True
+            except Exception:
+                pass
 
         first_num = not was_has_x
         for tok in tokens:
@@ -286,6 +304,26 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd == "SWAP":
+            self._run_cmd("X<>Y")
+            return
+        if cmd == "DROP":
+            self._drop_stack()
+            return
+        if cmd == "CLEAR":
+            self._clear_stack()
+            return
+        if cmd == "DUP":
+            self._save_undo()
+            self._push_number_to_mw(repr(float(self.mw.stack.X)), lift=True)
+            self.has_x = True
+            return
+        if cmd == "ROLL":
+            self._roll_up()
+            return
+        if cmd == "ROLLD":
+            self._roll_down()
+            return
         if len(cmd) >= 2 and cmd.startswith("R") and cmd[1:].isdigit():
             regs = getattr(self.mw, "registers", {}) or {}
             reg_idx = int(cmd[1:])
@@ -345,6 +383,147 @@ class HP48Adapter:
         else:
             st.T = 0.0
             self.stack_depth = max(1, self.stack_depth - 1)
+
+    def _save_undo(self):
+        st = self.mw.stack
+        snap = (
+            st.X, st.Y, st.Z, st.T,
+            list(self.extra_stack), self.stack_depth, self.has_x,
+        )
+        self._undo_stack.append(snap)
+        if len(self._undo_stack) > 20:
+            self._undo_stack.pop(0)
+
+    def _undo(self):
+        if not self._undo_stack:
+            return
+        x, y, z, t, extra, depth, has_x = self._undo_stack.pop()
+        st = self.mw.stack
+        st.X, st.Y, st.Z, st.T = x, y, z, t
+        self.extra_stack = extra
+        self.stack_depth = depth
+        self.has_x = has_x
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.refresh()
+
+    def _angle_to_rad(self, x: float) -> float:
+        mode = getattr(self.mw, "angle_mode", "DEG")
+        if mode == "DEG":
+            return math.radians(x)
+        if mode == "GRAD":
+            return x * math.pi / 200.0
+        return x
+
+    def _rad_to_angle(self, r: float) -> float:
+        mode = getattr(self.mw, "angle_mode", "DEG")
+        if mode == "DEG":
+            return math.degrees(r)
+        if mode == "GRAD":
+            return r * 200.0 / math.pi
+        return r
+
+    def _eval_expression(self, expr: str) -> float:
+        s = expr.strip()
+        if s.startswith("'") and s.endswith("'") and len(s) >= 2:
+            s = s[1:-1].strip()
+        s = s.replace("^", "**")
+        node = ast.parse(s, mode="eval")
+        funcs = {
+            "SIN": lambda v: math.sin(self._angle_to_rad(v)),
+            "COS": lambda v: math.cos(self._angle_to_rad(v)),
+            "TAN": lambda v: math.tan(self._angle_to_rad(v)),
+            "ASIN": lambda v: self._rad_to_angle(math.asin(v)),
+            "ACOS": lambda v: self._rad_to_angle(math.acos(v)),
+            "ATAN": lambda v: self._rad_to_angle(math.atan(v)),
+            "SQRT": math.sqrt,
+            "LN": math.log,
+            "LOG": math.log10,
+            "EXP": math.exp,
+            "ABS": abs,
+            "INT": lambda v: float(int(v)),
+            "FRC": lambda v: v - float(int(v)),
+            "INV": lambda v: 1.0 / v,
+            "FACT": lambda v: float(math.factorial(int(v))),
+        }
+        consts = {"PI": math.pi, "E": math.e}
+
+        def _ev(n):
+            if isinstance(n, ast.Expression):
+                return _ev(n.body)
+            if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+                return float(n.value)
+            if isinstance(n, ast.Name):
+                up = n.id.upper()
+                if up in consts:
+                    return consts[up]
+                raise ValueError(f"Unknown symbol: {n.id}")
+            if isinstance(n, ast.UnaryOp):
+                v = _ev(n.operand)
+                if isinstance(n.op, ast.UAdd):
+                    return v
+                if isinstance(n.op, ast.USub):
+                    return -v
+                raise ValueError("Unsupported unary op")
+            if isinstance(n, ast.BinOp):
+                a, b = _ev(n.left), _ev(n.right)
+                if isinstance(n.op, ast.Add):
+                    return a + b
+                if isinstance(n.op, ast.Sub):
+                    return a - b
+                if isinstance(n.op, ast.Mult):
+                    return a * b
+                if isinstance(n.op, ast.Div):
+                    return a / b
+                if isinstance(n.op, ast.Pow):
+                    return a ** b
+                if isinstance(n.op, ast.Mod):
+                    return a % b
+                raise ValueError("Unsupported binary op")
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name):
+                fn = funcs.get(n.func.id.upper())
+                if fn is None or len(n.args) != 1 or n.keywords:
+                    raise ValueError(f"Unsupported call: {n.func.id}")
+                return float(fn(_ev(n.args[0])))
+            raise ValueError("Unsupported expression")
+
+        return float(_ev(node))
+
+    def _x_root_y(self):
+        self._save_undo()
+        st = self.mw.stack
+        if st.X == 0.0:
+            return
+        res = st.Y ** (1.0 / st.X)
+        st.X = res
+        st.Y = st.Z
+        st.Z = st.T
+        self._on_binary_pop()
+        self.has_x = True
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.refresh()
+
+    def _rect_to_polar(self):
+        self._save_undo()
+        st = self.mw.stack
+        r = math.hypot(st.X, st.Y)
+        theta = self._rad_to_angle(math.atan2(st.Y, st.X))
+        st.X = r
+        st.Y = theta
+        self.has_x = True
+        self.mw.refresh()
+
+    def _arg_polar(self):
+        self._save_undo()
+        st = self.mw.stack
+        theta = self._rad_to_angle(math.atan2(st.Y, st.X))
+        st.X = theta
+        st.Y = st.Z
+        st.Z = st.T
+        self._on_binary_pop()
+        self.has_x = True
+        self.mw.refresh()
 
     def _stack_list(self) -> list[float]:
         st = self.mw.stack
@@ -547,6 +726,9 @@ class HP48Adapter:
             if key == "TICK":
                 self._insert_cmd_text("'")
                 return
+            if key in ("^", "(", ")", "="):
+                self._insert_cmd_text(key)
+                return
             if key == "LEFT" and not used_l and not used_r:
                 self.cmd_cursor = max(0, self.cmd_cursor - 1)
                 self.mw.refresh()
@@ -606,6 +788,16 @@ class HP48Adapter:
             if key == "EVAL" and not used_l and not used_r:
                 self._commit_command_line(enter_after=False)
                 return
+            if not used_l and not used_r and (self.cmd_line.lstrip().startswith(("'", "(", "[", "{")) or self.alpha):
+                if key in ("+", "-", "*", "/"):
+                    self._insert_cmd_text(key)
+                    return
+                if key == "Y^X":
+                    self._insert_cmd_text("^")
+                    return
+                if key in ("SIN", "COS", "TAN", "SQRT"):
+                    self._insert_cmd_text(f"{key}(")
+                    return
 
         # Abrir linea de comandos desde cero
         if not used_l and not used_r:
@@ -620,6 +812,11 @@ class HP48Adapter:
                 return
 
         # Combinaciones con Left/Right Shift
+        if used_r and key == "MTH":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._rect_to_polar()
+            return
         if used_l and key == "MTH":
             if self.cmd_active:
                 self._commit_command_line(enter_after=False)
@@ -657,6 +854,31 @@ class HP48Adapter:
             self._run_cmd("X<>Y")
             return
         if used_r and key == "UP":
+            self.active_menu = "STACK"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if used_r and key == "DOWN":
+            self._run_cmd("VIEW")
+            return
+        if used_r and key == "EVAL":
+            self._undo()
+            return
+        if used_l and key == "+/-":
+            self._edit_x()
+            return
+        if used_r and key == "+/-":
+            self._recall_last_cmd()
+            return
+        if used_l and key == "EEX":
+            self._run_cmd("CLRG")
+            return
+        if used_r and key == "EEX":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._arg_polar()
+            return
+        if False and used_r and key == "UP":
             self._recall_last_cmd()
             return
         if used_l and key == "DOWN":
@@ -718,8 +940,8 @@ class HP48Adapter:
             return
 
         # Shifts de las filas 5-8: menus (STAT, TIME, SOLVE, LIBRARY)
-        if used_r and key in ("5", "4", "7", "2"):
-            menu_map = {"5": "STAT", "4": "TIME", "7": "SOLVE", "2": "LIBRARY"}
+        if used_r and key in ("5", "4", "6", "7", "2"):
+            menu_map = {"5": "STAT", "4": "TIME", "6": "UNITS", "7": "SOLVE", "2": "LIBRARY"}
             self.active_menu = menu_map[key]
             self.menu_page = 0
             self.mw.refresh()
@@ -740,7 +962,10 @@ class HP48Adapter:
             self._run_cmd("ATAN" if used_l else "TAN")
             return
         if key == "SQRT":
-            self._run_cmd("X^2" if used_l else "SQRT")
+            if used_r:
+                self._x_root_y()
+            else:
+                self._run_cmd("X^2" if used_l else "SQRT")
             return
         if key == "Y^X":
             if used_l:
@@ -765,6 +990,7 @@ class HP48Adapter:
             return
 
         if key in self._OP_TECLAS:
+            self._save_undo()
             self.has_x = True
             self.mw.press_key(self._OP_TECLAS[key])
             self._on_binary_pop()

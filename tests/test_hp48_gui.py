@@ -205,9 +205,9 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r8c1_on")
         self.assertFalse(self.adapter.get_display_state()["cmd_active"])
 
-        # RSHIFT + UP -> CMD recupera ultimo comando ("3")
+        # RSHIFT + +/- -> CMD recupera ultimo comando ("3")
         self.adapter.press_key("r7c1_rshift")
-        self.adapter.press_key("r1c5")
+        self.adapter.press_key("r4c3")
         self.assertEqual(self.adapter.get_display_state()["cmd_line"], "3")
         self.adapter.press_key("r8c1_on")
 
@@ -278,6 +278,35 @@ class TestHP48Gui(unittest.TestCase):
         dlg = ModuleConfigDialog(self.mw.pymodules, ["PyMATH"], gui="hp48")
         self.assertEqual(dlg.get_gui(), "hp48")
         dlg.close()
+
+
+    def test_eval_expression_xrooty_undo_and_stack_units_menus(self):
+        # EVAL de expresion algebraica: '2+3*4' -> 14.0
+        self.adapter.press_key("r2c1")  # '
+        for k in ("r7c3", "r8c5", "r7c4", "r6c5", "r6c2"):  # 2 + 3 * 4
+            self.adapter.press_key(k)
+        self.adapter.press_key("r2c1")  # '
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.mw.stack.X, 14.0)
+
+        # UNDO (RSHIFT + EVAL) vuelve a 0.0
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r2c3")
+        self.assertAlmostEqual(self.mw.stack.X, 0.0)
+
+        # x?y: 8 ENTER 3 RSHIFT+SQRT -> 2.0
+        for k in ("r5c3", "r4c1_enter", "r7c4", "r7c1_rshift", "r3c4"):
+            self.adapter.press_key(k)
+        self.assertAlmostEqual(self.mw.stack.X, 2.0)
+        self.assertEqual(self.mw.stack.Y, 0.0)
+
+        # RSHIFT + UP -> STACK menu, RSHIFT + 6 -> UNITS menu
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r1c5")
+        self.assertEqual(self.adapter.active_menu, "STACK")
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r6c4")
+        self.assertEqual(self.adapter.active_menu, "UNITS")
 
 
 if __name__ == "__main__":
