@@ -739,6 +739,7 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_eqw = self._open_eqw_dialog
             self.adapter._on_pyedit = self._open_edit_dialog
             self.adapter._on_chars = self._open_chars_dialog
+            self.adapter._on_triang = self._open_triang_dialog
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -756,6 +757,15 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_triang_dialog(self):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_triang_dialog import HP48TriangleDialog
+        mode = getattr(self.adapter.mw, "angle_mode", "DEG") if self.adapter else "DEG"
+        dlg = HP48TriangleDialog(angle_mode=mode, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_values:
+            return dlg.result_values
+        return None
 
     def _open_chars_dialog(self):
         from PySide6.QtWidgets import QDialog, QVBoxLayout, QGridLayout, QPushButton

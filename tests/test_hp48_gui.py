@@ -862,5 +862,36 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("ON")
 
 
+    def test_triangle_dialog_and_pymath_pending_bridge(self):
+        from gui.hp48_triang_dialog import HP48TriangleDialog
+        dlg = HP48TriangleDialog(angle_mode="DEG")
+        dlg.inputs["a"].setText("3")
+        dlg.inputs["b"].setText("4")
+        dlg.inputs["c"].setText("5")
+        dlg._on_solve()
+        self.assertAlmostEqual(float(dlg.inputs["C"].text()), 90.0, places=4)
+        self.assertIn("Area=6", dlg.status_lbl.text())
+        dlg._on_accept()
+        self.assertEqual(len(dlg.result_values), 6)
+
+        # TRIANG con callback apila lista {a b c A B C}
+        self.adapter._on_triang = lambda: [3.0, 4.0, 5.0, 36.87, 53.13, 90.0]
+        self.adapter._run_cmd("TRIANG")
+        self.assertEqual(len(self.adapter.obj_stack), 1)
+
+        # PyMATH pending (SSS) recibe digitos y ENTER desde HP48Adapter
+        self.adapter._run_cmd("SSS")
+        pymath = self.mw.pymodules.get("PyMATH")
+        self.assertTrue(pymath.is_pending())
+        for seq in ("3", "ENTER", "4", "ENTER", "5", "ENTER"):
+            self.adapter.press_key(seq)
+        self.assertEqual(pymath._pending, "OUTPUT")
+        for _ in range(10):
+            if not pymath.is_pending():
+                break
+            self.adapter.press_key("ENTER")
+        self.assertFalse(pymath.is_pending())
+
+
 if __name__ == "__main__":
     unittest.main()

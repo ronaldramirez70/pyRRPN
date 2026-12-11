@@ -124,6 +124,7 @@ class HP48Adapter:
         self._on_eqw = None
         self._on_pyedit = None
         self._on_chars = None
+        self._on_triang = None
         self.edit_clipboard = ""
         self.insert_mode = True
         self._pre_edit_menu = "MTH"
@@ -606,6 +607,12 @@ class HP48Adapter:
             return
         if cmd == "PYEDIT":
             self._open_pyedit()
+            return
+        if cmd == "TRIANG" and callable(self._on_triang):
+            res = self._on_triang()
+            if res:
+                self._save_undo()
+                self._push_object(HP48List(list(res)), lift=self.has_x)
             return
         if cmd == "EDIT":
             self._edit_x()
@@ -1092,6 +1099,28 @@ class HP48Adapter:
                 self.mw.entry = ""
                 self.mw.refresh()
                 return
+
+        # Si PyMATH tiene una operacion interactiva pendiente (ej. SIMEQ, POLY, ROOTS, SSS)
+        pymath = self.mw.pymodules.get("PyMATH")
+        if pymath and hasattr(pymath, "is_pending") and pymath.is_pending():
+            if key in self._DIGIT_TECLAS:
+                self.mw.press_key(self._DIGIT_TECLAS[key])
+            elif key in ("+/-", "CHS"):
+                self.mw.press_key("tecla42")
+            elif key == "<-":
+                self.mw.press_key("tecla44")
+            elif key == "ENTER":
+                self.mw.press_key("tecla41")
+            elif key in ("DOWN", "EVAL", "SPC"):
+                self.mw.press_key("tecla84")
+            elif key == "ON":
+                self.mw.press_key("teclaon")
+                if pymath.is_pending():
+                    pymath._pending = None
+                    self.mw.refresh()
+            if not pymath.is_pending():
+                self._sync_obj_after_unary_mw()
+            return
 
         # Modo ALPHA o teclado fisico en cmd_active: letras A-Z hacia la linea de comandos
         if not used_l and not used_r:
