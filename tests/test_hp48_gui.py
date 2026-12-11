@@ -883,6 +883,7 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter._run_cmd("SSS")
         pymath = self.mw.pymodules.get("PyMATH")
         self.assertTrue(pymath.is_pending())
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "S1?")
         for seq in ("3", "ENTER", "4", "ENTER", "5", "ENTER"):
             self.adapter.press_key(seq)
         self.assertEqual(pymath._pending, "OUTPUT")

@@ -766,8 +766,9 @@ class HP48Adapter:
         pymath = self.mw.pymodules.get("PyMATH")
         if pymath and cmd in pymath.functions():
             pymath.functions()[cmd]()
-            self._sync_obj_after_unary_mw()
-            self.mw.refresh()
+            if not (hasattr(pymath, "is_pending") and pymath.is_pending()):
+                self._sync_obj_after_unary_mw()
+                self.mw.refresh()
             return
         if cmd in self._xeq:
             self._xeq[cmd]()
@@ -1701,7 +1702,14 @@ class HP48Adapter:
                 return disp or fmt(float(obj))
             return format_hp48_object(obj, fmt)
 
-        if self.cmd_active and not self.has_x:
+        pymath = self.mw.pymodules.get("PyMATH")
+        has_pending = (
+            getattr(self.mw, "pending", None) is not None
+            or (pymath is not None and hasattr(pymath, "is_pending") and pymath.is_pending())
+        )
+        if has_pending:
+            lvl1 = self.mw.display.text().strip() or _fmt_lvl(0) or fmt(0.0)
+        elif self.cmd_active and not self.has_x:
             lvl1 = ""
         elif self.obj_stack:
             lvl1 = _fmt_lvl(0)
