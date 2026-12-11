@@ -898,5 +898,29 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(self.adapter.obj_stack[0].items[-1], 6.0, places=4)
 
 
+    def test_pymath_sss_stacks_hp48list_and_renders(self):
+        from core.hp48_objects import HP48List
+        ad = HP48Adapter(self.mw)
+        ad._run_cmd("SSS")
+        self.assertEqual(ad.get_display_state()["levels"][3], "S1?")
+        for k in ("3", "ENTER", "4", "ENTER", "5", "ENTER"):
+            ad.press_key(k)
+        pymath = self.mw.pymodules.get("PyMATH")
+        for _ in range(10):
+            if not (pymath and pymath.is_pending()):
+                break
+            ad.press_key("ENTER")
+        self.assertEqual(len(ad.obj_stack), 1)
+        self.assertIsInstance(ad.obj_stack[0], HP48List)
+        self.assertEqual(len(ad.obj_stack[0].items), 7)
+        lvl1 = ad.get_display_state()["levels"][3]
+        self.assertTrue(lvl1.startswith("{ "))
+        self.assertTrue(lvl1.endswith(" }"))
+        win = HP48GXWindow(ad)
+        win.resize(296, 598)
+        pix = win.grab()
+        self.assertFalse(pix.isNull())
+
+
 if __name__ == "__main__":
     unittest.main()

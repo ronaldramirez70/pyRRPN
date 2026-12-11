@@ -6,7 +6,7 @@ Archivo: gui/hp48_window.py
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
+    QFont, QFontMetrics,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -294,6 +294,29 @@ class HP48GXPreview(QWidget):
         painter.drawLine(QPointF(gx + 3, gy + 30), QPointF(gx + gw - 3, gy + 30))
 
         stack_family = "Lucida Console"
+        stack_font = QFont(stack_family, 9)
+        stack_font.setBold(True)
+        stack_fm = QFontMetrics(stack_font)
+        stack_max_w = int(gw - 28)
+        def _elide_stack(txt):
+            if stack_fm.horizontalAdvance(txt) > stack_max_w:
+                return stack_fm.elidedText(txt, Qt.TextElideMode.ElideRight, stack_max_w)
+            return txt
+        cmd_max_w = int(gw - 10)
+        def _scroll_cmd(line, cursor):
+            disp = line[:cursor] + "_" + line[cursor:]
+            if stack_fm.horizontalAdvance(disp) <= cmd_max_w:
+                return disp
+            start = 0
+            end = len(disp)
+            cpos = cursor
+            while start < cpos and stack_fm.horizontalAdvance(("..." if start > 0 else "") + disp[start:cpos + 1]) > cmd_max_w:
+                start += 1
+            while end > cpos + 1 and stack_fm.horizontalAdvance(("..." if start > 0 else "") + disp[start:end] + ("..." if end < len(disp) else "")) > cmd_max_w:
+                end -= 1
+            prefix = "..." if start > 0 else ""
+            suffix = "..." if end < len(disp) else ""
+            return prefix + disp[start:end] + suffix
         cmd_active = bool(state.get("cmd_active", False)) if self.adapter is not None and hasattr(self.adapter, "get_display_state") else False
         if cmd_active:
             cmd_line = state.get("cmd_line", "")
@@ -304,12 +327,12 @@ class HP48GXPreview(QWidget):
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[lvl_idx] if lvl_idx < len(levels) else ""
                 if val:
-                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
-                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
+                    self._text(painter, _elide_stack(val), gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
             y_cmd = gy + 33 + 3 * 14
-            cmd_disp = cmd_line[:cmd_cursor] + "_" + cmd_line[cmd_cursor:]
+            cmd_disp = _scroll_cmd(cmd_line, cmd_cursor)
             self._text(painter, cmd_disp, gx + 4, y_cmd, gw - 10, 13,
-                      9, dk, True, Qt.AlignmentFlag.AlignLeft, family=stack_family)
+                      9, dk, True, Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextSingleLine, family=stack_family)
         else:
             for i, lvl in enumerate(["4", "3", "2", "1"]):
                 y_row = gy + 33 + i * 14
@@ -317,8 +340,8 @@ class HP48GXPreview(QWidget):
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[i] if i < len(levels) else ""
                 if val:
-                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
-                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
+                    self._text(painter, _elide_stack(val), gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
 
         mw = (gw - 11) / 6
         my = gy + gh - 16
