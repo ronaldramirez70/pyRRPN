@@ -156,19 +156,18 @@ class HP48Adapter:
                 "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
             ],
             "MEM": [
-                "STO", "RCL", "X<>", "VIEW", "CLRG", "CLX",
-                "MSTO", "MRCL", "CLST", "CLP", "CLD", "LASTX",
+                "STO", "RCL", "VIEW", "MSTO", "MRCL", "CLEAR",
+                "MLIST", "MVIEW", "MDEL", "CMLIST", "CMVIEW", "CMDEL",
             ],
             "CST": [
-                "CMPLX", "MTRW", "MAGZ", "PI", "X<>Y", "CONF",
+                "CMPLX", "MTRW", "EQW", "MAGZ", "PI", "SWAP",
             ],
             "PRG": [
-                "STACK", "EDIT", "CAT", "XEQ", "CONF", "MMENU",
-                "BEEP", "TONE", "PROMPT", "AVIEW", "PSE", "RTN",
+                "STACK", "EDIT", "EVAL", "DUP", "SWAP", "DROP",
+                "OVER", "ROT", "CLEAR", "BEEP", "TONE", "VIEW",
             ],
             "I/O": [
-                "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "AVIEW",
-                "CAT", "CONF", "BEEP", "TONE", "PROMPT", "MLIST",
+                "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "BEEP",
             ],
             "EQ LIB": [
                 "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
@@ -182,8 +181,8 @@ class HP48Adapter:
                 "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
             ],
             "SOLVE": [
-                "SIMEQ", "MSOLVE", "MDET", "MINV", "MTRW", "MVIEW",
-                "POLY", "ROOTS", "SOLVE", "INTEGRAL", "DERIVADA", "PVT",
+                "SIMEQ", "MSOLVE", "POLY", "ROOTS", "SOLVE", "PVT",
+                "MDET", "MINV", "MTRW", "MVIEW", "INTEGRAL", "DERIVADA",
             ],
             "PLOT": [
                 "EQW", "VIEW", "MVIEW", "CVIEW", "MLIST", "CMLIST",
@@ -192,12 +191,12 @@ class HP48Adapter:
                 "EQW", "DERIV", "INTG", "SUM", "PROD", "EVAL",
             ],
             "LIBRARY": [
-                "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
+                "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
             ],
             "STACK": [
                 "DUP", "SWAP", "DROP", "OVER", "ROT", "PICK",
                 "ROLL", "ROLLD", "DEPTH", "DUP2", "DUPN", "DROP2",
-                "DROPN", "CLEAR", "LASTX", "CLST", "X<>Y", "",
+                "DROPN", "CLEAR", "", "", "", "",
             ],
             "UNITS": [
                 "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
@@ -226,7 +225,7 @@ class HP48Adapter:
             for name in sorted(mats.keys()):
                 items.append(str(name))
         if not items:
-            return ["STO", "RCL", "CLRG", "MTRW", "MLIST", "VIEW"]
+            return ["STO", "RCL", "MTRW", "MLIST", "VIEW", "CLEAR"]
         return items
 
     def _current_menu_commands(self) -> list[str]:
