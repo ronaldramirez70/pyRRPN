@@ -501,7 +501,7 @@ class HP48GXPreview(QWidget):
             (cn[0], wn, [("I/O", T)]),
             (cn[1], wn, [("LIBRARY", T)]),
             (cn[2], wn, [("EQ LIB", T)]),
-            (cn[3], wn, [("\u00AB \u00BB", P), (" \u23AE", T)]),
+            (cn[3], wn, [("\u00AB \u00BB", P), ('" "', T)]),
         ])
         rows.append([
             (self.LEFT_COL_X, self.LEFT_COL_W, [("CONT", P), ("OFF", T)]),
