@@ -125,6 +125,7 @@ class HP48Adapter:
         self._on_pyedit = None
         self._on_chars = None
         self._on_triang = None
+        self._pending_output_vals = None
         self.edit_clipboard = ""
         self.insert_mode = True
         self._pre_edit_menu = "MTH"
@@ -1103,6 +1104,9 @@ class HP48Adapter:
         # Si PyMATH tiene una operacion interactiva pendiente (ej. SIMEQ, POLY, ROOTS, SSS)
         pymath = self.mw.pymodules.get("PyMATH")
         if pymath and hasattr(pymath, "is_pending") and pymath.is_pending():
+            out_st = getattr(pymath, "output_state", None)
+            if isinstance(out_st, dict) and out_st.get("values"):
+                self._pending_output_vals = [float(v) for v in out_st["values"]]
             if key in self._DIGIT_TECLAS:
                 self.mw.press_key(self._DIGIT_TECLAS[key])
             elif key in ("+/-", "CHS"):
@@ -1114,12 +1118,24 @@ class HP48Adapter:
             elif key in ("DOWN", "EVAL", "SPC"):
                 self.mw.press_key("tecla84")
             elif key == "ON":
+                self._pending_output_vals = None
                 self.mw.press_key("teclaon")
                 if pymath.is_pending():
                     pymath._pending = None
+                    if hasattr(pymath, "output_state"):
+                        pymath.output_state = None
                     self.mw.refresh()
+            out_after = getattr(pymath, "output_state", None)
+            if isinstance(out_after, dict) and out_after.get("values"):
+                self._pending_output_vals = [float(v) for v in out_after["values"]]
             if not pymath.is_pending():
-                self._sync_obj_after_unary_mw()
+                if self._pending_output_vals:
+                    vals = self._pending_output_vals
+                    self._pending_output_vals = None
+                    self._save_undo()
+                    self._push_object(HP48List(vals), lift=self.has_x)
+                else:
+                    self._sync_obj_after_unary_mw()
             return
 
         # Modo ALPHA o teclado fisico en cmd_active: letras A-Z hacia la linea de comandos

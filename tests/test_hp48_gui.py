@@ -891,6 +891,10 @@ class TestHP48Gui(unittest.TestCase):
                 break
             self.adapter.press_key("ENTER")
         self.assertFalse(pymath.is_pending())
+        from core.hp48_objects import HP48List
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48List)
+        self.assertEqual(len(self.adapter.obj_stack[0].items), 7)
+        self.assertAlmostEqual(self.adapter.obj_stack[0].items[-1], 6.0, places=4)
 
 
 if __name__ == "__main__":
