@@ -1147,5 +1147,54 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("EVAL")
         self.assertEqual(self.adapter.obj_stack[0], 10.0)
 
+
+    def test_lcd_forms_triang_modes_solve_multiline(self):
+        from core.hp48_objects import HP48Algebraic, HP48List, HP48Program
+
+        # 1) TRIANG en modo LCD: 3-4-5 -> area 6.0
+        self.adapter.triang_mode = "lcd"
+        self.adapter._run_cmd("TRIANG")
+        self.assertIsNotNone(self.adapter.lcd_form)
+        self.adapter.press_key("3")
+        self.adapter.press_key("DOWN")
+        self.adapter.press_key("DOWN")
+        self.adapter.press_key("4")
+        self.adapter.press_key("DOWN")
+        self.adapter.press_key("DOWN")
+        self.adapter.press_key("5")
+        self.adapter.press_key("soft_D")  # SOLVE
+        self.adapter.press_key("soft_F")  # OK
+        self.assertIsNone(self.adapter.lcd_form)
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48List)
+        self.assertAlmostEqual(self.adapter.obj_stack[0].items[-1], 6.0, places=4)
+
+        # 2) MODES FORM
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("CST")
+        self.adapter._run_cmd("FORM")
+        self.assertEqual(self.adapter.lcd_form.kind, "modes")
+        self.adapter.press_key("RIGHT")  # DEG -> RAD
+        self.adapter.press_key("soft_F")  # OK
+        self.assertIsNone(self.adapter.lcd_form)
+        self.assertEqual(self.adapter.mw.angle_mode, "RAD")
+
+        # 3) SOLVE FORM
+        self.adapter.active_menu = "SOLVE"
+        self.adapter._push_object(HP48Algebraic("X^2 - 16"), lift=True)
+        self.adapter._run_cmd("SOLVE")
+        self.assertEqual(self.adapter.lcd_form.kind, "solve")
+        self.adapter.press_key("soft_F")  # OK
+        self.assertIsNone(self.adapter.lcd_form)
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([-4.0, 4.0]))
+
+        # 4) EDIT multilinea en LCD para programa largo
+        self.adapter._push_object(HP48Program("1 2 +\n3 *"), lift=True)
+        self.adapter._edit_x()
+        self.assertIsNotNone(self.adapter.lcd_form)
+        self.assertEqual(self.adapter.lcd_form.kind, "multiline")
+        self.adapter.press_key("soft_F")  # OK
+        self.assertIsNone(self.adapter.lcd_form)
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48Program)
+
 if __name__ == "__main__":
     unittest.main()
