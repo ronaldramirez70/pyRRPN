@@ -5,6 +5,7 @@ import cmath
 import math
 import re
 
+from core.hp48_plot import find_roots as plot_find_roots, parse_plot_expr
 from core.hp48_stat import (
     extract_xy_pairs,
     stat_lr,
@@ -143,6 +144,7 @@ class HP48Adapter:
         self._on_pyedit = None
         self._on_chars = None
         self._on_triang = None
+        self._on_plot = None
         self._pending_output_vals = None
         self.edit_clipboard = ""
         self.insert_mode = True
@@ -205,7 +207,7 @@ class HP48Adapter:
                 "MDET", "MINV", "MTRW", "MVIEW", "INTEGRAL", "DERIVADA",
             ],
             "PLOT": [
-                "EQW", "VIEW", "MVIEW", "CVIEW", "MLIST", "CMLIST",
+                "DRAW", "PLOT", "ROOTS", "EQW", "VIEW", "MVIEW",
             ],
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SUM", "PROD", "EVAL",
@@ -640,6 +642,28 @@ class HP48Adapter:
             return
         if cmd == "PYEDIT":
             self._open_pyedit()
+            return
+        if cmd in ("PLOT", "DRAW"):
+            initial = parse_plot_expr(self.obj_stack[0]) if self.obj_stack else ""
+            if callable(self._on_plot):
+                res = self._on_plot(initial)
+                if isinstance(res, list) and res:
+                    self._save_undo()
+                    self._push_object(HP48List([float(v) for v in res]), lift=True)
+                    self.mw.refresh()
+            return
+        if cmd == "ROOTS" and self.active_menu == "PLOT" and self.obj_stack and isinstance(
+            self.obj_stack[0], (HP48Algebraic, str)
+        ):
+            expr = parse_plot_expr(self.obj_stack[0])
+            mode = getattr(self.mw, "angle_mode", "RAD")
+            try:
+                roots = plot_find_roots(expr, -10.0, 10.0, angle_mode=mode)
+                self._save_undo()
+                self._push_object(HP48List([float(v) for v in roots]), lift=False)
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
             return
         if cmd == "TRIANG" and callable(self._on_triang):
             res = self._on_triang()

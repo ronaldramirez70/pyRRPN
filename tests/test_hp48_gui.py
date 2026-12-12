@@ -963,5 +963,29 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(self.adapter.obj_stack[0], 2.0, places=6)
 
 
+    def test_plot_dialog_and_adapter_roots(self):
+        from core.hp48_objects import HP48Algebraic, HP48List
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        dlg = HP48PlotDialog(expr="X^2 - 4", angle_mode="RAD")
+        dlg.compute_roots()
+        self.assertEqual(len(dlg._last_roots), 2)
+        self.assertAlmostEqual(dlg._last_roots[0], -2.0, places=4)
+        self.assertAlmostEqual(dlg._last_roots[1], 2.0, places=4)
+
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("8")
+        self.assertEqual(self.adapter.active_menu, "PLOT")
+        self.adapter._push_object(HP48Algebraic("X^2 - 4"), lift=True)
+        self.adapter._run_cmd("ROOTS")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48List)
+        self.assertEqual(len(self.adapter.obj_stack[0].items), 2)
+
+        self.adapter._on_plot = lambda expr: [-2.0, 2.0]
+        self.adapter._run_cmd("DRAW")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48List)
+        self.assertEqual(self.adapter.obj_stack[0].items, [-2.0, 2.0])
+
+
 if __name__ == "__main__":
     unittest.main()
