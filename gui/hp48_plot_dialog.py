@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
 )
 
 from core.hp48_plot import find_extrema, find_roots, sample_function
+from core.hp48_plot import parse_plot_bound
+from core.hp48_plot import default_plot_range
 
 
 class HP48PlotDialog(QDialog):
@@ -37,12 +39,15 @@ class HP48PlotDialog(QDialog):
         top.addWidget(self.ed_expr, stretch=3)
 
         top.addWidget(QLabel("Xmin:", self))
-        self.ed_xmin = QLineEdit("-10", self)
+        xmin0, xmax0 = default_plot_range(expr, angle_mode)
+        s_xmin0 = str(int(xmin0)) if xmin0.is_integer() else str(xmin0)
+        s_xmax0 = str(int(xmax0)) if xmax0.is_integer() else str(xmax0)
+        self.ed_xmin = QLineEdit(s_xmin0, self)
         self.ed_xmin.setMaximumWidth(64)
         top.addWidget(self.ed_xmin)
 
         top.addWidget(QLabel("Xmax:", self))
-        self.ed_xmax = QLineEdit("10", self)
+        self.ed_xmax = QLineEdit(s_xmax0, self)
         self.ed_xmax.setMaximumWidth(64)
         top.addWidget(self.ed_xmax)
 
@@ -51,6 +56,7 @@ class HP48PlotDialog(QDialog):
         idx = self.cb_mode.findText(angle_mode if angle_mode in ("RAD", "DEG", "GRAD") else "RAD")
         if idx >= 0:
             self.cb_mode.setCurrentIndex(idx)
+        self.cb_mode.currentTextChanged.connect(self._on_mode_changed)
         top.addWidget(self.cb_mode)
         root.addLayout(top)
 
@@ -83,14 +89,30 @@ class HP48PlotDialog(QDialog):
 
         self.draw_plot()
 
+    def _on_mode_changed(self, new_mode: str) -> None:
+        cur_pair = (self.ed_xmin.text().strip(), self.ed_xmax.text().strip())
+        if cur_pair in {("-10", "10"), ("-360", "360"), ("-400", "400")}:
+            nx0, nx1 = default_plot_range(self.ed_expr.text(), new_mode)
+            self.ed_xmin.setText(str(int(nx0)) if nx0.is_integer() else str(nx0))
+            self.ed_xmax.setText(str(int(nx1)) if nx1.is_integer() else str(nx1))
+        self.draw_plot()
+
+    def _uses_pi_bounds(self) -> bool:
+        txt = (self.ed_xmin.text() + " " + self.ed_xmax.text()).upper()
+        return "PI" in txt or "\u03c0" in txt or "\u03a0" in txt
+
     def _params(self):
         expr = self.ed_expr.text().strip()
-        xmin = float(self.ed_xmin.text().strip())
-        xmax = float(self.ed_xmax.text().strip())
+        xmin = parse_plot_bound(self.ed_xmin.text())
+        xmax = parse_plot_bound(self.ed_xmax.text())
         mode = self.cb_mode.currentText()
         return expr, xmin, xmax, mode
 
     def draw_plot(self):
+        if self._uses_pi_bounds() and self.cb_mode.currentText() != "RAD":
+            self.cb_mode.blockSignals(True)
+            self.cb_mode.setCurrentText("RAD")
+            self.cb_mode.blockSignals(False)
         try:
             expr, xmin, xmax, mode = self._params()
             xs, ys = sample_function(expr, xmin, xmax, num_points=400, angle_mode=mode)

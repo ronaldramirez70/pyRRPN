@@ -987,5 +987,27 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0].items, [-2.0, 2.0])
 
 
+
+    def test_plot_dialog_trig_deg_auto_range(self):
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        dlg = HP48PlotDialog(expr="SIN(X)", angle_mode="DEG")
+        self.assertEqual(dlg.ed_xmin.text(), "-360")
+        self.assertEqual(dlg.ed_xmax.text(), "360")
+        dlg.cb_mode.setCurrentText("RAD")
+        self.assertEqual(dlg.ed_xmin.text(), "-10")
+        self.assertEqual(dlg.ed_xmax.text(), "10")
+
+
+    def test_plot_dialog_pi_bounds(self):
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        dlg = HP48PlotDialog(expr="SIN(X)", angle_mode="RAD")
+        dlg.ed_xmin.setText("-2*PI")
+        dlg.ed_xmax.setText("2*PI")
+        dlg.draw_plot()
+        dlg.compute_roots()
+        self.assertGreaterEqual(len(dlg._last_roots), 3)
+
 if __name__ == "__main__":
     unittest.main()

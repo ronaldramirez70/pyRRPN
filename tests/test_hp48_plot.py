@@ -5,6 +5,8 @@ import unittest
 
 from core.hp48_objects import HP48Algebraic
 from core.hp48_plot import find_extrema, find_roots, parse_plot_expr, sample_function
+from core.hp48_plot import parse_plot_bound
+from core.hp48_plot import default_plot_range
 
 
 class TestHP48Plot(unittest.TestCase):
@@ -44,6 +46,24 @@ class TestHP48Plot(unittest.TestCase):
         self.assertAlmostEqual(ext["y_min"], 0.0, places=3)
         self.assertAlmostEqual(ext["y_max"], 9.0, places=5)
 
+
+
+    def test_default_plot_range_trig_vs_poly(self):
+        self.assertEqual(default_plot_range("SIN(X)", "DEG"), (-360.0, 360.0))
+        self.assertEqual(default_plot_range("COS(X)", "GRAD"), (-400.0, 400.0))
+        self.assertEqual(default_plot_range("SIN(X)", "RAD"), (-10.0, 10.0))
+        self.assertEqual(default_plot_range("X^2 - 4", "DEG"), (-10.0, 10.0))
+
+
+    def test_parse_plot_bound_pi_expressions(self):
+        import math
+        self.assertAlmostEqual(parse_plot_bound("PI"), math.pi, places=6)
+        self.assertAlmostEqual(parse_plot_bound("-2*PI"), -2.0 * math.pi, places=6)
+        self.assertAlmostEqual(parse_plot_bound("2PI"), 2.0 * math.pi, places=6)
+        self.assertAlmostEqual(parse_plot_bound("PI/2"), math.pi / 2.0, places=6)
+        self.assertAlmostEqual(parse_plot_bound("-2\u03c0"), -2.0 * math.pi, places=6)
+        with self.assertRaises(ValueError):
+            parse_plot_bound("X + 1")
 
 if __name__ == "__main__":
     unittest.main()

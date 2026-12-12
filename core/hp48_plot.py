@@ -1,6 +1,7 @@
 """Calculo puro de muestreo 2D, raices y extremos para PLOT HP-48GX (capa core)."""
 
 import math
+import re
 from typing import Dict, List, Optional, Tuple
 
 from core.hp48_eqw import eval_eqw_expr
@@ -120,3 +121,28 @@ def find_extrema(xs: List[float], ys: List[float]) -> Optional[Dict[str, float]]
         "x_max": max_pt[0],
         "y_max": max_pt[1],
     }
+
+_TRIG_RE = re.compile(r"\b(SIN|COS|TAN|CSC|SEC|COT)\b", re.IGNORECASE)
+
+
+def default_plot_range(expr: str, angle_mode: str = "RAD") -> Tuple[float, float]:
+    """Rango inicial adecuado para que funciones periodicas muestren ~2-3 ciclos."""
+    if _TRIG_RE.search(expr or ""):
+        mode = (angle_mode or "RAD").upper()
+        if mode == "DEG":
+            return (-360.0, 360.0)
+        if mode == "GRAD":
+            return (-400.0, 400.0)
+    return (-10.0, 10.0)
+
+def parse_plot_bound(text: str) -> float:
+    """Parsea un limite numerico o expresion con PI / pi (ej. -2*PI, PI/2, 2pi)."""
+    s = (text or "").strip()
+    if not s:
+        raise ValueError("Limite vacio")
+    s = s.replace("\u03c0", "PI").replace("\u03a0", "PI")
+    s = re.sub(r"(\d)\s*(PI\b)", r"\1*\2", s, flags=re.IGNORECASE)
+    val = float(eval_eqw_expr(s, angle_mode="RAD", variables={}))
+    if not math.isfinite(val):
+        raise ValueError(f"Limite no finito: {text!r}")
+    return val
