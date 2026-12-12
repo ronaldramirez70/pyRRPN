@@ -88,5 +88,30 @@ class TestHP48RPL(unittest.TestCase):
             execute_rpl("WHILE 1 REPEAT 1 DROP END", inf_st, _make_exec(inf_st), max_steps=50)
 
 
+
+    def test_case_ift_ifte_and_nested_eval(self):
+        prog_case = (
+            "CASE "
+            "DUP 1 == THEN DROP 100 END "
+            "DUP 2 == THEN DROP 200 END "
+            "DROP 999 END"
+        )
+        for inp, exp in [(1.0, 100.0), (2.0, 200.0), (7.0, 999.0)]:
+            st = [inp]
+            execute_rpl(prog_case, st, _make_exec(st))
+            self.assertEqual(st[0], exp)
+
+        st_ift = []
+        execute_rpl("1 \u00ab 42 \u00bb IFT", st_ift, _make_exec(st_ift))
+        self.assertEqual(st_ift[0], 42.0)
+
+        st_ifte = []
+        execute_rpl("0 \u00ab 10 \u00bb \u00ab 99 \u00bb IFTE", st_ifte, _make_exec(st_ifte))
+        self.assertEqual(st_ifte[0], 99.0)
+
+        st_ev = [5.0]
+        execute_rpl("\u2192 x \u00ab \u00ab x 2 * \u00bb EVAL \u00bb", st_ev, _make_exec(st_ev))
+        self.assertEqual(st_ev[0], 10.0)
+
 if __name__ == "__main__":
     unittest.main()

@@ -144,6 +144,7 @@ class HP48Adapter:
         self.has_x = False
         self.extra_stack = []
         self.obj_stack = []
+        self.vars: dict = {}
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
@@ -198,13 +199,15 @@ class HP48Adapter:
             ],
             "PRG": [
                 "BRCH", "STACK", "EDIT", "EVAL", "DUP", "SWAP",
-                "DROP", "OVER", "ROT", "CLEAR", "BEEP", "TONE",
+                "DROP", "OVER", "ROT", "PURGE", "SIZE", "HEAD",
+                "TAIL", "GET", "PUT", "CLEAR", "BEEP", "TONE",
             ],
             "BRCH": [
                 "IF", "THEN", "ELSE", "END", "FOR", "NEXT",
                 "STEP", "START", "DO", "UNTIL", "WHILE", "REPEAT",
-                "IFERR", "\u2192", "==", "!=", "AND", "OR",
-                "NOT", "XOR", "<", "<=", ">", ">=",
+                "CASE", "IFT", "IFTE", "IFERR", "\u2192", "==",
+                "!=", "AND", "OR", "NOT", "XOR", "<",
+                "<=", ">", ">=",
             ],
             "I/O": [
                 "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "BEEP",
@@ -267,7 +270,7 @@ class HP48Adapter:
         return bool(flags and flags.get(9, False))
 
     def _var_menu_commands(self) -> list[str]:
-        items = []
+        items = sorted(getattr(self, "vars", {}).keys())
         regs = getattr(self.mw, "registers", {}) or {}
         for k in sorted(regs.keys(), key=lambda x: (0, int(x)) if isinstance(x, int) or str(x).isdigit() else (1, str(x))):
             if isinstance(k, int) or str(k).isdigit():
@@ -487,10 +490,13 @@ class HP48Adapter:
                 rpl_stack[:] = self.obj_stack
 
             try:
-                execute_rpl(top.body, rpl_stack, _rpl_exec_cmd)
+                if getattr(self.mw, "pending", None) is not None:
+                    self.mw.pending = None
+                execute_rpl(top.body, rpl_stack, _rpl_exec_cmd, env=self.vars)
                 self.obj_stack = list(rpl_stack)
                 self._sync_mw_from_obj_stack()
             except Exception:
+                self.mw.pending = None
                 self.mw.display.setText("ERROR")
                 return
             self.mw.refresh()
@@ -696,8 +702,9 @@ class HP48Adapter:
         if cmd in (
             "IF", "THEN", "ELSE", "END", "FOR", "NEXT",
             "STEP", "START", "DO", "UNTIL", "WHILE", "REPEAT",
-            "IFERR", "\u2192", "==", "!=", "AND", "OR",
-            "NOT", "XOR", "<", "<=", ">", ">=",
+            "CASE", "IFT", "IFTE", "IFERR", "\u2192", "==",
+            "!=", "AND", "OR", "NOT", "XOR", "<",
+            "<=", ">", ">=",
         ):
             self._insert_cmd_text(f"{cmd} ")
             self.mw.refresh()
@@ -968,6 +975,131 @@ class HP48Adapter:
                 fn()
             self.mw.refresh()
             return
+        # Variables nombradas HP-48 (STO, RCL, PURGE, VAR)
+        def _var_name(obj) -> str:
+            if isinstance(obj, HP48Algebraic):
+                return obj.expr.strip()
+            if isinstance(obj, HP48String):
+                return obj.text.strip()
+            if isinstance(obj, str):
+                return obj.strip()
+            return ""
+
+        if cmd == "STO" and len(self.obj_stack) >= 2:
+            vname = _var_name(self.obj_stack[0])
+            if vname and vname.isidentifier():
+                self._save_undo()
+                self.vars[vname] = self.obj_stack[1]
+                self.obj_stack = self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
+        if cmd == "RCL" and self.obj_stack:
+            vname = _var_name(self.obj_stack[0])
+            if vname and vname in self.vars:
+                self._save_undo()
+                self.obj_stack[0] = self.vars[vname]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
+        if cmd == "PURGE" and self.obj_stack:
+            vname = _var_name(self.obj_stack[0])
+            if vname:
+                self._save_undo()
+                self.vars.pop(vname, None)
+                self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
+        if cmd in self.vars and (self.active_menu == "VAR" or cmd not in self._menus.get(self.active_menu, [])):
+            val = self.vars[cmd]
+            if isinstance(val, HP48Program):
+                self._push_object(val, lift=bool(self.obj_stack))
+                self._eval_top()
+            else:
+                self._push_object(val, lift=True)
+            return
+
+        if cmd in ("+/-", "CHS", "NEG") and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48Complex):
+                self._save_undo()
+                self.obj_stack[0] = HP48Complex(-top0.re, -top0.im)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+            if isinstance(top0, (int, float)):
+                self._save_undo()
+                self.obj_stack[0] = -float(top0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
+        if cmd == "SIZE" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48List):
+                self._save_undo()
+                self._push_object(float(len(top0.items)), lift=False)
+                return
+            if isinstance(top0, HP48String):
+                self._save_undo()
+                self._push_object(float(len(top0.text)), lift=False)
+                return
+            if isinstance(top0, HP48Array):
+                self._save_undo()
+                if top0.rows and isinstance(top0.rows[0], list) and len(top0.rows) > 1:
+                    self._push_object(HP48List([float(len(top0.rows)), float(len(top0.rows[0]))]), lift=False)
+                else:
+                    n_elems = len(top0.rows[0]) if top0.rows else 0
+                    self._push_object(float(n_elems), lift=False)
+                return
+
+        if cmd == "HEAD" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48List) and top0.items:
+                self._save_undo()
+                self._push_object(top0.items[0], lift=False)
+                return
+            if isinstance(top0, HP48String) and top0.text:
+                self._save_undo()
+                self._push_object(HP48String(top0.text[:1]), lift=False)
+                return
+
+        if cmd == "TAIL" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48List):
+                self._save_undo()
+                self._push_object(HP48List(list(top0.items[1:])), lift=False)
+                return
+            if isinstance(top0, HP48String):
+                self._save_undo()
+                self._push_object(HP48String(top0.text[1:]), lift=False)
+                return
+
+        if cmd == "GET" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48List) and isinstance(self.obj_stack[0], (int, float)):
+            idx = int(self.obj_stack[0]) - 1
+            lst = self.obj_stack[1].items
+            if 0 <= idx < len(lst):
+                self._save_undo()
+                self.obj_stack = [lst[idx]] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
+        if cmd == "PUT" and len(self.obj_stack) >= 3 and isinstance(self.obj_stack[2], HP48List) and isinstance(self.obj_stack[1], (int, float)):
+            idx = int(self.obj_stack[1]) - 1
+            items = list(self.obj_stack[2].items)
+            if 0 <= idx < len(items):
+                self._save_undo()
+                items[idx] = self.obj_stack[0]
+                self.obj_stack = [HP48List(items)] + self.obj_stack[3:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+
         if cmd in ("SF", "CF", "FS?", "FC?", "FIX", "SCI", "ENG", "STO", "RCL", "X<>", "VIEW", "XEQ"):
             self.mw.set_pending(cmd)
             self.mw.refresh()

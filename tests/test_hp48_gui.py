@@ -1055,5 +1055,53 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("EVAL")
         self.assertEqual(self.adapter.obj_stack[0], 15.0)
 
+
+    def test_hp48_vars_sto_rcl_purge_case_lists(self):
+        from core.hp48_objects import HP48Algebraic, HP48List, HP48Program
+
+        # STO / RCL / VAR / PURGE
+        self.adapter._push_object(HP48Program("10 'K' STO K 5 +"), lift=True)
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 15.0)
+        self.assertEqual(self.adapter.vars["K"], 10.0)
+
+        self.adapter.press_key("VAR")
+        self.assertIn("K", self.adapter._var_menu_commands())
+        self.adapter._run_cmd("K")
+        self.assertEqual(self.adapter.obj_stack[0], 10.0)
+
+        self.adapter._push_object(HP48Algebraic("K"), lift=True)
+        self.adapter._run_cmd("PURGE")
+        self.assertNotIn("K", self.adapter.vars)
+
+        # +/- dentro de RPL
+        self.adapter._push_object(HP48Program("5 +/- 3 +"), lift=True)
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], -2.0)
+
+        # CASE en adaptador
+        self.adapter._push_object(2.0, lift=True)
+        self.adapter._push_object(
+            HP48Program("CASE DUP 1 == THEN DROP 100 END DUP 2 == THEN DROP 200 END DROP 999 END"),
+            lift=True,
+        )
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 200.0)
+
+        # Listas: SIZE, HEAD, TAIL, GET, PUT
+        self.adapter._push_object(HP48List([10.0, 20.0, 30.0]), lift=True)
+        self.adapter._run_cmd("HEAD")
+        self.assertEqual(self.adapter.obj_stack[0], 10.0)
+
+        self.adapter._push_object(HP48List([10.0, 20.0, 30.0]), lift=True)
+        self.adapter._run_cmd("SIZE")
+        self.assertEqual(self.adapter.obj_stack[0], 3.0)
+
+        self.adapter._push_object(HP48List([10.0, 20.0, 30.0]), lift=True)
+        self.adapter._push_object(2.0, lift=True)
+        self.adapter._push_object(99.0, lift=True)
+        self.adapter._run_cmd("PUT")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([10.0, 99.0, 30.0]))
+
 if __name__ == "__main__":
     unittest.main()

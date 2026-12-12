@@ -28,7 +28,7 @@ def _find_matching_end(tokens: List[str], start_idx: int) -> int:
     i = start_idx
     while i < len(tokens):
         up = tokens[i].upper()
-        if up in ("IF", "IFERR", "DO", "WHILE", "FOR", "START"):
+        if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
             depth += 1
         elif up in ("END", "NEXT", "STEP"):
             depth -= 1
@@ -47,7 +47,7 @@ def _split_if_block(tokens: List[str], idx: int) -> Tuple[List[str], List[str], 
     i = idx + 1
     while i < len(tokens):
         up = tokens[i].upper()
-        if up in ("IF", "IFERR", "DO", "WHILE", "FOR", "START"):
+        if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
             depth += 1
         elif up in ("END", "NEXT", "STEP"):
             if depth == 0 and up == "END":
@@ -80,7 +80,7 @@ def _split_two_part(tokens: List[str], idx: int, mid_kw: str, end_kws: Tuple[str
     i = idx + 1
     while i < len(tokens):
         up = tokens[i].upper()
-        if up in ("IF", "IFERR", "DO", "WHILE", "FOR", "START"):
+        if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
             depth += 1
         elif up in ("END", "NEXT", "STEP"):
             if depth == 0 and up in end_kws:
@@ -101,7 +101,7 @@ def _split_loop_end(tokens: List[str], start_body_idx: int, end_kws: Tuple[str, 
     i = start_body_idx
     while i < len(tokens):
         up = tokens[i].upper()
-        if up in ("IF", "IFERR", "DO", "WHILE", "FOR", "START"):
+        if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
             depth += 1
         elif up in ("END", "NEXT", "STEP"):
             if depth == 0 and up in end_kws:
@@ -109,6 +109,58 @@ def _split_loop_end(tokens: List[str], start_body_idx: int, end_kws: Tuple[str, 
             depth -= 1
         i += 1
     raise SyntaxError(f"Bucle sin cierre {end_kws}")
+
+
+def _split_case_block(tokens: List[str], idx: int) -> Tuple[List[Tuple[List[str], List[str]]], Optional[List[str]], int]:
+    """Retorna ([(cond, body), ...], default_body, next_idx) para CASE ... THEN ... END ... [default] END."""
+    branches: List[Tuple[List[str], List[str]]] = []
+    default_body: Optional[List[str]] = None
+    pos = idx + 1
+    while pos < len(tokens):
+        if tokens[pos].upper() == "END":
+            return branches, default_body, pos + 1
+        d = 0
+        then_pos = -1
+        end_pos = -1
+        j = pos
+        while j < len(tokens):
+            up = tokens[j].upper()
+            if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
+                d += 1
+            elif up in ("END", "NEXT", "STEP"):
+                if d == 0 and up == "END":
+                    end_pos = j
+                    break
+                d -= 1
+            elif d == 0 and up == "THEN":
+                then_pos = j
+                break
+            j += 1
+        if then_pos != -1:
+            cond_toks = tokens[pos:then_pos]
+            d2 = 0
+            branch_end = -1
+            k = then_pos + 1
+            while k < len(tokens):
+                up = tokens[k].upper()
+                if up in ("IF", "IFERR", "CASE", "DO", "WHILE", "FOR", "START"):
+                    d2 += 1
+                elif up in ("END", "NEXT", "STEP"):
+                    if d2 == 0 and up == "END":
+                        branch_end = k
+                        break
+                    d2 -= 1
+                k += 1
+            if branch_end == -1:
+                raise SyntaxError("Rama THEN en CASE sin cierre END")
+            branches.append((cond_toks, tokens[then_pos + 1 : branch_end]))
+            pos = branch_end + 1
+        elif end_pos != -1:
+            default_body = tokens[pos:end_pos]
+            return branches, default_body, end_pos + 1
+        else:
+            break
+    raise SyntaxError("CASE sin cierre END")
 
 
 def execute_rpl(
@@ -159,6 +211,55 @@ def execute_rpl(
                     child_env[name] = val
                 run_tokens(_split_top_level(prog_obj.body), child_env)
                 i = j + 1
+                continue
+
+            if up == "CASE":
+                branches, default_b, next_i = _split_case_block(toks, i)
+                matched = False
+                for cond_b, body_b in branches:
+                    run_tokens(cond_b, local_env)
+                    if not stack:
+                        raise IndexError("CASE sin valor de condicion en pila")
+                    if _to_bool(stack.pop(0)):
+                        run_tokens(body_b, local_env)
+                        matched = True
+                        break
+                if not matched and default_b is not None:
+                    run_tokens(default_b, local_env)
+                i = next_i
+                continue
+
+            if up == "IFT":
+                if len(stack) < 2:
+                    raise IndexError("IFT requiere condicion y objeto en pila")
+                obj_t = stack.pop(0)
+                cond_v = stack.pop(0)
+                if _to_bool(cond_v):
+                    if isinstance(obj_t, HP48Program):
+                        run_tokens(_split_top_level(obj_t.body), local_env)
+                    else:
+                        stack.insert(0, obj_t)
+                i += 1
+                continue
+
+            if up == "IFTE":
+                if len(stack) < 3:
+                    raise IndexError("IFTE requiere condicion y dos objetos en pila")
+                obj_f = stack.pop(0)
+                obj_t = stack.pop(0)
+                cond_v = stack.pop(0)
+                chosen = obj_t if _to_bool(cond_v) else obj_f
+                if isinstance(chosen, HP48Program):
+                    run_tokens(_split_top_level(chosen.body), local_env)
+                else:
+                    stack.insert(0, chosen)
+                i += 1
+                continue
+
+            if up == "EVAL" and stack and isinstance(stack[0], HP48Program):
+                sub = stack.pop(0)
+                run_tokens(_split_top_level(sub.body), local_env)
+                i += 1
                 continue
 
             if up == "IF":
