@@ -122,7 +122,7 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter.press_key("r6c1_lshift")
         self.adapter.press_key("r4c5")  # CLEAR
         self.assertEqual(self.mw.stack.X, 0.0)
-        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r7c1_rshift")
         self.adapter.press_key("r2c2")  # RCL
         self.adapter.press_key("r8c2")  # 0
         self.adapter.press_key("r7c2")  # 1
@@ -418,6 +418,511 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(captured, ["5", "4", "3", "2"])
         self.assertTrue(self.adapter.cmd_active)
         self.assertEqual(self.adapter.cmd_line, "3")
+
+
+
+    def test_object_stack_types_eval_and_ops(self):
+        from core.hp48_objects import HP48Algebraic, HP48Complex, HP48List, HP48Program, HP48String
+
+        # Algebraico con ENTER queda en pila sin evaluar; EVAL lo evalua
+        self.adapter.load_command_from_history("'2+3*4'")
+        self.adapter.press_key("r4c1_enter")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48Algebraic)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "'2+3*4'")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 14.0)
+
+        # Complejos: (1,2) ENTER (3,4) ENTER + => (4, 6)
+        self.adapter.load_command_from_history("(1,2)")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("(3,4)")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")  # +
+        self.assertEqual(self.adapter.obj_stack[0], HP48Complex(4.0, 6.0))
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(4.0000, 6.0000)")
+
+        # Cadenas: "HOLA" + " MUNDO" => "HOLA MUNDO"
+        self.adapter.load_command_from_history('"HOLA"')
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history('" MUNDO"')
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")
+        self.assertEqual(self.adapter.obj_stack[0], HP48String("HOLA MUNDO"))
+
+        # Listas: { 1 2 } + { 3 4 }
+        self.adapter.load_command_from_history("{ 1 2 }")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("{ 3 4 }")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.press_key("r8c5")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 2.0, 3.0, 4.0]))
+
+        # Programa: « 5 3 + » con ENTER queda en pila; EVAL lo ejecuta => 8.0
+        self.adapter.load_command_from_history("« 5 3 + »")
+        self.adapter.press_key("r4c1_enter")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48Program)
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 8.0)
+
+
+    def test_complex_comma_via_lshift_dot_and_keyboard(self):
+        # Via teclas HP-48: Morada+/ -> (), 1, Morada+. -> ",", 2, ENTER => (1.0000, 2.0000)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r5c5")  # / -> () con cursor en 1
+        self.adapter.press_key("r7c2")  # 1
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r8c3")  # Morada + . -> ,
+        self.adapter.press_key("r7c3")  # 2
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "(1,2)")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(1.0000, 2.0000)")
+
+        # Via teclado fisico directo: (3,4) ENTER + => (4.0000, 6.0000)
+        for ch in ("(", "3", ",", "4", ")", "ENTER", "+"):
+            self.adapter.press_key(ch)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "(4.0000, 6.0000)")
+
+
+    def test_verde_minus_inserts_quotes(self):
+        # Verde (RSHIFT) + "-" -> "" con cursor en medio (1)
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r7c5")
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], '""')
+        self.assertEqual(self.adapter.cmd_cursor, 1)
+        self.assertTrue(self.adapter.alpha)
+        self.adapter.press_key("r1c2")  # H
+        self.adapter.press_key("r2c3")  # O
+        self.adapter.press_key("r1c6")  # L
+        self.adapter.press_key("soft_A")  # A
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], '"HOLA"')
+
+
+    def test_pc_keyboard_letters_inside_quotes(self):
+        # Verde + "-" -> "" y luego letras directas del teclado PC sin activar ALPHA
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("r7c5")
+        for ch in ("H", "O", "L", "A"):
+            self.adapter.press_key(ch)
+        self.adapter.press_key("ENTER")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], '"HOLA"')
+
+
+    def test_program_delimiters_and_unclosed_algebraic(self):
+        # Morada + "-" -> <<>> y dentro 5 SPC 3 + ENTER => << 5 3 + >>, luego EVAL => 8.0
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r7c5")  # <<>>
+        for k in ("r6c3", "r8c4", "r7c4", "r8c5"):  # 5 SPC 3 +
+            self.adapter.press_key(k)
+        self.assertEqual(self.adapter.get_display_state()["cmd_line"], "«5 3 +»")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "« 5 3 + »")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 8.0)
+
+        # '2+3*4 sin comilla final + ENTER => '2+3*4', luego EVAL => 14.0
+        self.adapter.press_key("r2c1")  # '
+        for k in ("r7c3", "r8c5", "r7c4", "r6c5", "r6c2"):
+            self.adapter.press_key(k)
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "'2+3*4'")
+        self.adapter.press_key("r2c3")  # EVAL
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 14.0)
+
+
+    def test_pyedit_menu_operations_and_in_place_replace(self):
+        # Poner "{ 1 2 3 }" en nivel 1 y "99" en nivel 2
+        self.adapter.load_command_from_history("99")
+        self.adapter.press_key("r4c1_enter")
+        self.adapter.load_command_from_history("{ 1 2 3 }")
+        self.adapter.press_key("r4c1_enter")
+
+        # Morada + +/- abre EDIT menu
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c3")
+        self.assertEqual(self.adapter.active_menu, "EDIT")
+        self.assertEqual(
+            self.adapter.get_display_state()["menu_labels"],
+            ["BEG", "END", "CUT\u2190", "CUT\u2192", "CLR", "EXIT"],
+        )
+
+        # BEG -> cursor 0; SKIP-> avanza token; COPY + END + PASTE
+        self.adapter.press_key("soft_A")  # BEG
+        self.assertEqual(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("r1c6")  # NXT -> pag 2
+        self.assertEqual(
+            self.adapter.get_display_state()["menu_labels"],
+            ["COPY", "PASTE", "SKIP\u2190", "SKIP\u2192", "INS", "CANCL"],
+        )
+        self.adapter.press_key("soft_D")  # SKIP->
+        self.assertGreater(self.adapter.cmd_cursor, 0)
+        self.adapter.press_key("soft_A")  # COPY
+        self.adapter.press_key("r1c6")  # NXT -> pag 1
+
+        # CUT-> corta desde cursor hasta el final, luego CANCL restaura pila sin cambios
+        self.adapter.press_key("soft_D")  # CUT->
+        self.assertLess(len(self.adapter.cmd_line), 15)
+        self.adapter.press_key("r1c6")  # pag 2
+        self.adapter.press_key("soft_F")  # CANCL
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.active_menu, "MTH")
+        self.assertEqual(len(self.adapter.obj_stack), 2)
+
+        # Editar de nuevo, CLR + reemplazar texto y confirmar con EXIT (sin duplicar nivel 1)
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c3")  # EDIT
+        self.adapter.press_key("soft_E")  # CLR
+        self.assertEqual(self.adapter.cmd_line, "")
+        self.adapter.load_command_from_history("{ 1 2 4 }")
+        self.adapter.press_key("soft_F")  # EXIT
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.active_menu, "MTH")
+        self.assertEqual(len(self.adapter.obj_stack), 2)
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "{  1.0000  2.0000  4.0000 }")
+        self.assertEqual(self.adapter.get_display_state()["levels"][2], " 99.0000")
+
+
+    def test_equation_writer_morada_enter_stack_edit_and_eval(self):
+        from core.hp48_objects import HP48Algebraic
+        from gui.hp48_eqw_dialog import HP48EqwDialog
+
+        # Morada + ENTER apila '2+3*4' sin evaluar
+        self.adapter._on_eqw = lambda init: ("STACK", "2+3*4")
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("2+3*4"))
+
+        # Morada + ENTER sobre algebraico existente lo edita en sitio y EVAL evalua
+        seen = []
+        self.adapter._on_eqw = lambda init: (seen.append(init), ("EVAL", f"({init})+1"))[1]
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r4c1_enter")
+        self.assertEqual(seen, ["2+3*4"])
+        self.assertEqual(len(self.adapter.obj_stack), 1)
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 15.0)
+
+        # Dialogo HP48EqwDialog renderiza LaTeX real a QPixmap en vivo
+        dlg = HP48EqwDialog("(a+b)/2")
+        self.assertEqual(dlg.current_latex, r"\frac{a + b}{2}")
+        self.assertIsNotNone(dlg.latex_lbl.pixmap())
+        self.assertFalse(dlg.latex_lbl.pixmap().isNull())
+        dlg.close()
+
+
+    def test_pyedit_dialog_and_morada_down(self):
+        from core.hp48_objects import HP48Program
+        from gui.hp48_edit_dialog import HP48EditDialog
+
+        self.adapter.load_command_from_history("\u00AB 5 3 + \u00BB")
+        self.adapter.press_key("r4c1_enter")
+        seen = []
+        self.adapter._on_pyedit = lambda txt: (seen.append(txt), ("SAVE", "\u00AB 10 2 * \u00BB"))[1]
+        self.adapter.press_key("r6c1_lshift")
+        self.adapter.press_key("r2c5")  # Morada + DOWN -> _open_pyedit
+        self.assertEqual(seen, ["\u00AB 5 3 + \u00BB"])
+        self.assertEqual(self.adapter.obj_stack[0], HP48Program("10 2 *"))
+
+        dlg = HP48EditDialog("\u00AB 5 3 + \u00BB")
+        self.assertIn("Programa", dlg.kind_lbl.text())
+        self.assertIn("OK", dlg.status_lbl.text())
+        dlg.close()
+
+    def test_row2_row3_algebraic_shifts_and_clear_cmd(self):
+        # Verde + RIGHT en cmd_active mueve cursor al final sin hacer X<>Y
+        self.adapter.press_key("1")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("2")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("X")
+        self.adapter.press_key("LEFT")
+        self.assertEqual(self.adapter.cmd_cursor, 1)
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("RIGHT")
+        self.assertEqual(self.adapter.cmd_cursor, len(self.adapter.cmd_line))
+        self.assertTrue(self.adapter.cmd_active)
+
+        # Morada + DEL limpia cmd_line y stack
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("DEL")
+        self.assertFalse(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.obj_stack, [])
+
+        # Fila 3 en modo algebraico: 1/X, Morada y Verde
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("1/X")
+        self.assertIn("INV(", self.adapter.cmd_line)
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SIN")
+        self.assertIn("ASIN(", self.adapter.cmd_line)
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")
+        self.assertIn("INTG(", self.adapter.cmd_line)
+        self.adapter.press_key("ON")
+
+    def test_row3_complex_scientific_and_powers(self):
+        # (1, 2) -> X^2 = (-3, 4)
+        self.adapter.load_command_from_history("(1,2)")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SQRT")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, -3.0, places=6)
+        self.assertAlmostEqual(top.im, 4.0, places=6)
+
+        # SQRT(-3, 4) -> (1, 2)
+        self.adapter.press_key("SQRT")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, 1.0, places=6)
+        self.assertAlmostEqual(top.im, 2.0, places=6)
+
+        # (1, 2) ^ 2 -> (-3, 4)
+        self.adapter.press_key("2")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("Y^X")
+        top = self.adapter.obj_stack[0]
+        self.assertAlmostEqual(top.re, -3.0, places=6)
+        self.assertAlmostEqual(top.im, 4.0, places=6)
+
+        # SIN(1, 2) mantiene parte imaginaria no nula
+        self.adapter.press_key("SIN")
+        top = self.adapter.obj_stack[0]
+        self.assertNotAlmostEqual(top.im, 0.0, places=4)
+
+
+    def test_pc_keyboard_algebraic_fkeys_and_string_ops(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QKeyEvent
+        from PySide6.QtCore import QEvent
+
+        win = HP48GXWindow(self.adapter)
+        # Teclear 'SIN(X)' usando teclado fisico sin activar ALPHA
+        for ch in ("'", "s", "i", "n", "(", "x", ")"):
+            ev = QKeyEvent(QEvent.Type.KeyPress, 0, Qt.KeyboardModifier.NoModifier, ch)
+            win.preview.keyPressEvent(ev)
+        self.assertEqual(self.adapter.cmd_line, "'SIN(X)")
+        self.adapter.press_key("ON")
+
+        # F1 abre TRIG desde MTH y F1 ejecuta SIN(0) = 0
+        self.adapter.press_key("0")
+        self.adapter.press_key("ENTER")
+        ev_f6 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F6, Qt.KeyboardModifier.NoModifier, "")
+        win.preview.keyPressEvent(ev_f6)  # MTH -> TRIG
+        self.assertEqual(self.adapter.active_menu, "TRIG")
+        ev_f1 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F1, Qt.KeyboardModifier.NoModifier, "")
+        win.preview.keyPressEvent(ev_f1)  # SIN
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 0.0, places=6)
+
+        # Operador '+' dentro de "..." con alpha=False
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("-")
+        self.adapter.alpha = False
+        self.adapter.press_key("A")
+        self.adapter.press_key("+")
+        self.adapter.press_key("B")
+        self.adapter.press_key("ENTER")
+        self.assertEqual(self.adapter.obj_stack[0].text, "A+B")
+
+
+    def test_unbalanced_parenthesis_keeps_cmd_line_on_enter(self):
+        self.adapter.load_command_from_history("'INTG(X^2,X,0,3")
+        self.adapter.press_key("ENTER")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG(X^2,X,0,3")
+        self.assertIn("SYNTAX ERR", self.mw.display.text())
+
+        self.adapter.press_key(")")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=3)
+
+
+    def test_algebraic_func_autoclose_parens_cursor_inside(self):
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")  # inserta INTG() con cursor dentro
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        for ch in "X^2,X,0,3":
+            self.adapter.press_key(ch)
+        self.assertEqual(self.adapter.cmd_line, "'INTG(X^2,X,0,3)")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=3)
+
+
+    def test_verde_calc_from_stack_morada_var_and_chars(self):
+        # Verde + COS desde el stack abre 'INTG() con cursor adentro
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("COS")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        self.assertEqual(self.adapter.cmd_cursor, len("'INTG("))
+        self.adapter.press_key("ON")
+
+        # Verde + VAR abre menu MEM
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("VAR")
+        self.assertEqual(self.adapter.active_menu, "MEM")
+
+        # Verde + PRG invoca _on_chars e inserta el simbolo elegido
+        self.adapter._on_chars = lambda: "∠"
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("PRG")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "∠")
+
+
+    def test_algebraic_pi_via_morada_spc_and_eval(self):
+        self.adapter.press_key("TICK")
+        self.adapter.press_key("LSHIFT")
+        self.adapter.press_key("SPC")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'π")
+        self.adapter.press_key("ENTER")
+        self.assertFalse(self.adapter.cmd_active)
+        self.adapter.press_key("EVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], math.pi, places=6)
+
+
+    def test_stack_menu_hp48_operations(self):
+        # Apilar 10, 20, 30 -> nivel 1=30, 2=20, 3=10
+        for n in ("10", "20", "30"):
+            self.adapter.load_command_from_history(n)
+            self.adapter.press_key("ENTER")
+
+        # OVER -> [20, 30, 20, 10]
+        self.adapter._run_cmd("OVER")
+        self.assertEqual(self.adapter.obj_stack[:4], [20.0, 30.0, 20.0, 10.0])
+
+        # DROP -> [30, 20, 10]; ROT -> [10, 30, 20]
+        self.adapter._run_cmd("DROP")
+        self.adapter._run_cmd("ROT")
+        self.assertEqual(self.adapter.obj_stack[:3], [10.0, 30.0, 20.0])
+
+        # PICK 3 -> copia nivel 3 (20) al nivel 1 -> [20, 10, 30, 20]
+        self.adapter.load_command_from_history("3")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("PICK")
+        self.assertEqual(self.adapter.obj_stack[:4], [20.0, 10.0, 30.0, 20.0])
+
+        # DEPTH -> [4, 20, 10, 30, 20]
+        self.adapter._run_cmd("DEPTH")
+        self.assertEqual(self.adapter.obj_stack[0], 4.0)
+
+        # DROP2 -> [10, 30, 20]
+        self.adapter._run_cmd("DROP2")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 20.0])
+
+        # DUP2 -> [10, 30, 10, 30, 20]
+        self.adapter._run_cmd("DUP2")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 10.0, 30.0, 20.0])
+
+        # 2 DUPN -> duplica los 2 superiores -> [10, 30, 10, 30, 10, 30, 20]
+        self.adapter.load_command_from_history("2")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("DUPN")
+        self.assertEqual(self.adapter.obj_stack[:4], [10.0, 30.0, 10.0, 30.0])
+
+        # 4 DROPN -> elimina los 4 superiores -> [10, 30, 20]
+        self.adapter.load_command_from_history("4")
+        self.adapter.press_key("ENTER")
+        self.adapter._run_cmd("DROPN")
+        self.assertEqual(self.adapter.obj_stack, [10.0, 30.0, 20.0])
+
+
+    def test_hp48gx_full_menus_and_submenus(self):
+        # Verde + 1..9 abren los 9 menus estandar HP-48GX
+        expected_verde = {
+            "1": "I/O", "2": "LIBRARY", "3": "EQ LIB",
+            "4": "TIME", "5": "STAT", "6": "UNITS",
+            "7": "SOLVE", "8": "PLOT", "9": "SYMBOLIC",
+        }
+        for k, mname in expected_verde.items():
+            self.adapter.press_key("RSHIFT")
+            self.adapter.press_key(k)
+            self.assertEqual(self.adapter.active_menu, mname)
+
+        # MTH tiene submenus originales HP-48GX navegables
+        self.adapter.press_key("MTH")
+        self.assertEqual(self.adapter.get_display_state()["menu_labels"], ["VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG"])
+        self.adapter.press_key("soft_D")  # HYPR
+        self.assertEqual(self.adapter.active_menu, "HYPR")
+        self.assertIn("SINH", self.adapter.get_display_state()["menu_labels"])
+        self.adapter.press_key("MTH")
+        self.assertEqual(self.adapter.active_menu, "MTH")
+
+        # SYMBOLIC -> INTG abre 'INTG()
+        self.adapter.press_key("RSHIFT")
+        self.adapter.press_key("9")
+        self.adapter.press_key("soft_C")
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.cmd_line, "'INTG()")
+        self.adapter.press_key("ON")
+
+
+    def test_triangle_dialog_and_pymath_pending_bridge(self):
+        from gui.hp48_triang_dialog import HP48TriangleDialog
+        dlg = HP48TriangleDialog(angle_mode="DEG")
+        dlg.inputs["a"].setText("3")
+        dlg.inputs["b"].setText("4")
+        dlg.inputs["c"].setText("5")
+        dlg._on_solve()
+        self.assertAlmostEqual(float(dlg.inputs["C"].text()), 90.0, places=4)
+        self.assertIn("Area=6", dlg.status_lbl.text())
+        dlg._on_accept()
+        self.assertEqual(len(dlg.result_values), 7)
+        self.assertAlmostEqual(dlg.result_values[0], 3.0, places=4)
+        self.assertAlmostEqual(dlg.result_values[1], 90.0, places=4)
+        self.assertAlmostEqual(dlg.result_values[6], 6.0, places=4)
+
+        # TRIANG con callback apila lista {S1 A1 S2 A2 S3 A3 AREA}
+        self.adapter._on_triang = lambda: [3.0, 90.0, 4.0, 36.87, 5.0, 53.13, 6.0]
+        self.adapter._run_cmd("TRIANG")
+        self.assertEqual(len(self.adapter.obj_stack), 1)
+
+        # PyMATH pending (SSS) recibe digitos y ENTER desde HP48Adapter
+        self.adapter._run_cmd("SSS")
+        pymath = self.mw.pymodules.get("PyMATH")
+        self.assertTrue(pymath.is_pending())
+        self.assertEqual(self.adapter.get_display_state()["levels"][3], "S1?")
+        for seq in ("3", "ENTER", "4", "ENTER", "5", "ENTER"):
+            self.adapter.press_key(seq)
+        self.assertEqual(pymath._pending, "OUTPUT")
+        for _ in range(10):
+            if not pymath.is_pending():
+                break
+            self.adapter.press_key("ENTER")
+        self.assertFalse(pymath.is_pending())
+        from core.hp48_objects import HP48List
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48List)
+        self.assertEqual(len(self.adapter.obj_stack[0].items), 7)
+        self.assertAlmostEqual(self.adapter.obj_stack[0].items[-1], 6.0, places=4)
+
+
+    def test_pymath_sss_stacks_hp48list_and_renders(self):
+        from core.hp48_objects import HP48List
+        ad = HP48Adapter(self.mw)
+        ad._run_cmd("SSS")
+        self.assertEqual(ad.get_display_state()["levels"][3], "S1?")
+        for k in ("3", "ENTER", "4", "ENTER", "5", "ENTER"):
+            ad.press_key(k)
+        pymath = self.mw.pymodules.get("PyMATH")
+        for _ in range(10):
+            if not (pymath and pymath.is_pending()):
+                break
+            ad.press_key("ENTER")
+        self.assertEqual(len(ad.obj_stack), 1)
+        self.assertIsInstance(ad.obj_stack[0], HP48List)
+        self.assertEqual(len(ad.obj_stack[0].items), 7)
+        lvl1 = ad.get_display_state()["levels"][3]
+        self.assertTrue(lvl1.startswith("{ "))
+        self.assertTrue(lvl1.endswith(" }"))
+        win = HP48GXWindow(ad)
+        win.resize(296, 598)
+        pix = win.grab()
+        self.assertFalse(pix.isNull())
 
 
 if __name__ == "__main__":

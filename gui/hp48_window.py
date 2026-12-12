@@ -6,7 +6,7 @@ Archivo: gui/hp48_window.py
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QColor,
-    QFont,
+    QFont, QFontMetrics,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -21,8 +21,8 @@ class HP48GXPreview(QWidget):
     DESIGN_WIDTH = 296
     DESIGN_HEIGHT = 598
 
-    LCD_Y = 42
-    LCD_HEIGHT = 128
+    LCD_Y = 36
+    LCD_HEIGHT = 134
     LCD_GLASS_MARGIN = 4
 
     SOFT_KEY_Y = 182
@@ -235,26 +235,13 @@ class HP48GXPreview(QWidget):
                            "#3A3F3D", "#222524", 2)
 
     def _draw_branding(self, painter):
-        self._rounded_rect(painter, 20, 12, 22, 18, "#D8DCD6", "#B9BEB8", 2)
-        self._text(painter, "hp", 20, 12, 22, 18, 11, "#4E5452", True, italic=True)
+        self._rounded_rect(painter, 20, 10, 22, 18, "#D8DCD6", "#B9BEB8", 2)
+        self._text(painter, "hp", 20, 10, 22, 18, 11, "#4E5452", True, italic=True)
 
-        self._text(painter, "HEWLETT", 46, 12, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
-        self._text(painter, "PACKARD", 46, 22, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
-        self._text(painter, "48GX", 100, 12, 42, 18, 12, "#E4E8E2", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "HEWLETT", 46, 10, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "PACKARD", 46, 20, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "48GX", 100, 10, 42, 18, 12, "#E4E8E2", True, Qt.AlignmentFlag.AlignLeft)
 
-        badge = QPolygonF([
-            QPointF(232, 12), QPointF(276, 12), QPointF(272, 28), QPointF(228, 28),
-        ])
-        painter.setPen(QPen(QColor("#8E948F"), 1))
-        painter.setBrush(QColor("#DDE1DB"))
-        painter.drawPolygon(badge)
-        painter.setPen(QPen(QColor("#39D8D2"), 2))
-        painter.setBrush(QColor("#39D8D2"))
-        painter.drawPolygon(QPolygonF([
-            QPointF(280, 10), QPointF(286, 10), QPointF(282, 30), QPointF(276, 30),
-        ]))
-        self._text(painter, "128K RAM", 226, 30, 60, 10, 7, "#E4E8E2", True,
-                  Qt.AlignmentFlag.AlignRight, italic=True)
 
     def _draw_display(self, painter):
         self._rounded_rect(painter, 18, self.LCD_Y, 256, self.LCD_HEIGHT,
@@ -288,40 +275,63 @@ class HP48GXPreview(QWidget):
 
         self._draw_annunciators(painter, gx, gy)
 
-        self._text(painter, header, gx + 4, gy + 15, gw - 8, 12, 7, dk, True,
+        self._text(painter, header, gx + 4, gy + 13, gw - 8, 12, 7, dk, True,
                   Qt.AlignmentFlag.AlignLeft)
         painter.setPen(QPen(QColor(dk), 1))
-        painter.drawLine(QPointF(gx + 3, gy + 30), QPointF(gx + gw - 3, gy + 30))
+        painter.drawLine(QPointF(gx + 3, gy + 26), QPointF(gx + gw - 3, gy + 26))
 
         stack_family = "Lucida Console"
+        stack_font = QFont(stack_family, 9)
+        stack_font.setBold(True)
+        stack_fm = QFontMetrics(stack_font)
+        stack_max_w = int(gw - 28)
+        def _elide_stack(txt):
+            if stack_fm.horizontalAdvance(txt) > stack_max_w:
+                return stack_fm.elidedText(txt, Qt.TextElideMode.ElideRight, stack_max_w)
+            return txt
+        cmd_max_w = int(gw - 10)
+        def _scroll_cmd(line, cursor):
+            disp = line[:cursor] + "_" + line[cursor:]
+            if stack_fm.horizontalAdvance(disp) <= cmd_max_w:
+                return disp
+            start = 0
+            end = len(disp)
+            cpos = cursor
+            while start < cpos and stack_fm.horizontalAdvance(("..." if start > 0 else "") + disp[start:cpos + 1]) > cmd_max_w:
+                start += 1
+            while end > cpos + 1 and stack_fm.horizontalAdvance(("..." if start > 0 else "") + disp[start:end] + ("..." if end < len(disp) else "")) > cmd_max_w:
+                end -= 1
+            prefix = "..." if start > 0 else ""
+            suffix = "..." if end < len(disp) else ""
+            return prefix + disp[start:end] + suffix
         cmd_active = bool(state.get("cmd_active", False)) if self.adapter is not None and hasattr(self.adapter, "get_display_state") else False
         if cmd_active:
             cmd_line = state.get("cmd_line", "")
             cmd_cursor = max(0, min(len(cmd_line), state.get("cmd_cursor", len(cmd_line))))
             for i, (lvl, lvl_idx) in enumerate([("3", 1), ("2", 2), ("1", 3)]):
-                y_row = gy + 33 + i * 14
+                y_row = gy + 30 + i * 19
                 self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[lvl_idx] if lvl_idx < len(levels) else ""
                 if val:
-                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
-                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
-            y_cmd = gy + 33 + 3 * 14
-            cmd_disp = cmd_line[:cmd_cursor] + "_" + cmd_line[cmd_cursor:]
+                    self._text(painter, _elide_stack(val), gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
+            y_cmd = gy + 30 + 3 * 19
+            cmd_disp = _scroll_cmd(cmd_line, cmd_cursor)
             self._text(painter, cmd_disp, gx + 4, y_cmd, gw - 10, 13,
-                      9, dk, True, Qt.AlignmentFlag.AlignLeft, family=stack_family)
+                      9, dk, True, Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextSingleLine, family=stack_family)
         else:
             for i, lvl in enumerate(["4", "3", "2", "1"]):
-                y_row = gy + 33 + i * 14
+                y_row = gy + 30 + i * 19
                 self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[i] if i < len(levels) else ""
                 if val:
-                    self._text(painter, val, gx + 22, y_row, gw - 28, 13,
-                              9, dk, True, Qt.AlignmentFlag.AlignRight, family=stack_family)
+                    self._text(painter, _elide_stack(val), gx + 22, y_row, gw - 28, 13,
+                              9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
 
         mw = (gw - 11) / 6
-        my = gy + gh - 16
+        my = gy + gh - 15
         for i, label in enumerate((menu + [""] * 6)[:6]):
             mx = gx + 3 + i * (mw + 1.0)
             painter.setBrush(QColor(dk))
@@ -478,7 +488,7 @@ class HP48GXPreview(QWidget):
             (cn[0], wn, [("I/O", T)]),
             (cn[1], wn, [("LIBRARY", T)]),
             (cn[2], wn, [("EQ LIB", T)]),
-            (cn[3], wn, [("\u00AB \u00BB", P), (" \u23AE", T)]),
+            (cn[3], wn, [("\u00AB \u00BB", P), ('" "', T)]),
         ])
         rows.append([
             (self.LEFT_COL_X, self.LEFT_COL_W, [("CONT", P), ("OFF", T)]),
@@ -680,11 +690,18 @@ class HP48GXPreview(QWidget):
             return
         key_text = event.text()
         k = event.key()
-        if key_text and key_text in "0123456789.+-*/'^()=":
+        if key_text and key_text in "0123456789.+-*/'^()=,{}[]\"_#:\u00AB\u00BB":
             self.adapter.press_key("TICK" if key_text == "'" else key_text)
             self.update()
-        elif key_text and key_text.isalpha() and getattr(self.adapter, "alpha", False):
+        elif key_text and key_text.isalpha() and (
+            getattr(self.adapter, "alpha", False)
+            or getattr(self.adapter, "cmd_active", False)
+        ):
             self.adapter.press_key(key_text.upper())
+            self.update()
+        elif Qt.Key.Key_F1 <= k <= Qt.Key.Key_F6:
+            idx = k - Qt.Key.Key_F1
+            self.adapter.press_key(f"soft_{chr(65 + idx)}")
             self.update()
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.adapter.press_key("ENTER")
@@ -729,6 +746,10 @@ class HP48GXWindow(QMainWindow):
         self._build_menu_bar()
         if self.adapter is not None:
             self.adapter._on_cmd_picker = self._open_cmd_picker
+            self.adapter._on_eqw = self._open_eqw_dialog
+            self.adapter._on_pyedit = self._open_edit_dialog
+            self.adapter._on_chars = self._open_chars_dialog
+            self.adapter._on_triang = self._open_triang_dialog
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -746,6 +767,60 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_triang_dialog(self):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_triang_dialog import HP48TriangleDialog
+        mode = getattr(self.adapter.mw, "angle_mode", "DEG") if self.adapter else "DEG"
+        dlg = HP48TriangleDialog(angle_mode=mode, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_values:
+            return dlg.result_values
+        return None
+
+    def _open_chars_dialog(self):
+        from PySide6.QtWidgets import QDialog, QVBoxLayout, QGridLayout, QPushButton
+        dlg = QDialog(self)
+        dlg.setWindowTitle("CHARS - Caracteres HP-48GX")
+        lay = QVBoxLayout(dlg)
+        grid = QGridLayout()
+        symbols = [
+            "π", "∠", "√", "∫", "∂", "Σ",
+            "Π", "→", "≤", "≥", "≠", "∞",
+            "°", "«", "»", "α", "β", "θ",
+            "Δ", "Ω", "^2", "EXP(", "LN(", "LOG(",
+        ]
+        chosen = {"val": None}
+        for idx, sym in enumerate(symbols):
+            btn = QPushButton(sym, dlg)
+            btn.setMinimumWidth(42)
+            def _pick(checked=False, s=sym):
+                chosen["val"] = s
+                dlg.accept()
+            btn.clicked.connect(_pick)
+            grid.addWidget(btn, idx // 6, idx % 6)
+        lay.addLayout(grid)
+        btn_cancel = QPushButton("Cancelar", dlg)
+        btn_cancel.clicked.connect(dlg.reject)
+        lay.addWidget(btn_cancel)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return chosen["val"]
+        return None
+
+    def _open_edit_dialog(self, initial_text: str = ""):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_edit_dialog import HP48EditDialog
+        dlg = HP48EditDialog(initial_text=initial_text, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return (dlg.result_mode, dlg.result_text)
+        return None
+
+    def _open_eqw_dialog(self, initial_expr: str = ""):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_eqw_dialog import HP48EqwDialog
+        dlg = HP48EqwDialog(initial_expr=initial_expr, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_expr:
+            return (dlg.result_mode, dlg.result_expr)
+        return None
 
     def _open_cmd_picker(self, items):
         from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton

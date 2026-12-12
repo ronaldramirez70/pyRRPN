@@ -1,8 +1,21 @@
 """Adaptador entre HP48GXWindow y MainWindow/PyMATH."""
 
 import ast
+import cmath
 import math
 import re
+
+from core.hp48_objects import (
+    HP48Algebraic,
+    HP48Array,
+    HP48Complex,
+    HP48List,
+    HP48Program,
+    HP48String,
+    _split_top_level,
+    format_hp48_object,
+    parse_hp48_object,
+)
 
 from core.matrix_menu import get_matrix_menu_commands
 from gui.xeq_registry import build_xeq_registry
@@ -99,6 +112,7 @@ class HP48Adapter:
         self.stack_depth = 1
         self.has_x = False
         self.extra_stack = []
+        self.obj_stack = []
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
@@ -107,41 +121,91 @@ class HP48Adapter:
         self.history_idx = -1
         self._undo_stack = []
         self._on_cmd_picker = None
+        self._on_eqw = None
+        self._on_pyedit = None
+        self._on_chars = None
+        self._on_triang = None
+        self._pending_output_vals = None
+        self.edit_clipboard = ""
+        self.insert_mode = True
+        self._pre_edit_menu = "MTH"
+        self._pre_edit_page = 0
+        self._edit_from_stack = False
         self._menus = {
             "MTH": [
-                "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X",
-                "LN", "EXP", "LOG", "10^X", "MAGZ", "MTRW",
+                "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
+            ],
+            "VECTR": [
+                "P-R", "R-P", "TRIANG", "ASA", "SAS", "SSS",
+                "SAA", "SSA", "", "", "", "",
+            ],
+            "CMPLX": [
+                "COMPLEX", "MAGZ", "SINZ", "COSZ", "TANZ", "LNZ",
+                "LOGZ", "EZ", "AZ", "ZN", "Z1/N", "CINV",
+            ],
+            "HYPR": [
+                "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH",
+            ],
+            "REAL": [
+                "ABS", "INT", "FRC", "RND", "MOD", "SIGN",
+                "%", "%CH", "FACT", "PI", "SQRT", "1/X",
+            ],
+            "TRIG": [
+                "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
             ],
             "MODES": [
                 "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
                 "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
             ],
             "MEM": [
-                "STO", "RCL", "X<>", "VIEW", "CLRG", "CLX",
+                "STO", "RCL", "VIEW", "MSTO", "MRCL", "CLEAR",
+                "MLIST", "MVIEW", "MDEL", "CMLIST", "CMVIEW", "CMDEL",
             ],
             "CST": [
-                "CMPLX", "MTRW", "MAGZ", "PI", "X<>Y", "CONF",
+                "CMPLX", "MTRW", "EQW", "MAGZ", "PI", "SWAP",
             ],
             "PRG": [
-                "CAT", "CONF", "MTRW", "MMENU", "XEQ", "CMPLX",
+                "STACK", "EDIT", "EVAL", "DUP", "SWAP", "DROP",
+                "OVER", "ROT", "CLEAR", "BEEP", "TONE", "VIEW",
+            ],
+            "I/O": [
+                "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "BEEP",
+            ],
+            "EQ LIB": [
+                "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
+                "SAA", "POLY", "ROOTS", "SIMEQ", "MSOLVE", "MVIEW",
             ],
             "STAT": [
-                "\u03A3+", "\u03A3-", "CL\u03A3", "MEAN", "SDEV", "MEAN Y",
+                "Σ+", "Σ-", "CLΣ", "MEAN", "SDEV", "MEAN Y",
+                "MEAN X", "SDEV X", "SDEV Y", "LR", "ΣREG", "STAT",
             ],
             "TIME": [
                 "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
             ],
             "SOLVE": [
-                "SIMEQ", "MSOLVE", "MDET", "MINV", "MTRW", "MVIEW",
+                "SIMEQ", "MSOLVE", "POLY", "ROOTS", "SOLVE", "PVT",
+                "MDET", "MINV", "MTRW", "MVIEW", "INTEGRAL", "DERIVADA",
+            ],
+            "PLOT": [
+                "EQW", "VIEW", "MVIEW", "CVIEW", "MLIST", "CMLIST",
+            ],
+            "SYMBOLIC": [
+                "EQW", "DERIV", "INTG", "SUM", "PROD", "EVAL",
             ],
             "LIBRARY": [
-                "CAT", "CONF", "MTRW", "MMENU", "CMPLX", "XEQ",
+                "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
             ],
             "STACK": [
-                "SWAP", "DROP", "DUP", "ROLL", "ROLLD", "CLEAR",
+                "DUP", "SWAP", "DROP", "OVER", "ROT", "PICK",
+                "ROLL", "ROLLD", "DEPTH", "DUP2", "DUPN", "DROP2",
+                "DROPN", "CLEAR", "", "", "", "",
             ],
             "UNITS": [
                 "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
+            ],
+            "EDIT": [
+                "BEG", "END", "CUT←", "CUT→", "CLR", "EXIT",
+                "COPY", "PASTE", "SKIP←", "SKIP→", "INS", "CANCL",
             ],
         }
 
@@ -163,7 +227,7 @@ class HP48Adapter:
             for name in sorted(mats.keys()):
                 items.append(str(name))
         if not items:
-            return ["STO", "RCL", "CLRG", "MTRW", "MLIST", "VIEW"]
+            return ["STO", "RCL", "MTRW", "MLIST", "VIEW", "CLEAR"]
         return items
 
     def _current_menu_commands(self) -> list[str]:
@@ -189,9 +253,15 @@ class HP48Adapter:
 
     def _insert_cmd_text(self, text: str):
         self.cmd_active = True
-        self.cmd_line = (
-            self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
-        )
+        if self.insert_mode or self.cmd_cursor >= len(self.cmd_line):
+            self.cmd_line = (
+                self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[self.cmd_cursor:]
+            )
+        else:
+            end_ow = min(len(self.cmd_line), self.cmd_cursor + len(text))
+            self.cmd_line = (
+                self.cmd_line[:self.cmd_cursor] + text + self.cmd_line[end_ow:]
+            )
         self.cmd_cursor += len(text)
         self.mw.refresh()
 
@@ -227,34 +297,155 @@ class HP48Adapter:
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
+        self.history_idx = -1
         self.alpha = False
         self.entry_mode = "IMM"
+        self._edit_from_stack = False
+        if self.active_menu == "EDIT":
+            self.active_menu = self._pre_edit_menu
+            self.menu_page = self._pre_edit_page
+        self.mw.refresh()
+
+    def _sync_mw_from_obj_stack(self):
+        st = self.mw.stack
+        def _num(o):
+            return float(o) if isinstance(o, (int, float)) else 0.0
+        st.X = _num(self.obj_stack[0]) if len(self.obj_stack) > 0 else 0.0
+        st.Y = _num(self.obj_stack[1]) if len(self.obj_stack) > 1 else 0.0
+        st.Z = _num(self.obj_stack[2]) if len(self.obj_stack) > 2 else 0.0
+        st.T = _num(self.obj_stack[3]) if len(self.obj_stack) > 3 else 0.0
+        self.extra_stack = [_num(o) for o in reversed(self.obj_stack[4:])]
+        self.stack_depth = max(1, min(4, len(self.obj_stack)))
+        self.has_x = len(self.obj_stack) > 0
+
+    def _push_object(self, obj, lift: bool = True):
+        if lift or not self.obj_stack:
+            self.obj_stack.insert(0, obj)
+        else:
+            self.obj_stack[0] = obj
+        self._sync_mw_from_obj_stack()
+        self.mw.typing = False
+        self.mw.entry = ""
+        self.mw.lift_enabled = True
         self.mw.refresh()
 
     def _push_number_to_mw(self, num_str: str, lift: bool = True):
         s = num_str.strip()
         if not s:
             return
-        val = float(s)
-        st = self.mw.stack
-        if lift:
-            if self.stack_depth >= 4:
-                self.extra_stack.append(st.T)
+        self._push_object(float(s), lift=lift)
+
+    def _sync_obj_after_unary_mw(self):
+        val = float(self.mw.stack.X)
+        if self.obj_stack:
+            self.obj_stack[0] = val
+        else:
+            self.obj_stack = [val]
+        self._sync_mw_from_obj_stack()
+
+    def _sync_obj_after_binary_mw(self):
+        val = float(self.mw.stack.X)
+        if len(self.obj_stack) >= 2:
+            self.obj_stack = [val] + self.obj_stack[2:]
+        else:
+            self.obj_stack = [val]
+        self._sync_mw_from_obj_stack()
+
+    def _apply_binary_op(self, op: str):
+        if len(self.obj_stack) >= 2:
+            x = self.obj_stack[0]
+            y = self.obj_stack[1]
+            if isinstance(x, HP48Complex) or isinstance(y, HP48Complex):
+                if isinstance(x, (HP48Complex, int, float)) and isinstance(y, (HP48Complex, int, float)):
+                    cx = complex(x.re, x.im) if isinstance(x, HP48Complex) else complex(float(x), 0.0)
+                    cy = complex(y.re, y.im) if isinstance(y, HP48Complex) else complex(float(y), 0.0)
+                    if op == "+":
+                        res = cy + cx
+                    elif op == "-":
+                        res = cy - cx
+                    elif op == "*":
+                        res = cy * cx
+                    elif op == "/":
+                        res = cy / cx
+                    else:
+                        res = cy
+                    self.obj_stack = [HP48Complex(res.real, res.imag)] + self.obj_stack[2:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+            if op == "+" and isinstance(x, HP48String) and isinstance(y, HP48String):
+                self.obj_stack = [HP48String(y.text + x.text)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+            if op == "+" and isinstance(y, HP48List):
+                new_items = (y.items + x.items) if isinstance(x, HP48List) else (y.items + [x])
+                self.obj_stack = [HP48List(new_items)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        self.mw.press_key(self._OP_TECLAS[op])
+        self._sync_obj_after_binary_mw()
+
+    def _exec_tokens(self, tokens: list[str], first_lift: bool):
+        lift_next = first_lift
+        for tok in tokens:
+            obj = parse_hp48_object(tok)
+            if not isinstance(obj, str):
+                self._push_object(obj, lift=lift_next)
+                lift_next = True
+            elif tok in self._OP_TECLAS:
+                self._apply_binary_op(tok)
+                lift_next = True
             else:
-                self.stack_depth += 1
-            st.T = st.Z
-            st.Z = st.Y
-            st.Y = st.X
-        st.X = val
-        self.mw.typing = False
-        self.mw.entry = ""
-        self.mw.lift_enabled = True
+                self._run_cmd(tok.upper())
+                lift_next = True
+
+    def _eval_top(self):
+        if not self.obj_stack:
+            self.mw.refresh()
+            return
+        top = self.obj_stack[0]
+        if isinstance(top, HP48Algebraic):
+            self._save_undo()
+            try:
+                val = self._eval_expression(top.expr)
+                self.obj_stack[0] = float(val)
+                self._sync_mw_from_obj_stack()
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            self.mw.refresh()
+            return
+        if isinstance(top, HP48Program):
+            self._save_undo()
+            self.obj_stack.pop(0)
+            self._sync_mw_from_obj_stack()
+            tokens = _split_top_level(top.body)
+            if tokens:
+                self._exec_tokens(tokens, first_lift=self.has_x)
+            self.mw.refresh()
+            return
         self.mw.refresh()
 
-    def _commit_command_line(self, enter_after: bool = False) -> bool:
+    def _commit_command_line(self, enter_after: bool = False, eval_after: bool = False) -> bool:
         if not self.cmd_active:
             return False
         raw = self.cmd_line.strip()
+        if raw:
+            check_src = raw + "'" if (raw.startswith("'") and len(raw) >= 2 and not raw.endswith("'")) else raw
+            if check_src.startswith(("'", "(", "[", "{", "«")):
+                from core.hp48_edit import check_delimiters_balanced
+                ok_bal, bal_msg = check_delimiters_balanced(check_src)
+                if not ok_bal:
+                    self.mw.display.setText(f"SYNTAX ERR: {bal_msg}")
+                    return False
+                if check_src.startswith("'") and check_src.endswith("'") and len(check_src) >= 2:
+                    from core.hp48_eqw import validate_eqw_expr
+                    ok_eqw, eqw_msg = validate_eqw_expr(check_src[1:-1])
+                    if not ok_eqw:
+                        self.mw.display.setText(f"SYNTAX ERR: {eqw_msg}")
+                        return False
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
@@ -272,48 +463,179 @@ class HP48Adapter:
                 self.cmd_history.pop(0)
         self.history_idx = -1
 
-        raw = raw.strip("'").strip()
-
-        tokens = raw.split()
+        tokens = _split_top_level(raw)
         if not tokens:
             self.mw.refresh()
             return False
 
         self._save_undo()
-        was_has_x = self.has_x
-        self.has_x = True
-        if len(tokens) == 1 and _NUM_RE.match(tokens[0]):
-            self._push_number_to_mw(tokens[0], lift=was_has_x)
-            return True
+        was_has_x = False if self._edit_from_stack else self.has_x
+        self._edit_from_stack = False
+        if self.active_menu == "EDIT":
+            self.active_menu = self._pre_edit_menu
+            self.menu_page = self._pre_edit_page
 
-        # Evaluar como expresion algebraica si contiene operadores/parentesis (o comillas)
-        if any(ch in raw for ch in "+-*/^()") or (self.cmd_line.strip().startswith("'")):
-            try:
-                val = self._eval_expression(raw)
-                self._push_number_to_mw(repr(val), lift=was_has_x)
+        if raw.startswith("'") and len(raw) >= 2 and not raw.endswith("'"):
+            raw = raw + "'"
+            tokens = [raw]
+        if len(tokens) == 1:
+            obj = parse_hp48_object(raw)
+            if not isinstance(obj, str):
+                self._push_object(obj, lift=was_has_x)
+                if eval_after:
+                    self._eval_top()
                 return True
-            except Exception:
-                pass
+            if any(ch in raw for ch in "+-*/^()"):
+                try:
+                    val = self._eval_expression(raw)
+                    self._push_object(float(val), lift=was_has_x)
+                    return True
+                except Exception:
+                    pass
 
-        first_num = not was_has_x
-        for tok in tokens:
-            if _NUM_RE.match(tok):
-                self._push_number_to_mw(tok, lift=not first_num)
-                first_num = False
-            elif tok in self._OP_TECLAS:
-                self.mw.press_key(self._OP_TECLAS[tok])
-                self._on_binary_pop()
-                first_num = False
-            else:
-                self._run_cmd(tok.upper())
-                first_num = False
+        self._exec_tokens(tokens, first_lift=was_has_x)
+        if eval_after:
+            self._eval_top()
+        self.mw.refresh()
+        return True
 
+    def _run_complex_unary(self, cmd: str) -> bool:
+        if not (self.obj_stack and isinstance(self.obj_stack[0], HP48Complex)):
+            return False
+        z = complex(self.obj_stack[0].re, self.obj_stack[0].im)
+        ops = {
+            "SIN": cmath.sin,
+            "COS": cmath.cos,
+            "TAN": cmath.tan,
+            "ASIN": cmath.asin,
+            "ACOS": cmath.acos,
+            "ATAN": cmath.atan,
+            "SQRT": cmath.sqrt,
+            "X^2": lambda v: v * v,
+            "1/X": lambda v: 1.0 / v,
+            "LN": cmath.log,
+            "EXP": cmath.exp,
+            "E^X": cmath.exp,
+            "LOG": cmath.log10,
+            "10^X": lambda v: 10.0 ** v,
+        }
+        fn = ops.get(cmd)
+        if fn is None:
+            return False
+        self._save_undo()
+        try:
+            res = fn(z)
+        except Exception:
+            self.mw.display.setText("ERROR")
+            return True
+        self.obj_stack[0] = HP48Complex(float(res.real), float(res.imag))
+        self._sync_mw_from_obj_stack()
         self.mw.refresh()
         return True
 
     def _run_cmd(self, cmd: str):
-        if cmd == "SWAP":
-            self._run_cmd("X<>Y")
+        if cmd == "BEG":
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "END":
+            self.cmd_cursor = len(self.cmd_line)
+            self.mw.refresh()
+            return
+        if cmd == "CUT\u2190":
+            self.edit_clipboard = self.cmd_line[:self.cmd_cursor]
+            self.cmd_line = self.cmd_line[self.cmd_cursor:]
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "CUT\u2192":
+            self.edit_clipboard = self.cmd_line[self.cmd_cursor:]
+            self.cmd_line = self.cmd_line[:self.cmd_cursor]
+            self.mw.refresh()
+            return
+        if cmd == "CLR":
+            self.edit_clipboard = self.cmd_line
+            self.cmd_line = ""
+            self.cmd_cursor = 0
+            self.mw.refresh()
+            return
+        if cmd == "EXIT":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            else:
+                self._edit_from_stack = False
+                if self.active_menu == "EDIT":
+                    self.active_menu = self._pre_edit_menu
+                    self.menu_page = self._pre_edit_page
+                self.mw.refresh()
+            return
+        if cmd == "COPY":
+            self.edit_clipboard = self.cmd_line
+            self.mw.refresh()
+            return
+        if cmd == "PASTE":
+            if self.edit_clipboard:
+                self._insert_cmd_text(self.edit_clipboard)
+            return
+        if cmd == "SKIP\u2190":
+            pos = self.cmd_cursor
+            while pos > 0 and self.cmd_line[pos - 1].isspace():
+                pos -= 1
+            while pos > 0 and not self.cmd_line[pos - 1].isspace():
+                pos -= 1
+            self.cmd_cursor = pos
+            self.mw.refresh()
+            return
+        if cmd == "SKIP\u2192":
+            pos = self.cmd_cursor
+            n = len(self.cmd_line)
+            while pos < n and self.cmd_line[pos].isspace():
+                pos += 1
+            while pos < n and not self.cmd_line[pos].isspace():
+                pos += 1
+            self.cmd_cursor = pos
+            self.mw.refresh()
+            return
+        if cmd == "INS":
+            self.insert_mode = not self.insert_mode
+            self.mw.refresh()
+            return
+        if cmd == "CANCL":
+            self._clear_command_line()
+            return
+        if cmd == "EQW":
+            self._open_eqw()
+            return
+        if cmd == "PYEDIT":
+            self._open_pyedit()
+            return
+        if cmd == "TRIANG" and callable(self._on_triang):
+            res = self._on_triang()
+            if res:
+                self._save_undo()
+                self._push_object(HP48List(list(res)), lift=self.has_x)
+            return
+        if cmd == "EDIT":
+            self._edit_x()
+            return
+        if cmd == "EVAL":
+            self._eval_top()
+            return
+        if cmd in ("DERIV", "INTG", "SUM", "PROD"):
+            self._insert_cmd_text(f"'{cmd}()")
+            self.cmd_cursor -= 1
+            self.mw.refresh()
+            return
+        if cmd in ("VECTR", "MATR", "HYPR", "REAL", "TRIG", "STACK") or (cmd == "CMPLX" and self.active_menu == "MTH"):
+            self.active_menu = cmd
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+        if cmd in ("SWAP", "X<>Y"):
+            if len(self.obj_stack) >= 2:
+                self.obj_stack[0], self.obj_stack[1] = self.obj_stack[1], self.obj_stack[0]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
             return
         if cmd == "DROP":
             self._drop_stack()
@@ -323,8 +645,8 @@ class HP48Adapter:
             return
         if cmd == "DUP":
             self._save_undo()
-            self._push_number_to_mw(repr(float(self.mw.stack.X)), lift=True)
-            self.has_x = True
+            top = self.obj_stack[0] if self.obj_stack else 0.0
+            self._push_object(top, lift=True)
             return
         if cmd == "ROLL":
             self._roll_up()
@@ -332,14 +654,83 @@ class HP48Adapter:
         if cmd == "ROLLD":
             self._roll_down()
             return
+        if cmd == "OVER":
+            if len(self.obj_stack) >= 2:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[1]] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "ROT":
+            if len(self.obj_stack) >= 3:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[2], self.obj_stack[0], self.obj_stack[1]] + self.obj_stack[3:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DEPTH":
+            self._save_undo()
+            self.obj_stack = [float(len(self.obj_stack))] + self.obj_stack
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "DUP2":
+            if len(self.obj_stack) >= 2:
+                self._save_undo()
+                self.obj_stack = [self.obj_stack[0], self.obj_stack[1]] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DROP2":
+            if self.obj_stack:
+                self._save_undo()
+                self.obj_stack = self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("PICK", "DUPN", "DROPN"):
+            if not self.obj_stack:
+                self.mw.display.setText("ERROR")
+                return
+            try:
+                n = int(float(self.obj_stack[0]))
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            rest = self.obj_stack[1:]
+            if cmd == "PICK":
+                if n < 1 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = [rest[n - 1]] + rest
+            elif cmd == "DUPN":
+                if n < 0 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = rest[:n] + rest
+            else:  # DROPN
+                if n < 0 or n > len(rest):
+                    self.mw.display.setText("ERROR")
+                    return
+                self._save_undo()
+                self.obj_stack = rest[n:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "LASTX":
+            self._push_lastx()
+            return
+        if cmd == "PI":
+            self._push_object(math.pi, lift=self.has_x)
+            return
         if len(cmd) >= 2 and cmd.startswith("R") and cmd[1:].isdigit():
             regs = getattr(self.mw, "registers", {}) or {}
             reg_idx = int(cmd[1:])
             if reg_idx in regs or cmd in regs:
                 val = regs.get(reg_idx, regs.get(cmd, 0.0))
-                was_has_x = self.has_x
-                self.has_x = True
-                self._push_number_to_mw(repr(float(val)), lift=was_has_x)
+                self._push_object(float(val), lift=self.has_x)
                 return
         if cmd == "CMPLX":
             flags = getattr(self.mw, "flags_numeric", None)
@@ -369,34 +760,34 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
-        self.has_x = True
+        if self._run_complex_unary(cmd):
+            return
+
         pymath = self.mw.pymodules.get("PyMATH")
         if pymath and cmd in pymath.functions():
             pymath.functions()[cmd]()
-            self.mw.refresh()
+            if not (hasattr(pymath, "is_pending") and pymath.is_pending()):
+                self._sync_obj_after_unary_mw()
+                self.mw.refresh()
             return
         if cmd in self._xeq:
             self._xeq[cmd]()
+            self._sync_obj_after_unary_mw()
             self.mw.refresh()
             return
         fn = getattr(self.mw, "_execute_xeq", None)
         if callable(fn):
             fn(cmd)
+            self._sync_obj_after_unary_mw()
 
     def _on_binary_pop(self):
-        st = self.mw.stack
-        if self.extra_stack:
-            st.T = self.extra_stack.pop()
-            self.stack_depth = 4
-        else:
-            st.T = 0.0
-            self.stack_depth = max(1, self.stack_depth - 1)
+        self._sync_obj_after_binary_mw()
 
     def _save_undo(self):
         st = self.mw.stack
         snap = (
-            st.X, st.Y, st.Z, st.T,
-            list(self.extra_stack), self.stack_depth, self.has_x,
+            list(self.obj_stack),
+            getattr(st, "lastx", 0.0),
         )
         self._undo_stack.append(snap)
         if len(self._undo_stack) > 20:
@@ -405,12 +796,10 @@ class HP48Adapter:
     def _undo(self):
         if not self._undo_stack:
             return
-        x, y, z, t, extra, depth, has_x = self._undo_stack.pop()
-        st = self.mw.stack
-        st.X, st.Y, st.Z, st.T = x, y, z, t
-        self.extra_stack = extra
-        self.stack_depth = depth
-        self.has_x = has_x
+        objs, lastx = self._undo_stack.pop()
+        self.obj_stack = list(objs)
+        self.mw.stack.lastx = lastx
+        self._sync_mw_from_obj_stack()
         self.mw.typing = False
         self.mw.entry = ""
         self.mw.refresh()
@@ -432,122 +821,61 @@ class HP48Adapter:
         return r
 
     def _eval_expression(self, expr: str) -> float:
-        s = expr.strip()
-        if s.startswith("'") and s.endswith("'") and len(s) >= 2:
-            s = s[1:-1].strip()
-        s = s.replace("^", "**")
-        node = ast.parse(s, mode="eval")
-        funcs = {
-            "SIN": lambda v: math.sin(self._angle_to_rad(v)),
-            "COS": lambda v: math.cos(self._angle_to_rad(v)),
-            "TAN": lambda v: math.tan(self._angle_to_rad(v)),
-            "ASIN": lambda v: self._rad_to_angle(math.asin(v)),
-            "ACOS": lambda v: self._rad_to_angle(math.acos(v)),
-            "ATAN": lambda v: self._rad_to_angle(math.atan(v)),
-            "SQRT": math.sqrt,
-            "LN": math.log,
-            "LOG": math.log10,
-            "EXP": math.exp,
-            "ABS": abs,
-            "INT": lambda v: float(int(v)),
-            "FRC": lambda v: v - float(int(v)),
-            "INV": lambda v: 1.0 / v,
-            "FACT": lambda v: float(math.factorial(int(v))),
-        }
-        consts = {"PI": math.pi, "E": math.e}
-
-        def _ev(n):
-            if isinstance(n, ast.Expression):
-                return _ev(n.body)
-            if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
-                return float(n.value)
-            if isinstance(n, ast.Name):
-                up = n.id.upper()
-                if up in consts:
-                    return consts[up]
-                raise ValueError(f"Unknown symbol: {n.id}")
-            if isinstance(n, ast.UnaryOp):
-                v = _ev(n.operand)
-                if isinstance(n.op, ast.UAdd):
-                    return v
-                if isinstance(n.op, ast.USub):
-                    return -v
-                raise ValueError("Unsupported unary op")
-            if isinstance(n, ast.BinOp):
-                a, b = _ev(n.left), _ev(n.right)
-                if isinstance(n.op, ast.Add):
-                    return a + b
-                if isinstance(n.op, ast.Sub):
-                    return a - b
-                if isinstance(n.op, ast.Mult):
-                    return a * b
-                if isinstance(n.op, ast.Div):
-                    return a / b
-                if isinstance(n.op, ast.Pow):
-                    return a ** b
-                if isinstance(n.op, ast.Mod):
-                    return a % b
-                raise ValueError("Unsupported binary op")
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name):
-                fn = funcs.get(n.func.id.upper())
-                if fn is None or len(n.args) != 1 or n.keywords:
-                    raise ValueError(f"Unsupported call: {n.func.id}")
-                return float(fn(_ev(n.args[0])))
-            raise ValueError("Unsupported expression")
-
-        return float(_ev(node))
+        from core.hp48_eqw import eval_eqw_expr
+        mode = getattr(self.mw, "angle_mode", "DEG")
+        return eval_eqw_expr(expr, angle_mode=mode)
 
     def _x_root_y(self):
         self._save_undo()
         st = self.mw.stack
-        if st.X == 0.0:
+        if len(self.obj_stack) >= 2 and (isinstance(self.obj_stack[0], HP48Complex) or isinstance(self.obj_stack[1], HP48Complex)):
+            a = self.obj_stack[0]
+            b = self.obj_stack[1]
+            cx = complex(a.re, a.im) if isinstance(a, HP48Complex) else complex(float(a), 0.0)
+            cy = complex(b.re, b.im) if isinstance(b, HP48Complex) else complex(float(b), 0.0)
+            if cx == 0:
+                self.mw.display.setText("ERROR")
+                return
+            res = cy ** (1.0 / cx)
+            self.obj_stack = [HP48Complex(float(res.real), float(res.imag))] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
             return
-        res = st.Y ** (1.0 / st.X)
-        st.X = res
-        st.Y = st.Z
-        st.Z = st.T
-        self._on_binary_pop()
-        self.has_x = True
-        self.mw.typing = False
-        self.mw.entry = ""
+        x, y = st.X, st.Y
+        if x == 0:
+            self.mw.display.setText("ERROR")
+            return
+        res = y ** (1.0 / x)
+        st.lastx = x
+        self.obj_stack = [float(res)] + self.obj_stack[2:]
+        self._sync_mw_from_obj_stack()
         self.mw.refresh()
 
     def _rect_to_polar(self):
         self._save_undo()
         st = self.mw.stack
-        r = math.hypot(st.X, st.Y)
-        theta = self._rad_to_angle(math.atan2(st.Y, st.X))
-        st.X = r
-        st.Y = theta
-        self.has_x = True
+        x, y = st.X, st.Y
+        r = math.hypot(x, y)
+        theta = self._rad_to_angle(math.atan2(y, x))
+        self.obj_stack = [float(r), float(theta)] + self.obj_stack[2:]
+        self._sync_mw_from_obj_stack()
         self.mw.refresh()
 
     def _arg_polar(self):
         self._save_undo()
         st = self.mw.stack
-        theta = self._rad_to_angle(math.atan2(st.Y, st.X))
-        st.X = theta
-        st.Y = st.Z
-        st.Z = st.T
-        self._on_binary_pop()
-        self.has_x = True
+        x, y = st.X, st.Y
+        theta = self._rad_to_angle(math.atan2(y, x))
+        self.obj_stack = [float(theta)] + self.obj_stack[2:]
+        self._sync_mw_from_obj_stack()
         self.mw.refresh()
 
-    def _stack_list(self) -> list[float]:
-        st = self.mw.stack
-        vals = [st.X, st.Y, st.Z, st.T][:self.stack_depth]
-        if self.extra_stack:
-            vals.extend(reversed(self.extra_stack))
-        return vals
+    def _stack_list(self) -> list:
+        return list(self.obj_stack)
 
-    def _apply_stack_list(self, vals: list[float]):
-        st = self.mw.stack
-        st.X = vals[0] if len(vals) > 0 else 0.0
-        st.Y = vals[1] if len(vals) > 1 else 0.0
-        st.Z = vals[2] if len(vals) > 2 else 0.0
-        st.T = vals[3] if len(vals) > 3 else 0.0
-        self.extra_stack = list(reversed(vals[4:]))
-        self.stack_depth = max(1, min(4, len(vals)))
+    def _apply_stack_list(self, vals: list):
+        self.obj_stack = list(vals)
+        self._sync_mw_from_obj_stack()
         self.mw.typing = False
         self.mw.entry = ""
         self.mw.refresh()
@@ -564,12 +892,85 @@ class HP48Adapter:
             return
         self._apply_stack_list(vals[-1:] + vals[:-1])
 
-    def _edit_x(self):
-        x = self.mw.stack.X
-        if isinstance(x, float) and x.is_integer():
-            text = str(int(x))
+    def _open_pyedit(self):
+        replace_top = bool(self.obj_stack and not self.cmd_active)
+        if self.cmd_active:
+            initial = self.cmd_line
+            replace_top = self._edit_from_stack
+        elif self.obj_stack:
+            x = self.obj_stack[0]
+            if isinstance(x, (int, float)):
+                fx = float(x)
+                initial = str(int(fx)) if fx.is_integer() else f"{fx:g}"
+            else:
+                initial = format_hp48_object(x, self.mw.format_number).strip()
         else:
-            text = f"{x:g}"
+            initial = ""
+
+        if callable(self._on_pyedit):
+            res = self._on_pyedit(initial)
+            if not res:
+                return
+            mode, txt = res
+            self._clear_command_line()
+            if not txt.strip():
+                return
+            self._edit_from_stack = replace_top
+            self.cmd_line = txt.strip()
+            self.cmd_cursor = len(self.cmd_line)
+            self.cmd_active = True
+            self._commit_command_line(enter_after=False, eval_after=(mode == "EVAL"))
+            return
+        self._edit_x()
+
+    def _open_eqw(self):
+        replace_top = bool(self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic))
+        initial = self.obj_stack[0].expr if replace_top else ""
+        if callable(self._on_eqw):
+            res = self._on_eqw(initial)
+            if not res:
+                return
+            mode, expr = res
+            clean = expr.strip()
+            if clean.startswith("'") and clean.endswith("'") and len(clean) >= 2:
+                clean = clean[1:-1].strip()
+            if not clean:
+                return
+            self._save_undo()
+            lift = not replace_top
+            if mode == "EVAL":
+                try:
+                    val = self._eval_expression(clean)
+                    self._push_object(float(val), lift=lift)
+                except Exception:
+                    self._push_object(HP48Algebraic(clean), lift=lift)
+            else:
+                self._push_object(HP48Algebraic(clean), lift=lift)
+            return
+        if replace_top:
+            self._edit_x()
+        else:
+            self.cmd_line = "'"
+            self.cmd_cursor = 1
+            self.cmd_active = True
+            self.mw.refresh()
+
+    def _edit_x(self):
+        if not self.obj_stack:
+            text = ""
+        else:
+            x = self.obj_stack[0]
+            if isinstance(x, (int, float)):
+                fx = float(x)
+                text = str(int(fx)) if fx.is_integer() else f"{fx:g}"
+            else:
+                text = format_hp48_object(x, self.mw.format_number).strip()
+        self._edit_from_stack = bool(self.obj_stack)
+        if self.active_menu != "EDIT":
+            self._pre_edit_menu = self.active_menu
+            self._pre_edit_page = self.menu_page
+        self.active_menu = "EDIT"
+        self.menu_page = 0
         self.cmd_line = text
         self.cmd_cursor = len(text)
         self.cmd_active = True
@@ -598,47 +999,36 @@ class HP48Adapter:
 
     def _push_lastx(self):
         lx = getattr(self.mw.stack, "lastx", 0.0)
-        was_has_x = self.has_x
-        self.has_x = True
-        self._push_number_to_mw(repr(lx), lift=was_has_x)
+        self._push_object(float(lx), lift=self.has_x)
 
     def _drop_stack(self):
-        st = self.mw.stack
-        st.X = st.Y
-        st.Y = st.Z
-        st.Z = st.T
-        if self.extra_stack:
-            st.T = self.extra_stack.pop()
-            self.stack_depth = 4
-        else:
-            st.T = 0.0
-            self.stack_depth = max(1, self.stack_depth - 1)
+        if self.obj_stack:
+            self.obj_stack.pop(0)
+        self._sync_mw_from_obj_stack()
         self.mw.typing = False
         self.mw.entry = ""
-        if self.stack_depth <= 1 and st.X == 0.0:
-            self.has_x = False
         self.mw.refresh()
 
     def _clear_stack(self):
-        st = self.mw.stack
-        st.X = 0.0
-        st.Y = 0.0
-        st.Z = 0.0
-        st.T = 0.0
+        self.obj_stack.clear()
+        self._sync_mw_from_obj_stack()
         self.mw.typing = False
         self.mw.entry = ""
-        self.stack_depth = 1
-        self.has_x = False
-        self.extra_stack.clear()
         self._clear_command_line()
 
     def _log_stack(self):
         if getattr(self.mw, "_on_ui_change", None) is None:
             return
-        st = self.mw.stack
+        fmt = self.mw.format_number
+        def _s(idx):
+            if idx >= len(self.obj_stack):
+                return "0.0"
+            obj = self.obj_stack[idx]
+            return str(obj) if isinstance(obj, (int, float)) else format_hp48_object(obj, fmt)
         cmd = f" | CMD='{self.cmd_line}'" if self.cmd_active else ""
-        extra = f" (+{len(self.extra_stack)} arriba)" if self.extra_stack else ""
-        print(f"STACK: T(4)={st.T} | Z(3)={st.Z} | Y(2)={st.Y} | X(1)={st.X}{extra}{cmd}")
+        extra_n = max(0, len(self.obj_stack) - 4)
+        extra = f" (+{extra_n} arriba)" if extra_n else ""
+        print(f"STACK: T(4)={_s(3)} | Z(3)={_s(2)} | Y(2)={_s(1)} | X(1)={_s(0)}{extra}{cmd}")
 
     def press_key(self, key: str):
         self._press_key_impl(key)
@@ -646,7 +1036,8 @@ class HP48Adapter:
 
     def _press_key_impl(self, key: str):
         if key.startswith("soft_") and len(key) == 6:
-            if self.alpha and not self.lshift and not self.rshift:
+            in_str = self.cmd_active and self.cmd_line.lstrip().startswith('"')
+            if (self.alpha or in_str) and not self.lshift and not self.rshift:
                 self._insert_cmd_text(self.ALPHA_CHAR_MAP[key])
                 return
             idx = ord(key[-1]) - 65
@@ -657,11 +1048,6 @@ class HP48Adapter:
                 return
             if self.cmd_active and self.active_menu != "EDIT":
                 self._commit_command_line(enter_after=False)
-            self.press_softkey(idx)
-            return
-            if self.cmd_active:
-                self._commit_command_line(enter_after=False)
-            idx = ord(key[-1]) - 65
             self.press_softkey(idx)
             return
 
@@ -699,8 +1085,12 @@ class HP48Adapter:
 
         # Si hay una operacion pending (ej. STO 01, RCL 01, FIX 04), enviar directo a MainWindow
         if getattr(self.mw, "pending", None) is not None:
+            prev_pending = self.mw.pending
             if key in self._DIGIT_TECLAS:
+                was_has_x = self.has_x
                 self.mw.press_key(self._DIGIT_TECLAS[key])
+                if prev_pending == "RCL" and getattr(self.mw, "pending", None) is None:
+                    self._push_object(float(self.mw.stack.X), lift=was_has_x)
                 return
             if key == "<-":
                 self.mw.press_key("tecla44")
@@ -712,12 +1102,50 @@ class HP48Adapter:
                 self.mw.refresh()
                 return
 
-        # Modo ALPHA activo: letras A-Z hacia la linea de comandos
-        if self.alpha and not used_l and not used_r:
-            if raw_key in self.ALPHA_CHAR_MAP:
+        # Si PyMATH tiene una operacion interactiva pendiente (ej. SIMEQ, POLY, ROOTS, SSS)
+        pymath = self.mw.pymodules.get("PyMATH")
+        if pymath and hasattr(pymath, "is_pending") and pymath.is_pending():
+            out_st = getattr(pymath, "output_state", None)
+            if isinstance(out_st, dict) and out_st.get("values"):
+                self._pending_output_vals = [float(v) for v in out_st["values"]]
+            if key in self._DIGIT_TECLAS:
+                self.mw.press_key(self._DIGIT_TECLAS[key])
+            elif key in ("+/-", "CHS"):
+                self.mw.press_key("tecla42")
+            elif key == "<-":
+                self.mw.press_key("tecla44")
+            elif key == "ENTER":
+                self.mw.press_key("tecla41")
+            elif key in ("DOWN", "EVAL", "SPC"):
+                self.mw.press_key("tecla84")
+            elif key == "ON":
+                self._pending_output_vals = None
+                self.mw.press_key("teclaon")
+                if pymath.is_pending():
+                    pymath._pending = None
+                    if hasattr(pymath, "output_state"):
+                        pymath.output_state = None
+                    self.mw.refresh()
+            out_after = getattr(pymath, "output_state", None)
+            if isinstance(out_after, dict) and out_after.get("values"):
+                self._pending_output_vals = [float(v) for v in out_after["values"]]
+            if not pymath.is_pending():
+                if self._pending_output_vals:
+                    vals = self._pending_output_vals
+                    self._pending_output_vals = None
+                    self._save_undo()
+                    self._push_object(HP48List(vals), lift=self.has_x)
+                else:
+                    self._sync_obj_after_unary_mw()
+            return
+
+        # Modo ALPHA o teclado fisico en cmd_active: letras A-Z hacia la linea de comandos
+        if not used_l and not used_r:
+            in_str = self.cmd_active and self.cmd_line.lstrip().startswith('"')
+            if (self.alpha or in_str) and raw_key in self.ALPHA_CHAR_MAP:
                 self._insert_cmd_text(self.ALPHA_CHAR_MAP[raw_key])
                 return
-            if len(raw_key) == 1 and raw_key.isalpha():
+            if (self.alpha or self.cmd_active) and len(raw_key) == 1 and raw_key.isalpha():
                 self._insert_cmd_text(raw_key.upper())
                 return
 
@@ -740,7 +1168,7 @@ class HP48Adapter:
             return
 
         if self.cmd_active:
-            if key in "0123456789.":
+            if not used_l and not used_r and key in "0123456789.":
                 self._insert_cmd_text(key)
                 return
             if key == "EEX":
@@ -758,15 +1186,18 @@ class HP48Adapter:
             if key == "TICK":
                 self._insert_cmd_text("'")
                 return
-            if key in ("^", "(", ")", "="):
+            if key in ("(", "{", "[", '"', "\u00AB"):
+                self._insert_cmd_text(key)
+                return
+            if not used_l and not used_r and key in ("^", "(", ")", "=", ",", '"', "{", "}", "[", "]", "\u00AB", "\u00BB", "#", "_", ":"):
                 self._insert_cmd_text(key)
                 return
             if key == "LEFT":
                 self.cmd_cursor = 0 if (used_l or used_r) else max(0, self.cmd_cursor - 1)
                 self.mw.refresh()
                 return
-            if key == "RIGHT" and not used_r:
-                self.cmd_cursor = len(self.cmd_line) if used_l else min(len(self.cmd_line), self.cmd_cursor + 1)
+            if key == "RIGHT":
+                self.cmd_cursor = len(self.cmd_line) if (used_l or used_r) else min(len(self.cmd_line), self.cmd_cursor + 1)
                 self.mw.refresh()
                 return
             if key == "UP":
@@ -823,25 +1254,63 @@ class HP48Adapter:
                 self._commit_command_line(enter_after=True)
                 return
             if key == "EVAL" and not used_l and not used_r:
-                self._commit_command_line(enter_after=False)
+                self._commit_command_line(enter_after=False, eval_after=True)
+                return
+            in_prg_lit = self.cmd_line.lstrip().startswith("«")
+            in_str_lit = self.cmd_line.lstrip().startswith('"')
+            if in_str_lit and not used_l and not used_r and key in ("+", "-", "*", "/", "^"):
+                self._insert_cmd_text(key)
                 return
             is_alg = self.cmd_line.lstrip().startswith(("'", "(", "[", "{")) or self.alpha
-            if not used_l and not used_r and (is_alg or self.entry_mode == "PRG"):
-                if is_alg:
+            if is_alg and not in_prg_lit:
+                if not used_l and not used_r:
                     if key in ("+", "-", "*", "/"):
                         self._insert_cmd_text(key)
                         return
                     if key == "Y^X":
                         self._insert_cmd_text("^")
                         return
+                    if key == "1/X":
+                        self._insert_cmd_text("INV()")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
+                        return
                     if key in ("SIN", "COS", "TAN", "SQRT"):
-                        self._insert_cmd_text(f"{key}(")
+                        self._insert_cmd_text(f"{key}()")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
                         return
-                else:
-                    if key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
-                        prefix = " " if (self.cmd_line and not self.cmd_line.endswith(" ")) else ""
-                        self._insert_cmd_text(f"{prefix}{key} ")
+                elif used_l:
+                    l_alg = {
+                        "SIN": "ASIN(", "COS": "ACOS(", "TAN": "ATAN(",
+                        "SQRT": "^2", "Y^X": "10^(", "1/X": "EXP(",
+                    }
+                    if key in l_alg:
+                        tok = l_alg[key]
+                        if tok.endswith("("):
+                            self._insert_cmd_text(f"{tok})")
+                            self.cmd_cursor -= 1
+                            self.mw.refresh()
+                        else:
+                            self._insert_cmd_text(tok)
                         return
+                elif used_r:
+                    r_alg = {
+                        "SIN": "DERIV(", "COS": "INTG(", "TAN": "SUM(",
+                        "Y^X": "LOG(", "1/X": "LN(",
+                    }
+                    if key in r_alg:
+                        self._insert_cmd_text(f"{r_alg[key]})")
+                        self.cmd_cursor -= 1
+                        self.mw.refresh()
+                        return
+            elif not used_l and not used_r and (in_prg_lit or self.entry_mode == "PRG"):
+                if key in ("+", "-", "*", "/", "SIN", "COS", "TAN", "SQRT", "Y^X", "1/X"):
+                    before = self.cmd_line[:self.cmd_cursor]
+                    prefix = " " if (before and not before.endswith((" ", "«"))) else ""
+                    suffix = "" if self.cmd_line[self.cmd_cursor:].startswith("»") else " "
+                    self._insert_cmd_text(f"{prefix}{key}{suffix}")
+                    return
 
         # Abrir linea de comandos desde cero
         if not used_l and not used_r:
@@ -856,6 +1325,9 @@ class HP48Adapter:
                 return
             if key == "TICK":
                 self._insert_cmd_text("'")
+                return
+            if key in ("(", "{", "[", '"', "\u00AB"):
+                self._insert_cmd_text(key)
                 return
 
         if self.entry_mode == "PRG" and not self.alpha:
@@ -899,6 +1371,17 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
+        if used_r and key == "PRG":
+            if callable(self._on_chars):
+                ch = self._on_chars()
+                if ch:
+                    self._insert_cmd_text(ch)
+            return
+        if used_r and key == "VAR":
+            self.active_menu = "MEM"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
         if used_l and key == "CST":
             self.active_menu = "MEM"
             self.menu_page = 0
@@ -911,7 +1394,14 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
+        if used_l and key == "ENTER":
+            if self.cmd_active:
+                self._commit_command_line(enter_after=False)
+            self._open_eqw()
+            return
         if used_l and key == "DEL":
+            if self.cmd_active:
+                self._clear_command_line()
             self._clear_stack()
             return
         if used_l and key == "<-":
@@ -936,7 +1426,10 @@ class HP48Adapter:
             self._undo()
             return
         if used_l and key == "+/-":
-            self._edit_x()
+            if self.cmd_active and self.active_menu == "EDIT" and callable(self._on_pyedit):
+                self._open_pyedit()
+            else:
+                self._edit_x()
             return
         if used_r and key == "+/-":
             self._recall_last_cmd()
@@ -949,11 +1442,8 @@ class HP48Adapter:
                 self._commit_command_line(enter_after=False)
             self._arg_polar()
             return
-        if False and used_r and key == "UP":
-            self._recall_last_cmd()
-            return
         if used_l and key == "DOWN":
-            self._edit_x()
+            self._open_pyedit()
             return
         if used_l and key == "EVAL":
             if self.cmd_active:
@@ -965,13 +1455,20 @@ class HP48Adapter:
             self.menu_page = 0
             self.mw.refresh()
             return
-        if used_l and key == "STO":
+        if used_r and key == "STO":
             if self.cmd_active:
                 self._commit_command_line(enter_after=False)
             self._run_cmd("RCL")
             return
         if used_l and key == "SPC":
             if self.cmd_active:
+                stripped = self.cmd_line.lstrip()
+                if stripped.startswith("«") or (self.entry_mode == "PRG" and not stripped.startswith(("'", "(", "[", "{", '"'))):
+                    self._insert_prg_token("PI")
+                    return
+                if stripped.startswith(("'", "(", "[", "{", '"')) or self.alpha:
+                    self._insert_cmd_text("π")
+                    return
                 self._commit_command_line(enter_after=False)
             self._run_cmd("PI")
             return
@@ -999,20 +1496,42 @@ class HP48Adapter:
             elif key == ".":
                 self._insert_cmd_text(",")
             return
-        if used_r and key in ("/", "*", "+"):
+        if used_r and key in ("/", "*", "-", "+", "0", ".", "SPC"):
             if key == "/":
                 self._insert_cmd_text("#")
             elif key == "*":
                 self._insert_cmd_text("_")
+            elif key == "-":
+                self._insert_cmd_text('""')
+                self.cmd_cursor -= 1
+                self.alpha = True
+                self.mw.refresh()
             elif key == "+":
                 self._insert_cmd_text("::")
                 self.cmd_cursor -= 1
                 self.mw.refresh()
+            elif key == "0":
+                self._insert_cmd_text("→")
+            elif key == ".":
+                if self.cmd_active:
+                    self._insert_cmd_text("\n")
+            elif key == "SPC":
+                self._insert_cmd_text("∠")
             return
 
-        # Shifts de las filas 5-8: menus (STAT, TIME, SOLVE, LIBRARY)
-        if used_r and key in ("5", "4", "6", "7", "2"):
-            menu_map = {"5": "STAT", "4": "TIME", "6": "UNITS", "7": "SOLVE", "2": "LIBRARY"}
+        # Shifts de las filas 5-8: menus HP-48GX (Verde + 1..9)
+        if used_r and key in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+            menu_map = {
+                "1": "I/O",
+                "2": "LIBRARY",
+                "3": "EQ LIB",
+                "4": "TIME",
+                "5": "STAT",
+                "6": "UNITS",
+                "7": "SOLVE",
+                "8": "PLOT",
+                "9": "SYMBOLIC",
+            }
             self.active_menu = menu_map[key]
             self.menu_page = 0
             self.mw.refresh()
@@ -1023,6 +1542,12 @@ class HP48Adapter:
             self._commit_command_line(enter_after=False)
 
         # Fila 3: funciones cientificas + sus shifts
+        if key in ("SIN", "COS", "TAN") and used_r:
+            calc_map = {"SIN": "DERIV", "COS": "INTG", "TAN": "SUM"}
+            self._insert_cmd_text(f"'{calc_map[key]}()")
+            self.cmd_cursor -= 1
+            self.mw.refresh()
+            return
         if key == "SIN":
             self._run_cmd("ASIN" if used_l else "SIN")
             return
@@ -1044,8 +1569,23 @@ class HP48Adapter:
             elif used_r:
                 self._run_cmd("LOG")
             else:
-                self._run_cmd("Y^X")
-                self._on_binary_pop()
+                if len(self.obj_stack) >= 2 and (isinstance(self.obj_stack[0], HP48Complex) or isinstance(self.obj_stack[1], HP48Complex)):
+                    self._save_undo()
+                    a = self.obj_stack[0]
+                    b = self.obj_stack[1]
+                    cx = complex(a.re, a.im) if isinstance(a, HP48Complex) else complex(float(a), 0.0)
+                    cy = complex(b.re, b.im) if isinstance(b, HP48Complex) else complex(float(b), 0.0)
+                    try:
+                        res = cy ** cx
+                    except Exception:
+                        self.mw.display.setText("ERROR")
+                        return
+                    self.obj_stack = [HP48Complex(float(res.real), float(res.imag))] + self.obj_stack[2:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                else:
+                    self._run_cmd("Y^X")
+                    self._on_binary_pop()
             return
         if key == "1/X":
             if used_l:
@@ -1062,34 +1602,34 @@ class HP48Adapter:
 
         if key in self._OP_TECLAS:
             self._save_undo()
-            self.has_x = True
-            self.mw.press_key(self._OP_TECLAS[key])
-            self._on_binary_pop()
+            self._apply_binary_op(key)
             return
 
         if key == "ENTER":
-            st = self.mw.stack
-            if self.stack_depth >= 4:
-                self.extra_stack.append(st.T)
-            else:
-                self.stack_depth += 1
-            st.T = st.Z
-            st.Z = st.Y
-            st.Y = st.X
-            self.has_x = True
-            self.mw.typing = False
-            self.mw.entry = ""
-            self.mw.refresh()
+            self._save_undo()
+            top = self.obj_stack[0] if self.obj_stack else 0.0
+            self._push_object(top, lift=True)
             return
         if key in ("+/-", "CHS"):
-            self.has_x = True
-            self.mw.press_key("tecla42")
+            if self.obj_stack and isinstance(self.obj_stack[0], HP48Complex):
+                self._save_undo()
+                c = self.obj_stack[0]
+                self.obj_stack[0] = HP48Complex(-c.re, -c.im)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            else:
+                self.mw.press_key("tecla42")
+                self._sync_obj_after_unary_mw()
             return
         if key == "<-":
-            self.mw.press_key("tecla44")
+            self._save_undo()
+            self._drop_stack()
             return
         if key == "DEL":
             self.mw.clear_x()
+            if self.obj_stack:
+                self.obj_stack[0] = 0.0
+                self._sync_mw_from_obj_stack()
             return
         if key == "DROP":
             self._drop_stack()
@@ -1111,14 +1651,14 @@ class HP48Adapter:
             self.mw.refresh()
             return
         if key == "SPC":
-            self.has_x = True
-            self.mw.enter()
-            self.stack_depth = min(4, self.stack_depth + 1)
+            self._save_undo()
+            top = self.obj_stack[0] if self.obj_stack else 0.0
+            self._push_object(top, lift=True)
             return
         if key == "RIGHT":
             self._run_cmd("X<>Y")
             return
-        if key == "LEFT":
+        if key == "LEFT" and not used_r:
             self._edit_x()
             return
         if key == "DOWN":
@@ -1128,7 +1668,7 @@ class HP48Adapter:
             self._roll_up()
             return
         if key == "EVAL":
-            self.mw.refresh()
+            self._eval_top()
             return
 
     def press_softkey(self, index: int):
@@ -1153,21 +1693,33 @@ class HP48Adapter:
         header += f"  [{self.active_menu} {self.menu_page + 1}/{total_pages}]"
 
         fmt = self.mw.format_number
-        stack = self.mw.stack
-        lvl1 = "" if (self.cmd_active and not self.has_x) else (self.mw.display.text().strip() or fmt(stack.X))
+        def _fmt_lvl(idx: int) -> str:
+            if idx >= len(self.obj_stack):
+                return ""
+            obj = self.obj_stack[idx]
+            if idx == 0 and isinstance(obj, (int, float)):
+                disp = self.mw.display.text().strip()
+                return disp or fmt(float(obj))
+            return format_hp48_object(obj, fmt)
 
-        depth = self.stack_depth
-        if stack.T != 0.0:
-            depth = max(depth, 4)
-        elif stack.Z != 0.0:
-            depth = max(depth, 3)
-        elif stack.Y != 0.0:
-            depth = max(depth, 2)
+        pymath = self.mw.pymodules.get("PyMATH")
+        has_pending = (
+            getattr(self.mw, "pending", None) is not None
+            or (pymath is not None and hasattr(pymath, "is_pending") and pymath.is_pending())
+        )
+        if has_pending:
+            lvl1 = self.mw.display.text().strip() or _fmt_lvl(0) or fmt(0.0)
+        elif self.cmd_active and not self.has_x:
+            lvl1 = ""
+        elif self.obj_stack:
+            lvl1 = _fmt_lvl(0)
+        else:
+            lvl1 = self.mw.display.text().strip() or fmt(0.0)
 
         levels = [
-            fmt(stack.T) if depth >= 4 else "",
-            fmt(stack.Z) if depth >= 3 else "",
-            fmt(stack.Y) if depth >= 2 else "",
+            _fmt_lvl(3),
+            _fmt_lvl(2),
+            _fmt_lvl(1),
             lvl1,
         ]
         return {
