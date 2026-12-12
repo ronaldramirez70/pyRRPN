@@ -304,8 +304,11 @@ class HP48GXPreview(QWidget):
             prefix = "..." if start > 0 else ""
             suffix = "..." if end < len(disp) else ""
             return prefix + disp[start:end] + suffix
+        lcd_form = state.get("lcd_form") if self.adapter is not None and hasattr(self.adapter, "get_display_state") else None
         cmd_active = bool(state.get("cmd_active", False)) if self.adapter is not None and hasattr(self.adapter, "get_display_state") else False
-        if cmd_active:
+        if lcd_form:
+            self._draw_lcd_form(painter, lcd_form, gx, gy, gw, gh, dk)
+        elif cmd_active:
             cmd_line = state.get("cmd_line", "")
             cmd_cursor = max(0, min(len(cmd_line), state.get("cmd_cursor", len(cmd_line))))
             for i, (lvl, lvl_idx) in enumerate([("3", 1), ("2", 2), ("1", 3)]):
@@ -338,6 +341,68 @@ class HP48GXPreview(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRect(QRectF(mx, my, mw, 13))
             self._text(painter, label[:5], mx, my, mw, 13, 6, "#C9CFAF", True)
+
+    def _draw_lcd_form(self, painter, form: dict, gx: float, gy: float, gw: float, gh: float, dk: str):
+        painter.setBrush(QColor(dk))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRect(QRectF(gx + 3, gy + 28, gw - 6, 12))
+        self._text(painter, form.get("title", ""), gx + 4, gy + 28, gw - 8, 12, 7, "#C9CFAF", True)
+
+        kind = form.get("kind", "")
+        cur = int(form.get("cursor_idx", 0))
+        if kind == "triang":
+            fields = form.get("fields", [])
+            col_w = (gw - 62) / 2
+            for idx, (k, v) in enumerate(fields[:6]):
+                r = idx // 2
+                c = idx % 2
+                fx = gx + 4 + c * col_w
+                fy = gy + 42 + r * 15
+                active = (idx == cur)
+                if active:
+                    painter.setBrush(QColor(dk))
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawRect(QRectF(fx, fy, col_w - 2, 13))
+                fg = "#C9CFAF" if active else dk
+                self._text(painter, f"{k}:{v or '_'}", fx + 2, fy, col_w - 4, 13, 7, fg, active, Qt.AlignmentFlag.AlignLeft)
+            # Mini diagrama del triangulo a la derecha
+            dx, dy, dw, dh = gx + gw - 54, gy + 43, 48, 42
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor(dk), 1.2))
+            p1 = QPointF(dx + 4, dy + dh - 6)
+            p2 = QPointF(dx + dw - 4, dy + dh - 6)
+            p3 = QPointF(dx + dw * 0.42, dy + 6)
+            painter.drawPolygon([p1, p2, p3])
+            self._text(painter, "c", dx + dw * 0.45, dy + dh - 13, 12, 10, 6, dk, True)
+            self._text(painter, "a", dx + dw * 0.68, dy + 16, 12, 10, 6, dk, True)
+            self._text(painter, "b", dx + 4, dy + 16, 12, 10, 6, dk, True)
+            self._text(painter, form.get("status", ""), gx + 4, gy + gh - 28, gw - 8, 11, 6, dk, False, Qt.AlignmentFlag.AlignLeft)
+        elif kind in ("modes", "solve"):
+            fields = form.get("fields", [])
+            for idx, (k, v) in enumerate(fields[:4]):
+                fy = gy + 42 + idx * 14
+                active = (idx == cur)
+                if active:
+                    painter.setBrush(QColor(dk))
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawRect(QRectF(gx + 4, fy, gw - 8, 13))
+                fg = "#C9CFAF" if active else dk
+                self._text(painter, f"{k}: {v}", gx + 6, fy, gw - 12, 13, 8, fg, active, Qt.AlignmentFlag.AlignLeft)
+            self._text(painter, form.get("status", ""), gx + 4, gy + gh - 28, gw - 8, 11, 6, dk, False, Qt.AlignmentFlag.AlignLeft)
+        elif kind == "multiline":
+            vis_lines = form.get("lines", [])
+            scroll_top = int(form.get("scroll_top", 0))
+            crow = int(form.get("cursor_row", 0))
+            ccol = int(form.get("cursor_col", 0))
+            for idx, ln in enumerate(vis_lines[:3]):
+                fy = gy + 43 + idx * 16
+                if scroll_top + idx == crow:
+                    pos = max(0, min(len(ln), ccol))
+                    disp_ln = ln[:pos] + "_" + ln[pos:]
+                else:
+                    disp_ln = ln
+                self._text(painter, disp_ln, gx + 4, fy, gw - 8, 14, 8, dk, True, Qt.AlignmentFlag.AlignLeft, family="Lucida Console")
+            self._text(painter, "F1:NL  F3:PyEdit  F6:OK", gx + 4, gy + gh - 28, gw - 8, 11, 6, dk, False, Qt.AlignmentFlag.AlignLeft)
 
     def _draw_annunciators(self, painter, gx, gy):
         states = self.annunciator_states
@@ -750,6 +815,7 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_pyedit = self._open_edit_dialog
             self.adapter._on_chars = self._open_chars_dialog
             self.adapter._on_triang = self._open_triang_dialog
+            self.adapter.triang_mode = getattr(self.adapter.mw, "config", {}).get("hp48_triang_mode", "lcd")
             self.adapter._on_export = self._open_export_dialog
             self.adapter._on_import = self._open_import_dialog
             self.adapter._on_plot = self._open_plot_dialog

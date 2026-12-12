@@ -36,6 +36,12 @@ from core.hp48_objects import (
     parse_hp48_object,
 )
 
+from core.hp48_lcd_forms import (
+    HP48ModesForm,
+    HP48MultilineEditForm,
+    HP48SolveForm,
+    HP48TriangForm,
+)
 from core.hp48_rpl import execute_rpl
 from core.hp48_symbolic import (
     sym_deriv,
@@ -145,6 +151,8 @@ class HP48Adapter:
         self.extra_stack = []
         self.obj_stack = []
         self.vars: dict = {}
+        self.lcd_form = None
+        self.triang_mode = "dialog"
         self.cmd_line = ""
         self.cmd_cursor = 0
         self.cmd_active = False
@@ -191,6 +199,7 @@ class HP48Adapter:
             "MODES": [
                 "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
                 "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
+                "FORM", "", "", "", "", "",
             ],
             "MEM": [
                 "STO", "RCL", "VIEW", "MSTO", "MRCL", "CLEAR",
@@ -854,12 +863,43 @@ class HP48Adapter:
             except Exception as exc:
                 self.mw.display.setText(f"ERR: {exc}")
             return
-        if cmd == "TRIANG" and callable(self._on_triang):
-            res = self._on_triang()
-            if res:
-                self._save_undo()
-                self._push_object(HP48List(list(res)), lift=self.has_x)
+        if cmd == "MLINE" and self.obj_stack:
+            txt = format_hp48_object(self.obj_stack[0], self.mw.format_number)
+            self.lcd_form = HP48MultilineEditForm(txt)
+            self.mw.refresh()
             return
+
+        if cmd == "FORM" and self.active_menu == "MODES":
+            angle = getattr(self.mw, "angle_mode", "DEG")
+            fmt_mode = getattr(self.mw, "display_mode", "FIX")
+            fmt_dig = getattr(self.mw, "display_digits", 4)
+            self.lcd_form = HP48ModesForm(
+                angle_mode=angle,
+                disp_mode=fmt_mode,
+                digits=fmt_dig,
+                cmplx=self._is_complex_mode(),
+            )
+            self.mw.refresh()
+            return
+
+        if cmd == "SOLVE" and self.active_menu == "SOLVE":
+            eq = self.obj_stack[0].expr if (self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic)) else ""
+            self.lcd_form = HP48SolveForm(eq=eq)
+            self.mw.refresh()
+            return
+
+        if cmd == "TRIANG":
+            if self.triang_mode == "lcd":
+                mode = getattr(self.mw, "angle_mode", "DEG")
+                self.lcd_form = HP48TriangForm(angle_mode=mode)
+                self.mw.refresh()
+                return
+            if callable(self._on_triang):
+                res = self._on_triang()
+                if res:
+                    self._save_undo()
+                    self._push_object(HP48List(list(res)), lift=self.has_x)
+                return
         if cmd == "EDIT":
             self._edit_x()
             return
@@ -1420,6 +1460,13 @@ class HP48Adapter:
             self.mw.refresh()
 
     def _edit_x(self):
+        if self.obj_stack:
+            top_obj = self.obj_stack[0]
+            txt = format_hp48_object(top_obj, self.mw.format_number)
+            if isinstance(top_obj, (HP48Program, HP48List, HP48Array)) and "\n" in txt:
+                self.lcd_form = HP48MultilineEditForm(txt)
+                self.mw.refresh()
+                return
         if not self.obj_stack:
             text = ""
         else:
@@ -1494,7 +1541,175 @@ class HP48Adapter:
         extra = f" (+{extra_n} arriba)" if extra_n else ""
         print(f"STACK: T(4)={_s(3)} | Z(3)={_s(2)} | Y(2)={_s(1)} | X(1)={_s(0)}{extra}{cmd}")
 
+    def _handle_lcd_form_key(self, key: str) -> None:
+        form = self.lcd_form
+        if form is None:
+            return
+        raw_key = key
+        key = self.KEY_ID_MAP.get(key, key)
+
+        if key == "ON":
+            self.lcd_form = None
+            self.alpha = False
+            self.mw.refresh()
+            return
+
+        if key == "ALPHA":
+            self.alpha = not self.alpha
+            self.mw.refresh()
+            return
+
+        # Softkeys
+        if raw_key.startswith("soft_") and len(raw_key) == 6:
+            idx = ord(raw_key[-1]) - 65
+            sk = form.softkeys()
+            lbl = sk[idx] if 0 <= idx < len(sk) else ""
+            if lbl == "CANCL":
+                self.lcd_form = None
+                self.alpha = False
+                self.mw.refresh()
+                return
+            if form.kind == "triang":
+                if lbl == "CLR":
+                    form.clear_field()
+                elif lbl == "ALT":
+                    form.toggle_alt()
+                elif lbl == "VIEW":
+                    self.lcd_form = None
+                    if callable(self._on_triang):
+                        res = self._on_triang()
+                        if res:
+                            self._save_undo()
+                            self._push_object(HP48List(list(res)), lift=self.has_x)
+                elif lbl == "SOLVE":
+                    form.solve()
+                elif lbl == "OK":
+                    res = form.result_list()
+                    if res:
+                        self.lcd_form = None
+                        self._save_undo()
+                        self._push_object(HP48List(res), lift=self.has_x)
+                self.mw.refresh()
+                return
+            if form.kind == "modes":
+                if lbl == "CHOOS":
+                    form.cycle_current(1)
+                elif lbl == "CMPLX":
+                    form.cmplx = not form.cmplx
+                elif lbl == "MENU":
+                    self.lcd_form = None
+                    self.active_menu = "MODES"
+                    self.menu_page = 0
+                elif lbl == "OK":
+                    self.lcd_form = None
+                    self._run_cmd(form.angle_mode)
+                    self.mw.display_mode = form.disp_mode
+                    self.mw.display_digits = form.digits
+                    if hasattr(self.mw, "flags"):
+                        self.mw.flags[8] = form.cmplx
+                self.mw.refresh()
+                return
+            if form.kind == "solve":
+                if lbl == "CLR":
+                    form.values[form.keys[form.cursor_idx]] = ""
+                elif lbl == "SOLVE":
+                    form.solve()
+                elif lbl == "OK":
+                    if not form.solutions:
+                        form.solve()
+                    if form.solutions:
+                        items = []
+                        for s in form.solutions:
+                            p_obj = parse_hp48_object(s)
+                            items.append(p_obj if not isinstance(p_obj, str) else HP48Algebraic(s))
+                        self.lcd_form = None
+                        self._save_undo()
+                        self._push_object(HP48List(items) if len(items) > 1 else items[0], lift=bool(self.obj_stack))
+                self.mw.refresh()
+                return
+            if form.kind == "multiline":
+                if lbl == "NL":
+                    form.newline()
+                elif lbl == "DEL":
+                    form.delete_char()
+                elif lbl == "PYED":
+                    self.lcd_form = None
+                    self.alpha = False
+                    self._open_pyedit()
+                    return
+                elif lbl == "OK":
+                    txt = form.get_text().strip()
+                    obj = parse_hp48_object(txt)
+                    self.lcd_form = None
+                    self.alpha = False
+                    if not isinstance(obj, str):
+                        self._save_undo()
+                        self._push_object(obj, lift=False)
+                self.mw.refresh()
+                return
+            return
+
+        if key in ("UP", "DOWN", "LEFT", "RIGHT"):
+            form.move(key)
+            self.mw.refresh()
+            return
+
+        if form.kind == "multiline":
+            if key == "<-":
+                form.backspace()
+            elif key == "DEL":
+                form.delete_char()
+            elif key == "SPC":
+                form.insert_text(" ")
+            elif key == "ENTER":
+                txt = form.get_text().strip()
+                obj = parse_hp48_object(txt)
+                self.lcd_form = None
+                self.alpha = False
+                if not isinstance(obj, str):
+                    self._save_undo()
+                    self._push_object(obj, lift=False)
+            elif len(key) == 1:
+                form.insert_text(key)
+            self.mw.refresh()
+            return
+
+        if key == "ENTER":
+            if form.kind == "triang":
+                res = form.result_list()
+                if res:
+                    self.lcd_form = None
+                    self._save_undo()
+                    self._push_object(HP48List(res), lift=self.has_x)
+            elif form.kind == "modes":
+                self.lcd_form = None
+                self._run_cmd(form.angle_mode)
+                self.mw.display_mode = form.disp_mode
+                self.mw.display_digits = form.digits
+                if hasattr(self.mw, "flags"):
+                    self.mw.flags[8] = form.cmplx
+            elif form.kind == "solve":
+                if not form.solutions:
+                    form.solve()
+                if form.solutions:
+                    items = []
+                    for s in form.solutions:
+                        p_obj = parse_hp48_object(s)
+                        items.append(p_obj if not isinstance(p_obj, str) else HP48Algebraic(s))
+                    self.lcd_form = None
+                    self._save_undo()
+                    self._push_object(HP48List(items) if len(items) > 1 else items[0], lift=bool(self.obj_stack))
+            self.mw.refresh()
+            return
+
+        if key in ("<-", "DEL", "+/-", "CHS", ".") or (len(key) == 1):
+            form.input_char(key)
+            self.mw.refresh()
+
     def press_key(self, key: str):
+        if self.lcd_form is not None:
+            self._handle_lcd_form_key(key)
+            return
         self._press_key_impl(key)
         self._log_stack()
 
@@ -2158,6 +2373,26 @@ class HP48Adapter:
     def get_display_state(self) -> dict:
         angle = getattr(self.mw, "angle_mode", "DEG")
         cmplx = self._is_complex_mode()
+        if self.lcd_form is not None:
+            menu = (self.lcd_form.softkeys() + [""] * 6)[:6]
+            return {
+                "header": f"{{ HOME }}  {angle}",
+                "levels": ["", "", "", ""],
+                "menu": menu,
+                "cmd_active": False,
+                "cmd_line": "",
+                "cmd_cursor": 0,
+                "lcd_form": self.lcd_form.to_view_dict(),
+                "annunciators": {
+                    "SHIFT_L": self.lshift,
+                    "SHIFT_R": self.rshift,
+                    "ALPHA": self.alpha,
+                    "RAD": angle == "RAD",
+                    "GRAD": angle == "GRAD",
+                    "PRG": self.entry_mode == "PRG",
+                    "BUSY": False,
+                },
+            }
         cmds = self._current_menu_commands()
         total_pages = max(1, (len(cmds) + 5) // 6)
         header = f"{{ HOME }}  {angle}"
