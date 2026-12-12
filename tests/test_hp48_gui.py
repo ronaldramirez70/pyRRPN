@@ -1103,5 +1103,49 @@ class TestHP48Gui(unittest.TestCase):
         self.adapter._run_cmd("PUT")
         self.assertEqual(self.adapter.obj_stack[0], HP48List([10.0, 99.0, 30.0]))
 
+
+    def test_io_menu_export_and_import(self):
+        from core.hp48_objects import HP48Program
+
+        exported = []
+        self.adapter._on_export = lambda obj: exported.append(obj)
+        self.adapter._on_import = lambda: HP48Program("0 1 3 FOR i i + NEXT")
+
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("1")
+        self.assertEqual(self.adapter.active_menu, "I/O")
+
+        self.adapter._push_object(HP48Program("2 3 +"), lift=True)
+        self.adapter.press_softkey(0)  # EXPORT
+        self.assertEqual(exported, [HP48Program("2 3 +")])
+
+        self.adapter.press_softkey(1)  # IMPORT
+        self.assertEqual(self.adapter.obj_stack[0], HP48Program("0 1 3 FOR i i + NEXT"))
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 6.0)
+
+
+    def test_prg_brch_while_typing_in_cmd_line(self):
+        from core.hp48_objects import HP48Algebraic
+
+        self.adapter._insert_cmd_text("\u00ab 0 1 5 ")
+        self.adapter.press_key("PRG")
+        self.assertTrue(self.adapter.cmd_active)
+        self.adapter.press_key("soft_A")  # BRCH sin cerrar cmd_line
+        self.assertTrue(self.adapter.cmd_active)
+        self.assertEqual(self.adapter.active_menu, "BRCH")
+        self.adapter.press_key("soft_E")  # FOR
+        self.adapter._insert_cmd_text("i i + ")
+        self.adapter.press_key("soft_F")  # NEXT
+        self.adapter._insert_cmd_text("\u00bb")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 15.0)
+
+        # Tambien si quedo como '<< ... >>' en HP48Algebraic, EVAL lo ejecuta
+        self.adapter._push_object(HP48Algebraic("\u00ab 0 1 4 FOR i i + NEXT \u00bb"), lift=True)
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 10.0)
+
 if __name__ == "__main__":
     unittest.main()

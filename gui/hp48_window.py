@@ -750,6 +750,8 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_pyedit = self._open_edit_dialog
             self.adapter._on_chars = self._open_chars_dialog
             self.adapter._on_triang = self._open_triang_dialog
+            self.adapter._on_export = self._open_export_dialog
+            self.adapter._on_import = self._open_import_dialog
             self.adapter._on_plot = self._open_plot_dialog
         self.resize(370, 768)
 
@@ -777,6 +779,57 @@ class HP48GXWindow(QMainWindow):
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_roots is not None:
             return dlg.result_roots
         return None
+
+    def _hp48_programs_dir(self) -> str:
+        from pathlib import Path
+        d = Path(__file__).resolve().parent.parent / "config" / "programs"
+        d.mkdir(parents=True, exist_ok=True)
+        return getattr(self, "_last_hp48_dir", str(d))
+
+    def _open_export_dialog(self, obj):
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from core.hp48_io import save_hp48_file
+
+        path_str, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar objeto/programa HP-48GX",
+            self._hp48_programs_dir(),
+            "Programas/Objetos HP-48 (*.hp48 *.txt);;Todos (*.*)",
+        )
+        if not path_str:
+            return
+        path = Path(path_str)
+        if path.suffix.lower() not in (".hp48", ".txt"):
+            path = path.with_suffix(".hp48")
+        self._last_hp48_dir = str(path.parent)
+        mode = getattr(self.adapter.mw, "angle_mode", "DEG") if self.adapter else "DEG"
+        try:
+            save_hp48_file(obj, path, angle_mode=mode)
+        except OSError as exc:
+            QMessageBox.warning(self, "Error", f"No se pudo exportar: {exc}")
+
+    def _open_import_dialog(self):
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from core.hp48_io import load_hp48_file
+
+        path_str, _ = QFileDialog.getOpenFileName(
+            self,
+            "Importar objeto/programa HP-48GX",
+            self._hp48_programs_dir(),
+            "Programas/Objetos HP-48 (*.hp48 *.txt);;Todos (*.*)",
+        )
+        if not path_str:
+            return None
+        path = Path(path_str)
+        self._last_hp48_dir = str(path.parent)
+        try:
+            obj, _mode = load_hp48_file(path)
+            return obj
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Error", f"Archivo invalido: {exc}")
+            return None
 
     def _open_triang_dialog(self):
         from PySide6.QtWidgets import QDialog

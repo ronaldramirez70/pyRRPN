@@ -158,6 +158,8 @@ class HP48Adapter:
         self._on_chars = None
         self._on_triang = None
         self._on_plot = None
+        self._on_export = None
+        self._on_import = None
         self._pending_output_vals = None
         self.edit_clipboard = ""
         self.insert_mode = True
@@ -463,6 +465,11 @@ class HP48Adapter:
             return
         top = self.obj_stack[0]
         if isinstance(top, HP48Algebraic):
+            inner_alg = top.expr.strip()
+            if inner_alg.startswith("\u00ab") and inner_alg.endswith("\u00bb"):
+                self.obj_stack[0] = HP48Program(inner_alg[1:-1].strip())
+                self._eval_top()
+                return
             self._save_undo()
             try:
                 val = self._eval_expression(top.expr)
@@ -693,6 +700,24 @@ class HP48Adapter:
                     self._push_object(HP48List([float(v) for v in res]), lift=True)
                     self.mw.refresh()
             return
+        if cmd == "EXPORT":
+            if not self.obj_stack:
+                self.mw.display.setText("EMPTY STACK")
+                return
+            if callable(self._on_export):
+                self._on_export(self.obj_stack[0])
+            self.mw.refresh()
+            return
+
+        if cmd == "IMPORT":
+            if callable(self._on_import):
+                obj = self._on_import()
+                if obj is not None:
+                    self._save_undo()
+                    self._push_object(obj, lift=True)
+            self.mw.refresh()
+            return
+
         if cmd == "BRCH":
             self.active_menu = "BRCH"
             self.menu_page = 0
@@ -1381,6 +1406,8 @@ class HP48Adapter:
                     self._push_object(float(val), lift=lift)
                 except Exception:
                     self._push_object(HP48Algebraic(clean), lift=lift)
+            elif clean.startswith("\u00ab") and clean.endswith("\u00bb"):
+                self._push_object(HP48Program(clean[1:-1].strip()), lift=lift)
             else:
                 self._push_object(HP48Algebraic(clean), lift=lift)
             return
@@ -1478,10 +1505,21 @@ class HP48Adapter:
                 self._insert_cmd_text(self.ALPHA_CHAR_MAP[key])
                 return
             idx = ord(key[-1]) - 65
-            if self.entry_mode == "PRG" and self.active_menu != "EDIT":
-                labels = self._page_slice()
-                if 0 <= idx < len(labels) and labels[idx]:
-                    self._insert_prg_token(labels[idx])
+            labels = self._page_slice()
+            cmd_lbl = labels[idx] if 0 <= idx < len(labels) else ""
+            if cmd_lbl == "BRCH":
+                self.press_softkey(idx)
+                return
+            if self.cmd_active and self.active_menu == "BRCH" and cmd_lbl:
+                self._insert_cmd_text(f"{cmd_lbl} ")
+                self.mw.refresh()
+                return
+            if (
+                self.entry_mode == "PRG"
+                or (self.cmd_active and self.cmd_line.lstrip().startswith("\u00ab"))
+            ) and self.active_menu != "EDIT":
+                if cmd_lbl:
+                    self._insert_prg_token(cmd_lbl)
                 return
             if self.cmd_active and self.active_menu != "EDIT":
                 self._commit_command_line(enter_after=False)
