@@ -750,6 +750,7 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_pyedit = self._open_edit_dialog
             self.adapter._on_chars = self._open_chars_dialog
             self.adapter._on_triang = self._open_triang_dialog
+            self.adapter._on_plot = self._open_plot_dialog
         self.resize(370, 768)
 
     def _build_menu_bar(self):
@@ -767,6 +768,15 @@ class HP48GXWindow(QMainWindow):
             fn = getattr(self.adapter.mw, "open_config", None)
             if callable(fn):
                 fn()
+
+    def _open_plot_dialog(self, initial: str = ""):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_plot_dialog import HP48PlotDialog
+        mode = getattr(self.adapter.mw, "angle_mode", "RAD") if self.adapter else "RAD"
+        dlg = HP48PlotDialog(expr=initial, angle_mode=mode, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_roots is not None:
+            return dlg.result_roots
+        return None
 
     def _open_triang_dialog(self):
         from PySide6.QtWidgets import QDialog

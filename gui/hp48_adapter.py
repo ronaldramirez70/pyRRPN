@@ -5,6 +5,25 @@ import cmath
 import math
 import re
 
+from core.hp48_plot import find_roots as plot_find_roots, parse_plot_expr
+from core.hp48_stat import (
+    extract_xy_pairs,
+    stat_lr,
+    stat_mean,
+    stat_mean_x,
+    stat_mean_y,
+    stat_sdev,
+    stat_sdev_x,
+    stat_sdev_y,
+)
+from core.hp48_units import (
+    HP48UnitValue,
+    UNIT_CATEGORIES,
+    convert_unit,
+    is_known_unit,
+    ubase as unit_to_base,
+    uval as unit_to_float,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
@@ -125,6 +144,7 @@ class HP48Adapter:
         self._on_pyedit = None
         self._on_chars = None
         self._on_triang = None
+        self._on_plot = None
         self._pending_output_vals = None
         self.edit_clipboard = ""
         self.insert_mode = True
@@ -187,7 +207,7 @@ class HP48Adapter:
                 "MDET", "MINV", "MTRW", "MVIEW", "INTEGRAL", "DERIVADA",
             ],
             "PLOT": [
-                "EQW", "VIEW", "MVIEW", "CVIEW", "MLIST", "CMLIST",
+                "DRAW", "PLOT", "ROOTS", "EQW", "VIEW", "MVIEW",
             ],
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SUM", "PROD", "EVAL",
@@ -201,8 +221,22 @@ class HP48Adapter:
                 "DROPN", "CLEAR", "", "", "", "",
             ],
             "UNITS": [
-                "D-R", "R-D", "HR", "HMS", "HMS+", "HMS-",
+                "LENG", "AREA", "VOL", "MASS", "UTIME", "TEMP",
+                "SPEED", "FORCE", "PRESS", "ENRG", "POWR", "ANGL",
+                "CONVERT", "UBASE", "UVAL", "D-R", "R-D", "HR",
             ],
+            "LENG": list(UNIT_CATEGORIES["LENG"]),
+            "AREA": list(UNIT_CATEGORIES["AREA"]),
+            "VOL": list(UNIT_CATEGORIES["VOL"]),
+            "MASS": list(UNIT_CATEGORIES["MASS"]),
+            "UTIME": list(UNIT_CATEGORIES["TIME"]),
+            "TEMP": list(UNIT_CATEGORIES["TEMP"]),
+            "SPEED": list(UNIT_CATEGORIES["SPEED"]),
+            "FORCE": list(UNIT_CATEGORIES["FORCE"]),
+            "PRESS": list(UNIT_CATEGORIES["PRESS"]),
+            "ENRG": list(UNIT_CATEGORIES["ENRG"]),
+            "POWR": list(UNIT_CATEGORIES["POWR"]),
+            "ANGL": list(UNIT_CATEGORIES["ANGL"]),
             "EDIT": [
                 "BEG", "END", "CUT←", "CUT→", "CLR", "EXIT",
                 "COPY", "PASTE", "SKIP←", "SKIP→", "INS", "CANCL",
@@ -609,6 +643,28 @@ class HP48Adapter:
         if cmd == "PYEDIT":
             self._open_pyedit()
             return
+        if cmd in ("PLOT", "DRAW"):
+            initial = parse_plot_expr(self.obj_stack[0]) if self.obj_stack else ""
+            if callable(self._on_plot):
+                res = self._on_plot(initial)
+                if isinstance(res, list) and res:
+                    self._save_undo()
+                    self._push_object(HP48List([float(v) for v in res]), lift=True)
+                    self.mw.refresh()
+            return
+        if cmd == "ROOTS" and self.active_menu == "PLOT" and self.obj_stack and isinstance(
+            self.obj_stack[0], (HP48Algebraic, str)
+        ):
+            expr = parse_plot_expr(self.obj_stack[0])
+            mode = getattr(self.mw, "angle_mode", "RAD")
+            try:
+                roots = plot_find_roots(expr, -10.0, 10.0, angle_mode=mode)
+                self._save_undo()
+                self._push_object(HP48List([float(v) for v in roots]), lift=False)
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
         if cmd == "TRIANG" and callable(self._on_triang):
             res = self._on_triang()
             if res:
@@ -626,7 +682,7 @@ class HP48Adapter:
             self.cmd_cursor -= 1
             self.mw.refresh()
             return
-        if cmd in ("VECTR", "MATR", "HYPR", "REAL", "TRIG", "STACK") or (cmd == "CMPLX" and self.active_menu == "MTH"):
+        if cmd in ("VECTR", "MATR", "HYPR", "REAL", "TRIG", "STACK", "LENG", "AREA", "VOL", "MASS", "UTIME", "TEMP", "SPEED", "FORCE", "PRESS", "ENRG", "POWR", "ANGL") or (cmd == "CMPLX" and self.active_menu == "MTH"):
             self.active_menu = cmd
             self.menu_page = 0
             self.mw.refresh()
@@ -764,6 +820,98 @@ class HP48Adapter:
             return
 
         pymath = self.mw.pymodules.get("PyMATH")
+        # UNITS: etiquetas, conversiones, UBASE, UVAL, CONVERT
+        if cmd == "CONVERT":
+            if len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (HP48UnitValue, HP48String, str)) and isinstance(self.obj_stack[1], HP48UnitValue):
+                target_u = self.obj_stack[0].unit if isinstance(self.obj_stack[0], HP48UnitValue) else (
+                    self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else str(self.obj_stack[0])
+                ).strip()
+                src_u = self.obj_stack[1]
+                try:
+                    res = HP48UnitValue(convert_unit(src_u.value, src_u.unit, target_u), target_u)
+                    self._save_undo()
+                    self.obj_stack = [res] + self.obj_stack[2:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd == "UBASE":
+            if self.obj_stack and isinstance(self.obj_stack[0], HP48UnitValue):
+                self._save_undo()
+                self._push_object(unit_to_base(self.obj_stack[0]), lift=False)
+                self.mw.refresh()
+            return
+        if cmd == "UVAL":
+            if self.obj_stack and isinstance(self.obj_stack[0], HP48UnitValue):
+                self._save_undo()
+                self._push_object(unit_to_float(self.obj_stack[0]), lift=False)
+                self.mw.refresh()
+            return
+        if is_known_unit(cmd) and self.active_menu in (
+            "UNITS", "LENG", "AREA", "VOL", "MASS", "UTIME", "TEMP", "SPEED", "FORCE", "PRESS", "ENRG", "POWR", "ANGL"
+        ):
+            self._save_undo()
+            if not self.obj_stack:
+                self._push_object(HP48UnitValue(1.0, cmd), lift=True)
+            elif isinstance(self.obj_stack[0], (int, float)):
+                self._push_object(HP48UnitValue(float(self.obj_stack[0]), cmd), lift=False)
+            elif isinstance(self.obj_stack[0], HP48UnitValue):
+                u0 = self.obj_stack[0]
+                try:
+                    conv = convert_unit(u0.value, u0.unit, cmd)
+                    self._push_object(HP48UnitValue(conv, cmd), lift=False)
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+            self.mw.refresh()
+            return
+
+        # STAT sobre HP48List / HP48Array / HP48Complex en obj_stack
+        if cmd in ("MEAN", "SDEV", "MEAN X", "MEAN Y", "SDEV X", "SDEV Y", "LR") and self.obj_stack and isinstance(
+            self.obj_stack[0], (HP48List, HP48Array, HP48Complex)
+        ):
+            x_obj = self.obj_stack[0]
+            try:
+                self._save_undo()
+                if cmd == "MEAN":
+                    self._push_object(stat_mean(x_obj), lift=False)
+                elif cmd == "SDEV":
+                    self._push_object(stat_sdev(x_obj), lift=False)
+                elif cmd == "MEAN X":
+                    self._push_object(stat_mean_x(x_obj), lift=False)
+                elif cmd == "MEAN Y":
+                    self._push_object(stat_mean_y(x_obj), lift=False)
+                elif cmd == "SDEV X":
+                    self._push_object(stat_sdev_x(x_obj), lift=False)
+                elif cmd == "SDEV Y":
+                    self._push_object(stat_sdev_y(x_obj), lift=False)
+                elif cmd == "LR":
+                    b, m, _r = stat_lr(x_obj)
+                    self.obj_stack = [m, b] + self.obj_stack[1:]
+                    self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("Σ+", "Σ-") and self.obj_stack and isinstance(
+            self.obj_stack[0], (HP48List, HP48Array, HP48Complex)
+        ) and hasattr(self.mw, "stats"):
+            try:
+                pairs = extract_xy_pairs(self.obj_stack[0])
+                self._save_undo()
+                for px, py in pairs:
+                    if cmd == "Σ+":
+                        self.mw.stats.add(float(px), float(py))
+                    else:
+                        self.mw.stats.sub(float(px), float(py))
+                self._push_object(float(self.mw.stats.n), lift=False)
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
         if pymath and cmd in pymath.functions():
             pymath.functions()[cmd]()
             if not (hasattr(pymath, "is_pending") and pymath.is_pending()):
