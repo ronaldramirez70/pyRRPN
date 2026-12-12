@@ -36,6 +36,18 @@ from core.hp48_objects import (
     parse_hp48_object,
 )
 
+from core.hp48_matrix_writer import (
+    HP48MatrixWriterForm,
+    matrix_add,
+    matrix_det,
+    matrix_div,
+    matrix_inv,
+    matrix_mul,
+    matrix_neg,
+    matrix_solve,
+    matrix_sub,
+    matrix_transpose,
+)
 from core.hp48_lcd_forms import (
     HP48ModesForm,
     HP48MultilineEditForm,
@@ -165,6 +177,8 @@ class HP48Adapter:
         self._on_pyedit = None
         self._on_chars = None
         self._on_triang = None
+        self._on_mtrw = None
+        self.mtrw_mode = "dialog"
         self._on_plot = None
         self._on_export = None
         self._on_import = None
@@ -275,6 +289,14 @@ class HP48Adapter:
                 "COPY", "PASTE", "SKIP←", "SKIP→", "INS", "CANCL",
             ],
         }
+
+    def _is_decimal_comma(self) -> bool:
+        flags = getattr(self.mw, "flags", None)
+        if isinstance(flags, dict):
+            return bool(flags.get(51, False))
+        if isinstance(flags, (list, tuple)) and len(flags) > 51:
+            return bool(flags[51])
+        return bool(getattr(self.mw, "decimal_comma", False))
 
     def _is_complex_mode(self) -> bool:
         flags = getattr(self.mw, "flags_numeric", None)
@@ -450,6 +472,24 @@ class HP48Adapter:
                 self.obj_stack = [HP48List(new_items)] + self.obj_stack[2:]
                 self._sync_mw_from_obj_stack()
                 self.mw.refresh()
+                return
+            if isinstance(x, HP48Array) or isinstance(y, HP48Array):
+                try:
+                    if op == "+" and isinstance(x, HP48Array) and isinstance(y, HP48Array):
+                        mres = matrix_add(y, x)
+                    elif op == "-" and isinstance(x, HP48Array) and isinstance(y, HP48Array):
+                        mres = matrix_sub(y, x)
+                    elif op == "*":
+                        mres = matrix_mul(y, x)
+                    elif op == "/":
+                        mres = matrix_div(y, x)
+                    else:
+                        raise ValueError("Operacion incompatible")
+                    self.obj_stack = [mres] + self.obj_stack[2:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
                 return
         self.mw.press_key(self._OP_TECLAS[op])
         self._sync_obj_after_binary_mw()
@@ -1096,6 +1136,12 @@ class HP48Adapter:
                 self._sync_mw_from_obj_stack()
                 self.mw.refresh()
                 return
+            if isinstance(top0, HP48Array):
+                self._save_undo()
+                self.obj_stack[0] = matrix_neg(top0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
             if isinstance(top0, (int, float)):
                 self._save_undo()
                 self.obj_stack[0] = -float(top0)
@@ -1261,6 +1307,68 @@ class HP48Adapter:
                     else:
                         self.mw.stats.sub(float(px), float(py))
                 self._push_object(float(self.mw.stats.n), lift=False)
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "MTRW":
+            init_arr = self.obj_stack[0] if (self.obj_stack and isinstance(self.obj_stack[0], HP48Array)) else None
+            if self.mtrw_mode == "lcd" or not callable(self._on_mtrw):
+                form = HP48MatrixWriterForm.from_array(init_arr, decimal_comma=self._is_decimal_comma())
+                form._replace_top = init_arr is not None  # type: ignore[attr-defined]
+                self.lcd_form = form
+                self.mw.refresh()
+                return
+            res = self._on_mtrw(init_arr)
+            if isinstance(res, HP48Array):
+                self._save_undo()
+                self._push_object(res, lift=(init_arr is None and self.has_x))
+            return
+
+        if cmd in ("MVIEW", "CMVIEW") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            init_arr = self.obj_stack[0]
+            if callable(self._on_mtrw) and self.mtrw_mode != "lcd":
+                res = self._on_mtrw(init_arr)
+                if isinstance(res, HP48Array):
+                    self._save_undo()
+                    self._push_object(res, lift=False)
+            else:
+                form = HP48MatrixWriterForm.from_array(init_arr, decimal_comma=self._is_decimal_comma())
+                form._replace_top = True  # type: ignore[attr-defined]
+                self.lcd_form = form
+                self.mw.refresh()
+            return
+
+        if cmd in ("MDET", "CMDET") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                det_val = matrix_det(self.obj_stack[0])
+                self._save_undo()
+                self._push_object(det_val, lift=False)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("MINV", "CMINV") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                inv_val = matrix_inv(self.obj_stack[0])
+                self._save_undo()
+                self._push_object(inv_val, lift=False)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("MTRN", "TRAN") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            self._save_undo()
+            self._push_object(matrix_transpose(self.obj_stack[0]), lift=False)
+            return
+
+        if cmd in ("MSOLVE", "CMSOLVE") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48Array) and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                sol = matrix_solve(self.obj_stack[1], self.obj_stack[0])
+                self._save_undo()
+                self.obj_stack = [sol] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
                 self.mw.refresh()
             except ValueError as exc:
                 self.mw.display.setText(f"ERR: {exc}")
@@ -1559,6 +1667,18 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
+        if key == "LSHIFT":
+            self.lshift = not self.lshift
+            self.rshift = False
+            self.mw.refresh()
+            return
+
+        if key == "RSHIFT":
+            self.rshift = not self.rshift
+            self.lshift = False
+            self.mw.refresh()
+            return
+
         # Softkeys
         if raw_key.startswith("soft_") and len(raw_key) == 6:
             idx = ord(raw_key[-1]) - 65
@@ -1627,6 +1747,41 @@ class HP48Adapter:
                         self._push_object(HP48List(items) if len(items) > 1 else items[0], lift=bool(self.obj_stack))
                 self.mw.refresh()
                 return
+            if form.kind == "mtrw":
+                if lbl in ("\u2192ROW", "\u2192COL"):
+                    form.toggle_direction()
+                elif lbl == "+ROW":
+                    form.add_row()
+                elif lbl == "+COL":
+                    form.add_col()
+                elif lbl == "-ROW":
+                    form.del_row()
+                elif lbl == "-COL":
+                    form.del_col()
+                elif lbl == "( )":
+                    form.toggle_parens()
+                elif lbl in (",", ";"):
+                    form.insert_complex_sep()
+                elif lbl == "CLR":
+                    form.edit_buf = ""
+                    form.cells[form.cur_row][form.cur_col] = 0.0
+                elif lbl == "VIEW":
+                    cur_arr = form.to_array()
+                    repl = bool(getattr(form, "_replace_top", False))
+                    self.lcd_form = None
+                    if callable(self._on_mtrw):
+                        res = self._on_mtrw(cur_arr)
+                        if isinstance(res, HP48Array):
+                            self._save_undo()
+                            self._push_object(res, lift=(not repl and self.has_x))
+                elif lbl == "OK":
+                    arr = form.to_array()
+                    repl = bool(getattr(form, "_replace_top", False))
+                    self.lcd_form = None
+                    self._save_undo()
+                    self._push_object(arr, lift=(not repl and self.has_x))
+                self.mw.refresh()
+                return
             if form.kind == "multiline":
                 if lbl == "NL":
                     form.newline()
@@ -1651,6 +1806,29 @@ class HP48Adapter:
 
         if key in ("UP", "DOWN", "LEFT", "RIGHT"):
             form.move(key)
+            self.mw.refresh()
+            return
+
+        if form.kind == "mtrw":
+            used_l = self.lshift
+            used_r = self.rshift
+            self.lshift = False
+            self.rshift = False
+            if key == "NXT":
+                form.next_page()
+            elif key == "ENTER":
+                if not form.enter_step():
+                    arr = form.to_array()
+                    repl = bool(getattr(form, "_replace_top", False))
+                    self.lcd_form = None
+                    self._save_undo()
+                    self._push_object(arr, lift=(not repl and self.has_x))
+            elif used_l and key in ("+/-", "CHS"):
+                form.toggle_parens()
+            elif used_r and key in (".", "SPC"):
+                form.input_char(",")
+            elif key in ("<-", "DEL", "+/-", "CHS", "SPC") or len(key) == 1:
+                form.input_char(key)
             self.mw.refresh()
             return
 

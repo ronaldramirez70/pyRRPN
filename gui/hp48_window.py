@@ -389,6 +389,33 @@ class HP48GXPreview(QWidget):
                 fg = "#C9CFAF" if active else dk
                 self._text(painter, f"{k}: {v}", gx + 6, fy, gw - 12, 13, 8, fg, active, Qt.AlignmentFlag.AlignLeft)
             self._text(painter, form.get("status", ""), gx + 4, gy + gh - 28, gw - 8, 11, 6, dk, False, Qt.AlignmentFlag.AlignLeft)
+        elif kind == "mtrw":
+            grid = form.get("grid", [])
+            r0 = int(form.get("r0", 0))
+            c0 = int(form.get("c0", 0))
+            ncols_vis = max((len(r) for r in grid), default=1)
+            hdr_w = 18
+            cell_w = (gw - 8 - hdr_w) / max(1, ncols_vis)
+            y_hdr = gy + 42
+            for j in range(ncols_vis):
+                self._text(painter, str(c0 + j + 1), gx + 4 + hdr_w + j * cell_w, y_hdr, cell_w, 10, 6, dk, True)
+            for ri, row_items in enumerate(grid[:3]):
+                ry = gy + 53 + ri * 14
+                self._text(painter, f"{r0 + ri + 1}:", gx + 4, ry, hdr_w, 12, 6, dk, True, Qt.AlignmentFlag.AlignLeft)
+                for ci, cell in enumerate(row_items):
+                    cx = gx + 4 + hdr_w + ci * cell_w
+                    active = bool(cell.get("active", False))
+                    if active:
+                        painter.setBrush(QColor(dk))
+                        painter.setPen(Qt.PenStyle.NoPen)
+                        painter.drawRect(QRectF(cx + 1, ry, cell_w - 2, 12))
+                    fg = "#C9CFAF" if active else dk
+                    self._text(painter, cell.get("text", "0")[:8], cx + 2, ry, cell_w - 4, 12, 7, fg, active, Qt.AlignmentFlag.AlignRight)
+            eb = form.get("edit_buf", "")
+            cr = int(form.get("cur_row", 0)) + 1
+            cc = int(form.get("cur_col", 0)) + 1
+            status = f"({cr},{cc}): {eb}_" if eb else f"({cr},{cc}) [ENTER=apilar]"
+            self._text(painter, status, gx + 4, gy + gh - 24, gw - 8, 11, 7, dk, False, Qt.AlignmentFlag.AlignLeft)
         elif kind == "multiline":
             vis_lines = form.get("lines", [])
             scroll_top = int(form.get("scroll_top", 0))
@@ -815,6 +842,8 @@ class HP48GXWindow(QMainWindow):
             self.adapter._on_pyedit = self._open_edit_dialog
             self.adapter._on_chars = self._open_chars_dialog
             self.adapter._on_triang = self._open_triang_dialog
+            self.adapter._on_mtrw = self._open_mtrw_dialog
+            self.adapter.mtrw_mode = getattr(self.adapter.mw, "config", {}).get("hp48_mtrw_mode", "lcd")
             self.adapter.triang_mode = getattr(self.adapter.mw, "config", {}).get("hp48_triang_mode", "lcd")
             self.adapter._on_export = self._open_export_dialog
             self.adapter._on_import = self._open_import_dialog
@@ -896,6 +925,14 @@ class HP48GXWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Error", f"Archivo invalido: {exc}")
             return None
+
+    def _open_mtrw_dialog(self, initial_array=None):
+        from PySide6.QtWidgets import QDialog
+        from gui.hp48_mtrw_dialog import HP48MatrixWriterDialog
+        dlg = HP48MatrixWriterDialog(initial_array=initial_array, parent=self)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.result_array is not None:
+            return dlg.result_array
+        return None
 
     def _open_triang_dialog(self):
         from PySide6.QtWidgets import QDialog
