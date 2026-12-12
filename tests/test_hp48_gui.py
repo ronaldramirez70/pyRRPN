@@ -925,5 +925,43 @@ class TestHP48Gui(unittest.TestCase):
         self.assertFalse(pix.isNull())
 
 
+    def test_units_menu_and_convert_in_adapter(self):
+        from core.hp48_units import HP48UnitValue
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("6")
+        self.assertEqual(self.adapter.active_menu, "UNITS")
+        self.adapter._push_object(100.0, lift=True)
+        self.adapter._run_cmd("LENG")
+        self.assertEqual(self.adapter.active_menu, "LENG")
+        self.adapter._run_cmd("cm")
+        self.assertIsInstance(self.adapter.obj_stack[0], HP48UnitValue)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "cm")
+        self.adapter._run_cmd("m")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].value, 1.0, places=6)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "m")
+        self.adapter._push_object(HP48UnitValue(1.0, "ft"), lift=True)
+        self.adapter._run_cmd("CONVERT")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].value, 3.280839895, places=4)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "ft")
+        self.adapter._run_cmd("UVAL")
+        self.assertIsInstance(self.adapter.obj_stack[0], float)
+
+    def test_stat_operations_on_list_and_array(self):
+        from core.hp48_objects import HP48Array, HP48List
+        self.adapter._push_object(HP48List([10.0, 20.0, 30.0]), lift=True)
+        self.adapter._run_cmd("MEAN")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 20.0, places=6)
+
+        self.adapter._push_object(HP48Array([[1.0, 3.0], [2.0, 5.0], [3.0, 7.0]]), lift=True)
+        self.adapter._run_cmd("LR")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 2.0, places=6)
+        self.assertAlmostEqual(self.adapter.obj_stack[1], 1.0, places=6)
+
+        self.adapter._run_cmd("CLΣ")
+        self.adapter._push_object(HP48Array([[1.0, 2.0], [3.0, 4.0]]), lift=True)
+        self.adapter._run_cmd("Σ+")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 2.0, places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

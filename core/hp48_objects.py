@@ -145,4 +145,10 @@ def parse_hp48_object(raw: str) -> Any:
         parts = s[1:-1].split(",", 1)
         if _NUM_RE.match(parts[0].strip()) and _NUM_RE.match(parts[1].strip()):
             return HP48Complex(float(parts[0].strip()), float(parts[1].strip()))
+    if "_" in s:
+        num_p, unit_p = s.split("_", 1)
+        if _NUM_RE.match(num_p.strip()):
+            from core.hp48_units import HP48UnitValue, is_known_unit
+            if is_known_unit(unit_p.strip()):
+                return HP48UnitValue(float(num_p.strip()), unit_p.strip())
     return s
