@@ -21,8 +21,8 @@ class HP48GXPreview(QWidget):
     DESIGN_WIDTH = 296
     DESIGN_HEIGHT = 598
 
-    LCD_Y = 42
-    LCD_HEIGHT = 128
+    LCD_Y = 36
+    LCD_HEIGHT = 134
     LCD_GLASS_MARGIN = 4
 
     SOFT_KEY_Y = 182
@@ -235,26 +235,13 @@ class HP48GXPreview(QWidget):
                            "#3A3F3D", "#222524", 2)
 
     def _draw_branding(self, painter):
-        self._rounded_rect(painter, 20, 12, 22, 18, "#D8DCD6", "#B9BEB8", 2)
-        self._text(painter, "hp", 20, 12, 22, 18, 11, "#4E5452", True, italic=True)
+        self._rounded_rect(painter, 20, 10, 22, 18, "#D8DCD6", "#B9BEB8", 2)
+        self._text(painter, "hp", 20, 10, 22, 18, 11, "#4E5452", True, italic=True)
 
-        self._text(painter, "HEWLETT", 46, 12, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
-        self._text(painter, "PACKARD", 46, 22, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
-        self._text(painter, "48GX", 100, 12, 42, 18, 12, "#E4E8E2", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "HEWLETT", 46, 10, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "PACKARD", 46, 20, 52, 10, 7, "#D5D9D3", True, Qt.AlignmentFlag.AlignLeft)
+        self._text(painter, "48GX", 100, 10, 42, 18, 12, "#E4E8E2", True, Qt.AlignmentFlag.AlignLeft)
 
-        badge = QPolygonF([
-            QPointF(232, 12), QPointF(276, 12), QPointF(272, 28), QPointF(228, 28),
-        ])
-        painter.setPen(QPen(QColor("#8E948F"), 1))
-        painter.setBrush(QColor("#DDE1DB"))
-        painter.drawPolygon(badge)
-        painter.setPen(QPen(QColor("#39D8D2"), 2))
-        painter.setBrush(QColor("#39D8D2"))
-        painter.drawPolygon(QPolygonF([
-            QPointF(280, 10), QPointF(286, 10), QPointF(282, 30), QPointF(276, 30),
-        ]))
-        self._text(painter, "128K RAM", 226, 30, 60, 10, 7, "#E4E8E2", True,
-                  Qt.AlignmentFlag.AlignRight, italic=True)
 
     def _draw_display(self, painter):
         self._rounded_rect(painter, 18, self.LCD_Y, 256, self.LCD_HEIGHT,
@@ -288,10 +275,10 @@ class HP48GXPreview(QWidget):
 
         self._draw_annunciators(painter, gx, gy)
 
-        self._text(painter, header, gx + 4, gy + 15, gw - 8, 12, 7, dk, True,
+        self._text(painter, header, gx + 4, gy + 13, gw - 8, 12, 7, dk, True,
                   Qt.AlignmentFlag.AlignLeft)
         painter.setPen(QPen(QColor(dk), 1))
-        painter.drawLine(QPointF(gx + 3, gy + 30), QPointF(gx + gw - 3, gy + 30))
+        painter.drawLine(QPointF(gx + 3, gy + 26), QPointF(gx + gw - 3, gy + 26))
 
         stack_family = "Lucida Console"
         stack_font = QFont(stack_family, 9)
@@ -322,20 +309,20 @@ class HP48GXPreview(QWidget):
             cmd_line = state.get("cmd_line", "")
             cmd_cursor = max(0, min(len(cmd_line), state.get("cmd_cursor", len(cmd_line))))
             for i, (lvl, lvl_idx) in enumerate([("3", 1), ("2", 2), ("1", 3)]):
-                y_row = gy + 33 + i * 14
+                y_row = gy + 30 + i * 19
                 self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[lvl_idx] if lvl_idx < len(levels) else ""
                 if val:
                     self._text(painter, _elide_stack(val), gx + 22, y_row, gw - 28, 13,
                               9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
-            y_cmd = gy + 33 + 3 * 14
+            y_cmd = gy + 30 + 3 * 19
             cmd_disp = _scroll_cmd(cmd_line, cmd_cursor)
             self._text(painter, cmd_disp, gx + 4, y_cmd, gw - 10, 13,
                       9, dk, True, Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextSingleLine, family=stack_family)
         else:
             for i, lvl in enumerate(["4", "3", "2", "1"]):
-                y_row = gy + 33 + i * 14
+                y_row = gy + 30 + i * 19
                 self._text(painter, lvl + ":", gx + 4, y_row, 18, 13,
                           8, dk, False, Qt.AlignmentFlag.AlignLeft)
                 val = levels[i] if i < len(levels) else ""
@@ -344,7 +331,7 @@ class HP48GXPreview(QWidget):
                               9, dk, True, Qt.AlignmentFlag.AlignRight | Qt.TextFlag.TextSingleLine, family=stack_family)
 
         mw = (gw - 11) / 6
-        my = gy + gh - 16
+        my = gy + gh - 15
         for i, label in enumerate((menu + [""] * 6)[:6]):
             mx = gx + 3 + i * (mw + 1.0)
             painter.setBrush(QColor(dk))
