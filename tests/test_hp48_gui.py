@@ -1196,5 +1196,51 @@ class TestHP48Gui(unittest.TestCase):
         self.assertIsNone(self.adapter.lcd_form)
         self.assertIsInstance(self.adapter.obj_stack[0], HP48Program)
 
+    def test_hp48_matrix_writer_lcd_and_ops(self):
+        from core.hp48_objects import HP48Array
+        from gui.hp48_mtrw_dialog import HP48MatrixWriterDialog
+        adp = self.adapter
+        adp.mtrw_mode = "lcd"
+        adp._run_cmd("MTRW")
+        self.assertIsNotNone(adp.lcd_form)
+        self.assertEqual(adp.lcd_form.kind, "mtrw")
+        # Ingresar [[1, 2], [3, 4]] en LCD
+        for seq in ("1", "2", "3", "4"):
+            adp.press_key(seq)
+            adp.press_key("ENTER")
+        adp.press_key("ENTER")  # edit_buf vacio -> apila
+        self.assertIsNone(adp.lcd_form)
+        self.assertIsInstance(adp.obj_stack[0], HP48Array)
+        self.assertEqual(adp.obj_stack[0].rows, [[1.0, 2.0], [3.0, 4.0]])
+        # Operaciones matriciales sobre HP48Array
+        adp._run_cmd("DUP")
+        adp._apply_binary_op("+")
+        self.assertEqual(adp.obj_stack[0].rows, [[2.0, 4.0], [6.0, 8.0]])
+        adp._run_cmd("MDET")
+        self.assertAlmostEqual(adp.obj_stack[0], -8.0, places=6)
+        # Dialogo PC QTableWidget
+        dlg = HP48MatrixWriterDialog(initial_array=HP48Array([[1.0, 2.0], [3.0, 4.0]]))
+        self.assertEqual(dlg.table.rowCount(), 2)
+        self.assertEqual(dlg.table.columnCount(), 2)
+        dlg._accept_matrix()
+        self.assertEqual(dlg.result_array.rows, [[1.0, 2.0], [3.0, 4.0]])
+        # Matriz compleja en LCD con LSHIFT + +/- para parentesis y CMDET
+        adp.obj_stack.clear()
+        adp._run_cmd("MTRW")
+        adp.press_key("r6c1_lshift")
+        adp.press_key("+/-")  # (
+        adp.press_key("1")
+        adp.press_key("SPC")  # ,
+        adp.press_key("2")
+        adp.press_key("r6c1_lshift")
+        adp.press_key("+/-")  # )
+        adp.press_key("ENTER")
+        adp.press_key("soft_F")  # OK
+        self.assertIsInstance(adp.obj_stack[0], HP48Array)
+        self.assertEqual(adp.obj_stack[0].rows[0][0].re, 1.0)
+        self.assertEqual(adp.obj_stack[0].rows[0][0].im, 2.0)
+        adp._run_cmd("CMDET")
+        self.assertEqual(adp.obj_stack[0], 0.0)
+
 if __name__ == "__main__":
     unittest.main()

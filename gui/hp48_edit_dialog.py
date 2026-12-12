@@ -55,6 +55,7 @@ class HP48EditDialog(QDialog):
             ("\u00AB \u00BB", lambda: self._insert_pair("\u00AB ", " \u00BB")),
             ("{ }", lambda: self._insert_pair("{ ", " }")),
             ("[ ]", lambda: self._insert_pair("[ ", " ]")),
+            ("( )", lambda: self._insert_pair("(", ")")),
         ):
             b = QPushButton(label, self)
             b.clicked.connect(fn)
