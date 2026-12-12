@@ -100,7 +100,7 @@ class HP48TriangleDialog(QDialog):
         lay.addLayout(row1)
 
         row2 = QHBoxLayout()
-        self.btn_enter = QPushButton("ENTER (Apilar {a b c A B C})", self)
+        self.btn_enter = QPushButton("ENTER (Apilar {S1 A1 S2 A2 S3 A3 AREA})", self)
         self.btn_cancel = QPushButton("Cerrar", self)
         row2.addWidget(self.btn_enter)
         row2.addWidget(self.btn_cancel)
@@ -160,5 +160,5 @@ class HP48TriangleDialog(QDialog):
         if self._sol is None:
             return
         cur = self._sol.alt if (self._showing_alt and self._sol.alt is not None) else self._sol
-        self.result_values = [cur.a, cur.b, cur.c, cur.A, cur.B, cur.C]
+        self.result_values = [cur.a, cur.C, cur.b, cur.A, cur.c, cur.B, cur.area]
         self.accept()

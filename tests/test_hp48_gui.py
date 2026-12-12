@@ -872,10 +872,13 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(float(dlg.inputs["C"].text()), 90.0, places=4)
         self.assertIn("Area=6", dlg.status_lbl.text())
         dlg._on_accept()
-        self.assertEqual(len(dlg.result_values), 6)
+        self.assertEqual(len(dlg.result_values), 7)
+        self.assertAlmostEqual(dlg.result_values[0], 3.0, places=4)
+        self.assertAlmostEqual(dlg.result_values[1], 90.0, places=4)
+        self.assertAlmostEqual(dlg.result_values[6], 6.0, places=4)
 
-        # TRIANG con callback apila lista {a b c A B C}
-        self.adapter._on_triang = lambda: [3.0, 4.0, 5.0, 36.87, 53.13, 90.0]
+        # TRIANG con callback apila lista {S1 A1 S2 A2 S3 A3 AREA}
+        self.adapter._on_triang = lambda: [3.0, 90.0, 4.0, 36.87, 5.0, 53.13, 6.0]
         self.adapter._run_cmd("TRIANG")
         self.assertEqual(len(self.adapter.obj_stack), 1)
 
