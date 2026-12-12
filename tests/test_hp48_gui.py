@@ -1009,5 +1009,51 @@ class TestHP48Gui(unittest.TestCase):
         dlg.compute_roots()
         self.assertGreaterEqual(len(dlg._last_roots), 3)
 
+
+    def test_rpl_and_symbolic_in_adapter(self):
+        from core.hp48_objects import HP48Algebraic, HP48List, HP48Program
+
+        # RPL con FOR .. NEXT y -> local
+        self.adapter._push_object(HP48Program("0 1 4 FOR i i + NEXT"), lift=True)
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 10.0)
+
+        # SYMBOLIC: DERIV, EXPAND, FACTOR, SOLVE
+        self.adapter.press_key("r7c1_rshift")
+        self.adapter.press_key("9")
+        self.assertEqual(self.adapter.active_menu, "SYMBOLIC")
+
+        self.adapter._push_object(HP48Algebraic("X^3"), lift=True)
+        self.adapter._run_cmd("DERIV")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("3*X^2"))
+
+        self.adapter._push_object(HP48Algebraic("(X + 1)^2"), lift=True)
+        self.adapter._run_cmd("EXPAND")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("X^2 + 2*X + 1"))
+
+        self.adapter._run_cmd("FACTOR")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("(X + 1)^2"))
+
+        self.adapter._push_object(HP48Algebraic("X^2 - 9"), lift=True)
+        self.adapter._run_cmd("SOLVE")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([-3.0, 3.0]))
+
+
+    def test_prg_brch_menu_inserts_rpl_keywords(self):
+        self.adapter.press_key("PRG")
+        self.assertEqual(self.adapter.active_menu, "PRG")
+        self.adapter.press_softkey(0)  # BRCH
+        self.assertEqual(self.adapter.active_menu, "BRCH")
+        self.assertEqual(self.adapter._page_slice(), ["IF", "THEN", "ELSE", "END", "FOR", "NEXT"])
+
+        self.adapter._insert_cmd_text("\u00ab 0 1 5 ")
+        self.adapter.press_softkey(4)  # FOR
+        self.adapter._insert_cmd_text("i i + ")
+        self.adapter.press_softkey(5)  # NEXT
+        self.adapter._insert_cmd_text("\u00bb")
+        self.adapter.press_key("ENTER")
+        self.adapter.press_key("EVAL")
+        self.assertEqual(self.adapter.obj_stack[0], 15.0)
+
 if __name__ == "__main__":
     unittest.main()
