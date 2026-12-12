@@ -11,7 +11,7 @@ from gui.config_loader import load_config
 
 config = load_config()
 gui = "hp48" if "--hp48" in sys.argv else config.get("gui", "bmp")
-os.environ["QT_SCALE_FACTOR"] = "1.2" if gui == "hp41" else "1"
+os.environ["QT_SCALE_FACTOR"] = "1.2" if gui == "hp41" else (str(config.get("hp48_scale", "0.9")) if gui == "hp48" else "1")
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFontDatabase
