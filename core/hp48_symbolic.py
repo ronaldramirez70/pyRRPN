@@ -129,3 +129,22 @@ def sym_subst(expr: str, var: str, value_expr: str) -> str:
     parsed = sym_parse(expr)
     val = sym_parse(value_expr)
     return sym_format(sp.simplify(parsed.subs(sym_v, val)))
+
+
+def sym_laplace(expr: str, var: str = "T", s_var: str = "S") -> str:
+    t = sp.Symbol(var)
+    s = sp.Symbol(s_var)
+    f = sym_parse(expr)
+    res = sp.laplace_transform(f, t, s, noconds=True)
+    return sym_format(sp.simplify(res))
+
+
+def sym_ilaplace(expr: str, s_var: str = "S", var: str = "T") -> str:
+    s = sp.Symbol(s_var)
+    t = sp.Symbol(var, positive=True)
+    ld = dict(_FUNC_LOCALS)
+    ld[s_var] = s
+    f = parse_expr(_clean_expr(expr), local_dict=ld, transformations=_TRANSFORMS)
+    res = sp.inverse_laplace_transform(f, s, t)
+    res = res.subs(sp.Heaviside(t), 1)
+    return sym_format(sp.simplify(res))

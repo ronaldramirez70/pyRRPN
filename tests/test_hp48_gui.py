@@ -1373,5 +1373,37 @@ class TestHP48Gui(unittest.TestCase):
         adp._run_cmd("SQRT")
         self.assertEqual(adp.obj_stack[0], HP48Complex(0.0, 2.0))
 
+    def test_vectors_fft_and_laplace(self):
+        from core.hp48_objects import HP48Algebraic, HP48Array
+        adp = self.adapter
+
+        adp.obj_stack = [4.0, 3.0]
+        adp._run_cmd("\u2192V2")
+        self.assertEqual(adp.obj_stack[0], HP48Array([3.0, 4.0]))
+
+        adp._run_cmd("DUP")
+        adp._run_cmd("ABS")
+        self.assertAlmostEqual(adp.obj_stack[0], 5.0, places=6)
+        adp._run_cmd("DROP")
+
+        adp._run_cmd("V\u2192")
+        self.assertEqual(adp.obj_stack[:2], [4.0, 3.0])
+
+        adp.obj_stack = [HP48Array([0.0, 1.0, 0.0]), HP48Array([1.0, 0.0, 0.0])]
+        adp._run_cmd("CROSS")
+        self.assertEqual(adp.obj_stack[0].rows, [0.0, 0.0, 1.0])
+
+        adp.obj_stack = [HP48Array([1.0, 0.0, 1.0, 0.0])]
+        adp._run_cmd("FFT")
+        self.assertEqual(adp.obj_stack[0].rows, [2.0, 0.0, 2.0, 0.0])
+        adp._run_cmd("IFFT")
+        self.assertEqual(adp.obj_stack[0].rows, [1.0, 0.0, 1.0, 0.0])
+
+        adp.obj_stack = [HP48Algebraic("EXP(-2*T)")]
+        adp._run_cmd("LAPLACE")
+        self.assertIsInstance(adp.obj_stack[0], HP48Algebraic)
+        adp._run_cmd("ILAPLACE")
+        self.assertIsInstance(adp.obj_stack[0], HP48Algebraic)
+
 if __name__ == "__main__":
     unittest.main()

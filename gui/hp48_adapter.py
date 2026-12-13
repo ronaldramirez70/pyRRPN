@@ -36,6 +36,13 @@ from core.hp48_objects import (
     parse_hp48_object,
 )
 
+from core.hp48_transforms import (
+    fft as vec_fft,
+    ifft as vec_ifft,
+    vector_cross,
+    vector_dot,
+    vector_norm,
+)
 from core.hp48_prob import (
     HP48RNG,
     comb as prob_comb,
@@ -68,7 +75,9 @@ from core.hp48_symbolic import (
     sym_deriv,
     sym_expand,
     sym_factor,
+    sym_ilaplace,
     sym_intg,
+    sym_laplace,
     sym_limit,
     sym_simplify,
     sym_solve,
@@ -201,14 +210,15 @@ class HP48Adapter:
         self._menus = {
             "MTH": [
                 "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
-                "PROB", "", "", "", "", "",
+                "PROB", "FFT", "IFFT", "", "", "",
             ],
             "PROB": [
                 "COMB", "PERM", "FACT", "RAND", "RDZ", "UTPC",
                 "UTPF", "UTPN", "UTPT", "", "", "",
             ],
             "VECTR": [
-                "P-R", "R-P", "TRIANG", "ASA", "SAS", "SSS",
+                "P-R", "R-P", "DOT", "CROSS", "ABS", "V\u2192",
+                "\u2192V2", "\u2192V3", "TRIANG", "ASA", "SAS", "SSS",
                 "SAA", "SSA", "", "", "", "",
             ],
             "CMPLX": [
@@ -275,6 +285,7 @@ class HP48Adapter:
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SIMPLIFY", "EXPAND", "FACTOR",
                 "SOLVE", "TAYLOR", "LIMIT", "SUBST", "SUM", "EVAL",
+                "LAPLACE", "ILAPLACE", "", "", "", "",
             ],
             "LIBRARY": [
                 "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
@@ -882,6 +893,56 @@ class HP48Adapter:
             self.obj_stack = [res] + self.obj_stack[2:]
             self._sync_mw_from_obj_stack()
             self.mw.refresh()
+            return
+        if cmd == "ABS" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            self._save_undo()
+            self._push_object(vector_norm(self.obj_stack[0]), lift=False)
+            return
+        if cmd in ("DOT", "CROSS") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], HP48Array) and isinstance(self.obj_stack[1], HP48Array):
+            try:
+                res = vector_dot(self.obj_stack[1], self.obj_stack[0]) if cmd == "DOT" else vector_cross(self.obj_stack[1], self.obj_stack[0])
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd in ("V\u2192", "V->") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            arr = self.obj_stack[0]
+            elems = list(arr.rows[0]) if (arr.rows and isinstance(arr.rows[0], list) and len(arr.rows) == 1) else [v for r in arr.rows for v in (r if isinstance(r, list) else [r])]
+            self._save_undo()
+            self.obj_stack = list(reversed(elems)) + self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192V2", "->V2") and len(self.obj_stack) >= 2:
+            self._save_undo()
+            self.obj_stack = [HP48Array([self.obj_stack[1], self.obj_stack[0]])] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192V3", "->V3") and len(self.obj_stack) >= 3:
+            self._save_undo()
+            self.obj_stack = [HP48Array([self.obj_stack[2], self.obj_stack[1], self.obj_stack[0]])] + self.obj_stack[3:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("FFT", "IFFT") and self.obj_stack and isinstance(self.obj_stack[0], (HP48Array, HP48List)):
+            try:
+                res = vec_fft(self.obj_stack[0]) if cmd == "FFT" else vec_ifft(self.obj_stack[0])
+                self._save_undo()
+                self._push_object(res, lift=False)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd in ("LAPLACE", "ILAPLACE") and self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic):
+            try:
+                res_expr = sym_laplace(self.obj_stack[0].expr) if cmd == "LAPLACE" else sym_ilaplace(self.obj_stack[0].expr)
+                self._save_undo()
+                self._push_object(HP48Algebraic(res_expr), lift=False)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
             return
         if cmd == "BEG":
             self.cmd_cursor = 0
