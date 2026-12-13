@@ -401,7 +401,8 @@ class HP48Adapter:
                 "DRAW", "PLOT", "ROOTS", "EQW", "VIEW", "MVIEW",
                 "XRNG", "YRNG", "FUNCTION", "POLAR", "PARAMETRIC", "SCATTER",
                 "HISTOGRAM", "AREA", "SLOPE", "ISECT", "TRACE", "PPAR",
-                "ERASE", "DIFFEQ", "", "", "", "",
+                "ERASE", "DIFFEQ", "SLOPEFIELD", "CONIC", "TRUTH", "BAR",
+                "WIREFRAME", "PS-CONTOUR", "Y-SLICE", "GRIDMAP", "PARAMETRIC-SURFACE", "",
             ],
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SIMPLIFY", "EXPAND", "FACTOR",
@@ -922,7 +923,7 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
-        if cmd in ("FUNCTION", "POLAR", "PARAMETRIC", "DIFFEQ", "SCATTER", "HISTOGRAM"):
+        if cmd in ("FUNCTION", "POLAR", "PARAMETRIC", "DIFFEQ", "SLOPEFIELD", "CONIC", "TRUTH", "BAR", "SCATTER", "HISTOGRAM", "WIREFRAME", "PS-CONTOUR", "Y-SLICE", "GRIDMAP", "PARAMETRIC-SURFACE"):
             self.ppar["ptype"] = cmd
             self.vars["PPAR"] = dict(self.ppar)
             self.mw.display.setText(f"PTYPE: {cmd}")

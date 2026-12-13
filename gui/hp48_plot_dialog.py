@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from core.hp48_plot import find_extrema, find_roots, sample_function, sample_conic_grid, sample_truth_grid, sample_bar, sample_surface_grid, sample_y_slice, sample_gridmap, sample_parametric_surface
+from core.hp48_plot import find_extrema, find_roots, sample_function, sample_conic_grid, sample_truth_grid, sample_bar, sample_surface_grid, sample_y_slice, sample_gridmap, sample_parametric_surface, zoom_range
 from core.hp48_plot import parse_plot_bound
 from core.hp48_plot import default_plot_range
 
@@ -40,6 +40,7 @@ class HP48PlotDialog(QDialog):
         self._trace_ys: List[float] = []
         self._trace_idx: int = 0
         self._trace_marker = None
+        self._has_drawn = False
 
         root = QVBoxLayout(self)
 
@@ -115,6 +116,40 @@ class HP48PlotDialog(QDialog):
         opts.addStretch(1)
         root.addLayout(opts)
 
+        adv = QHBoxLayout()
+        adv.addWidget(QLabel("RES:", self))
+        self.cb_res = QComboBox(self)
+        self.cb_res.addItems(["100", "200", "400", "800"])
+        self.cb_res.setCurrentText("400")
+        adv.addWidget(self.cb_res)
+
+        adv.addWidget(QLabel("Elev:", self))
+        self.ed_elev = QLineEdit("30", self)
+        self.ed_elev.setMaximumWidth(42)
+        adv.addWidget(self.ed_elev)
+
+        adv.addWidget(QLabel("Azim:", self))
+        self.ed_azim = QLineEdit("-60", self)
+        self.ed_azim.setMaximumWidth(42)
+        adv.addWidget(self.ed_azim)
+
+        self.chk_superpose = QCheckBox("Superpose", self)
+        self.chk_superpose.setChecked(False)
+        adv.addWidget(self.chk_superpose)
+
+        self.chk_shade3d = QCheckBox("Shade 3D", self)
+        self.chk_shade3d.setChecked(False)
+        adv.addWidget(self.chk_shade3d)
+
+        self.btn_zin = QPushButton("Z-IN", self)
+        self.btn_zout = QPushButton("Z-OUT", self)
+        self.btn_zauto = QPushButton("Z-AUTO", self)
+        self.btn_zstd = QPushButton("Z-STD", self)
+        for zb in (self.btn_zin, self.btn_zout, self.btn_zauto, self.btn_zstd):
+            adv.addWidget(zb)
+        adv.addStretch(1)
+        root.addLayout(adv)
+
         self.figure = Figure(figsize=(5.2, 3.2), dpi=100, facecolor="#9AA78A")
         self.canvas = FigureCanvas(self.figure)
         self.ax = self.figure.add_subplot(111)
@@ -146,6 +181,10 @@ class HP48PlotDialog(QDialog):
         root.addLayout(btns)
 
         self.btn_draw.clicked.connect(self.draw_plot)
+        self.btn_zin.clicked.connect(self.zoom_in)
+        self.btn_zout.clicked.connect(self.zoom_out)
+        self.btn_zauto.clicked.connect(self.zoom_auto)
+        self.btn_zstd.clicked.connect(self.zoom_std)
         self.btn_roots.clicked.connect(self.compute_roots)
         self.btn_area.clicked.connect(self.compute_area)
         self.btn_slope.clicked.connect(self.compute_slope)
@@ -199,6 +238,10 @@ class HP48PlotDialog(QDialog):
             self.cb_mode.blockSignals(False)
         try:
             expr, xmin, xmax, mode = self._params()
+            res_n = int(self.cb_res.currentText()) if hasattr(self, "cb_res") else 400
+            n2d = max(31, min(101, res_n // 5))
+            n3d = max(15, min(61, res_n // 12))
+            np3 = max(15, min(45, res_n // 15))
             ptype = self.cb_type.currentText() if hasattr(self, "cb_type") else "FUNCTION"
             if ptype == "SCATTER" and self.scatter_data is not None:
                 xs, ys = sample_scatter(self.scatter_data)
@@ -206,10 +249,10 @@ class HP48PlotDialog(QDialog):
                 width = max(1e-6, (xmax - xmin) / 6.0)
                 xs, ys = sample_histogram(self.scatter_data, xmin, width, 6)
             elif ptype == "POLAR":
-                xs, ys = sample_polar(expr, xmin, xmax, num_points=400, angle_mode=mode)
+                xs, ys = sample_polar(expr, xmin, xmax, num_points=res_n, angle_mode=mode)
             elif ptype == "PARAMETRIC":
                 expr2 = self.ed_expr2.text().strip() or "SIN(T)"
-                xs, ys = sample_parametric(expr, expr2, xmin, xmax, num_points=400, angle_mode=mode)
+                xs, ys = sample_parametric(expr, expr2, xmin, xmax, num_points=res_n, angle_mode=mode)
             elif ptype == "DIFFEQ":
                 raw_ic = self.ed_expr2.text().strip()
                 x0, y0 = 0.0, 1.0
@@ -223,7 +266,7 @@ class HP48PlotDialog(QDialog):
                     ymin_b = parse_plot_bound(self.ed_ymin.text())
                     ymax_b = parse_plot_bound(self.ed_ymax.text())
                 grid_xs, grid_ys, grid_z = sample_conic_grid(
-                    expr, xmin, xmax, ymin_b, ymax_b, nx=81, ny=81, angle_mode=mode
+                    expr, xmin, xmax, ymin_b, ymax_b, nx=n2d, ny=n2d, angle_mode=mode
                 )
                 xs, ys = [], []
             elif ptype == "TRUTH":
@@ -232,7 +275,7 @@ class HP48PlotDialog(QDialog):
                     ymin_b = parse_plot_bound(self.ed_ymin.text())
                     ymax_b = parse_plot_bound(self.ed_ymax.text())
                 grid_xs, grid_ys, grid_mask = sample_truth_grid(
-                    expr, xmin, xmax, ymin_b, ymax_b, nx=61, ny=61, angle_mode=mode
+                    expr, xmin, xmax, ymin_b, ymax_b, nx=n2d, ny=n2d, angle_mode=mode
                 )
                 xs, ys = [], []
             elif ptype == "SLOPEFIELD":
@@ -256,7 +299,7 @@ class HP48PlotDialog(QDialog):
                     ymin_b = parse_plot_bound(self.ed_ymin.text())
                     ymax_b = parse_plot_bound(self.ed_ymax.text())
                 grid_xs, grid_ys, grid_z = sample_surface_grid(
-                    expr, xmin, xmax, ymin_b, ymax_b, nx=31, ny=31, angle_mode=mode
+                    expr, xmin, xmax, ymin_b, ymax_b, nx=n3d, ny=n3d, angle_mode=mode
                 )
                 xs, ys = [], []
             elif ptype == "Y-SLICE":
@@ -285,11 +328,11 @@ class HP48PlotDialog(QDialog):
                     vmin_b = parse_plot_bound(self.ed_ymin.text())
                     vmax_b = parse_plot_bound(self.ed_ymax.text())
                 px_grid, py_grid, pz_grid = sample_parametric_surface(
-                    expr, ey, ez, xmin, xmax, vmin_b, vmax_b, nu=25, nv=25, angle_mode=mode
+                    expr, ey, ez, xmin, xmax, vmin_b, vmax_b, nu=np3, nv=np3, angle_mode=mode
                 )
                 xs, ys = [], []
             else:
-                xs, ys = sample_function(expr, xmin, xmax, num_points=400, angle_mode=mode)
+                xs, ys = sample_function(expr, xmin, xmax, num_points=res_n, angle_mode=mode)
         except Exception as exc:
             self.lbl_status.setText(f"Error: {exc}")
             return
@@ -329,7 +372,11 @@ class HP48PlotDialog(QDialog):
         elif ptype_draw == "WIREFRAME":
             X_m, Y_m = np.meshgrid(grid_xs, grid_ys)
             Z_m = np.array(grid_z, dtype=float)
-            self.ax.plot_wireframe(X_m, Y_m, Z_m, color="#1f2618", linewidth=0.8)
+            if hasattr(self, "chk_shade3d") and self.chk_shade3d.isChecked():
+                self.ax.plot_surface(X_m, Y_m, Z_m, cmap="YlGn", edgecolor="#1f2618", linewidth=0.3, alpha=0.9)
+            else:
+                self.ax.plot_wireframe(X_m, Y_m, Z_m, color="#1f2618", linewidth=0.8)
+            self._apply_3d_view()
         elif ptype_draw == "PS-CONTOUR":
             self.ax.contourf(grid_xs, grid_ys, grid_z, levels=12, cmap="YlGn", alpha=0.7)
             self.ax.contour(grid_xs, grid_ys, grid_z, levels=12, colors=["#1f2618"], linewidths=0.7)
@@ -344,13 +391,12 @@ class HP48PlotDialog(QDialog):
             for us, vs in gm_v_lines:
                 self.ax.plot(us, vs, color="#4b5740", linewidth=0.9)
         elif ptype_draw == "PARAMETRIC-SURFACE":
-            self.ax.plot_wireframe(
-                np.array(px_grid, dtype=float),
-                np.array(py_grid, dtype=float),
-                np.array(pz_grid, dtype=float),
-                color="#1f2618",
-                linewidth=0.7,
-            )
+            Xp, Yp, Zp = np.array(px_grid, dtype=float), np.array(py_grid, dtype=float), np.array(pz_grid, dtype=float)
+            if hasattr(self, "chk_shade3d") and self.chk_shade3d.isChecked():
+                self.ax.plot_surface(Xp, Yp, Zp, cmap="YlGn", edgecolor="#1f2618", linewidth=0.3, alpha=0.9)
+            else:
+                self.ax.plot_wireframe(Xp, Yp, Zp, color="#1f2618", linewidth=0.7)
+            self._apply_3d_view()
         elif ptype_draw == "CONIC":
             self.ax.contour(grid_xs, grid_ys, grid_z, levels=[0.0], colors=["#1f2618"], linewidths=1.8)
             self.ax.set_ylim(grid_ys[0], grid_ys[-1])
@@ -397,6 +443,7 @@ class HP48PlotDialog(QDialog):
         self.figure.tight_layout(pad=0.8)
         if hasattr(self, "btn_trace") and self.btn_trace.isChecked():
             self._update_trace_marker(draw=False)
+        self._has_drawn = True
         self.canvas.draw_idle()
 
     def compute_area(self):
@@ -543,3 +590,74 @@ class HP48PlotDialog(QDialog):
                 self.trace_step(1)
                 return
         super().keyPressEvent(event)
+
+
+    def _apply_3d_view(self):
+        try:
+            elev = float(self.ed_elev.text().strip()) if hasattr(self, "ed_elev") and self.ed_elev.text().strip() else 30.0
+        except Exception:
+            elev = 30.0
+        try:
+            azim = float(self.ed_azim.text().strip()) if hasattr(self, "ed_azim") and self.ed_azim.text().strip() else -60.0
+        except Exception:
+            azim = -60.0
+        if hasattr(self.ax, "view_init"):
+            self.ax.view_init(elev=elev, azim=azim)
+
+    def _zoom_by(self, factor: float):
+        try:
+            _, xmin, xmax, _ = self._params()
+        except Exception:
+            return
+        center_x = None
+        center_y = None
+        if hasattr(self, "btn_trace") and self.btn_trace.isChecked() and self._trace_xs:
+            import math
+            idx = max(0, min(self._trace_idx, len(self._trace_xs) - 1))
+            if not math.isnan(self._trace_xs[idx]) and not math.isnan(self._trace_ys[idx]):
+                center_x = self._trace_xs[idx]
+                center_y = self._trace_ys[idx]
+        nx0, nx1 = zoom_range(xmin, xmax, factor, center=center_x)
+        self.ed_xmin.setText(f"{nx0:.6g}")
+        self.ed_xmax.setText(f"{nx1:.6g}")
+        if (
+            hasattr(self, "chk_autoscale")
+            and not self.chk_autoscale.isChecked()
+            and self.ed_ymin.text().strip()
+            and self.ed_ymax.text().strip()
+        ):
+            try:
+                y0 = parse_plot_bound(self.ed_ymin.text())
+                y1 = parse_plot_bound(self.ed_ymax.text())
+                ny0, ny1 = zoom_range(y0, y1, factor, center=center_y)
+                self.ed_ymin.setText(f"{ny0:.6g}")
+                self.ed_ymax.setText(f"{ny1:.6g}")
+            except Exception:
+                pass
+        self.draw_plot()
+
+    def zoom_in(self):
+        self._zoom_by(0.5)
+
+    def zoom_out(self):
+        self._zoom_by(2.0)
+
+    def zoom_auto(self):
+        if hasattr(self, "chk_autoscale"):
+            self.chk_autoscale.setChecked(True)
+        self.draw_plot()
+
+    def zoom_std(self):
+        ptype = self.cb_type.currentText() if hasattr(self, "cb_type") else "FUNCTION"
+        mode = self.cb_mode.currentText() if hasattr(self, "cb_mode") else "RAD"
+        tpl = get_plot_template(ptype, mode)
+        xmin, xmax = tpl["xmin"], tpl["xmax"]
+        self.ed_xmin.setText(str(int(xmin)) if float(xmin).is_integer() else f"{xmin:.6g}")
+        self.ed_xmax.setText(str(int(xmax)) if float(xmax).is_integer() else f"{xmax:.6g}")
+        if hasattr(self, "ed_ymin"):
+            self.ed_ymin.setText("")
+        if hasattr(self, "ed_ymax"):
+            self.ed_ymax.setText("")
+        if hasattr(self, "chk_autoscale"):
+            self.chk_autoscale.setChecked(True)
+        self.draw_plot()

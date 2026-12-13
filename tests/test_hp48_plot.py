@@ -268,6 +268,41 @@ class TestHP48Plot(unittest.TestCase):
             self.assertNotIn("Error", dlg.lbl_status.text())
         dlg.close()
 
+    def test_advanced_plot_options_zoom_res_vpar_and_superpose(self):
+        from core.hp48_plot import zoom_range
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        nx0, nx1 = zoom_range(-10.0, 10.0, 0.5)
+        self.assertAlmostEqual(nx0, -5.0)
+        self.assertAlmostEqual(nx1, 5.0)
+        ox0, ox1 = zoom_range(-5.0, 5.0, 2.0, center=2.0)
+        self.assertAlmostEqual(ox0, -8.0)
+        self.assertAlmostEqual(ox1, 12.0)
+
+        dlg = HP48PlotDialog("X^2 - 4", "RAD")
+        dlg.cb_res.setCurrentText("200")
+        dlg.draw_plot()
+        dlg.zoom_in()
+        self.assertAlmostEqual(float(dlg.ed_xmin.text()), -5.0, places=4)
+        self.assertAlmostEqual(float(dlg.ed_xmax.text()), 5.0, places=4)
+        dlg.zoom_out()
+        self.assertAlmostEqual(float(dlg.ed_xmin.text()), -10.0, places=4)
+        dlg.chk_superpose.setChecked(True)
+        dlg.ed_expr.setText("2*X")
+        dlg.draw_plot()
+        self.assertGreaterEqual(len(dlg.ax.lines), 2)
+
+        dlg.cb_type.setCurrentText("WIREFRAME")
+        dlg.chk_shade3d.setChecked(True)
+        dlg.ed_elev.setText("45")
+        dlg.ed_azim.setText("30")
+        dlg.draw_plot()
+        self.assertNotIn("Error", dlg.lbl_status.text())
+        dlg.zoom_std()
+        dlg.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -834,3 +834,18 @@ def sample_parametric_surface(
         y_grid.append(ry)
         z_grid.append(rz)
     return x_grid, y_grid, z_grid
+
+
+def zoom_range(
+    v_min: float,
+    v_max: float,
+    factor: float = 0.5,
+    center: Optional[float] = None,
+) -> Tuple[float, float]:
+    if factor <= 0.0:
+        raise ValueError("factor debe ser > 0")
+    if v_max <= v_min:
+        raise ValueError("v_max debe ser mayor que v_min")
+    c = 0.5 * (v_min + v_max) if center is None else float(center)
+    half = 0.5 * (v_max - v_min) * float(factor)
+    return c - half, c + half
