@@ -115,6 +115,7 @@ from core.hp48_stat import (
     stat_tot,
     stat_var,
 )
+from core.hp48_io_api import HP48IOService
 from core.hp48_io import (
     default_iopar,
     iopar_to_list,
@@ -340,6 +341,7 @@ class HP48Adapter:
         self.active_lib_id: Optional[int] = None
         self.iopar: dict = default_iopar()
         self.io_buffer: bytes = b""
+        self.io_service: HP48IOService = HP48IOService(self.iopar)
         self.lcd_form = None
         self.triang_mode = "dialog"
         self.cmd_line = ""
@@ -438,7 +440,8 @@ class HP48Adapter:
             "I/O": [
                 "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "BEEP",
                 "SEND", "RECV", "KGET", "XMIT", "SRECV", "IOPAR",
-                "ASCII", "BIN", "KERM", "XMDM", "IODLG", "",
+                "ASCII", "BIN", "KERM", "XMDM", "IODLG", "OPENIO",
+                "CLOSEIO", "BUFLEN", "SERVER", "FINISH", "", "",
             ],
             "EQ LIB": [
                 "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
@@ -2089,7 +2092,10 @@ class HP48Adapter:
         if cmd == "SEND" and self.obj_stack:
             try:
                 angle = getattr(self.mw, "angle_mode", "DEG")
-                self.io_buffer = pack_transfer(self.obj_stack[0], iopar=self.iopar, angle_mode=angle)
+                res = self.io_service.send_object("STACK", self.obj_stack[0], angle_mode=angle)
+                if not res.ok:
+                    raise IOError(res.error)
+                self.io_buffer = self.io_service.last_frame
                 self._save_undo()
                 self.obj_stack.pop(0)
                 self._sync_mw_from_obj_stack()
@@ -2099,11 +2105,13 @@ class HP48Adapter:
             return
 
         if cmd in ("RECV", "KGET"):
-            if not self.io_buffer:
-                self.mw.display.setText("ERR: Empty I/O Buffer")
-                return
             try:
-                obj, _ = unpack_transfer(self.io_buffer, iopar=self.iopar)
+                if self.io_service.buflen() == 0 and not self.io_service.last_frame and not self.io_buffer:
+                    self.mw.display.setText("ERR: Empty I/O Buffer")
+                    return
+                if self.io_service.buflen() == 0 and self.io_buffer and not self.io_service.last_frame:
+                    self.io_service.last_frame = self.io_buffer
+                _, obj, _, _ = self.io_service.receive_object()
                 self._save_undo()
                 self._push_object(obj, lift=True)
             except Exception as exc:
@@ -2112,6 +2120,7 @@ class HP48Adapter:
 
         if cmd == "XMIT" and self.obj_stack:
             raw = self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else str(self.obj_stack[0])
+            self.io_service.xmit(raw)
             self.io_buffer = raw.encode("utf-8")
             self._save_undo()
             self.obj_stack[0] = 1.0
@@ -2121,11 +2130,45 @@ class HP48Adapter:
 
         if cmd == "SRECV" and self.obj_stack:
             n = max(0, int(float(self.obj_stack[0])))
-            chunk = self.io_buffer[:n]
+            txt = self.io_service.srecv(n)
             self.io_buffer = self.io_buffer[n:]
             self._save_undo()
-            self.obj_stack[0] = HP48String(chunk.decode("utf-8", errors="replace"))
+            self.obj_stack[0] = HP48String(txt)
             self._push_object(1.0, lift=True)
+            return
+
+        if cmd == "OPENIO":
+            try:
+                self.io_service.open_io()
+                self.mw.display.setText("IO OPEN")
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "CLOSEIO":
+            self.io_service.close_io()
+            self.mw.display.setText("IO CLOSED")
+            return
+
+        if cmd == "BUFLEN":
+            n = self.io_service.buflen()
+            self._save_undo()
+            self._push_object(float(n), lift=True)
+            self._push_object(1.0 if n > 0 else 0.0, lift=True)
+            return
+
+        if cmd == "SERVER":
+            try:
+                angle = getattr(self.mw, "angle_mode", "DEG")
+                status = self.io_service.server_handle_once(self.vars, angle_mode=angle)
+                self.mw.display.setText(f"SERVER: {status}")
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "FINISH":
+            self.io_service.send_finish()
+            self.mw.display.setText("FINISH")
             return
 
         if cmd == "IODLG":
@@ -2133,7 +2176,7 @@ class HP48Adapter:
 
             dlg = HP48IODialog(self.iopar, parent=self.mw)
             if dlg.exec():
-                self.iopar = dlg.get_iopar()
+                self.iopar.update(dlg.get_iopar())
                 self.mw.refresh()
             return
 

@@ -167,7 +167,7 @@ def kermit_build_packet(seq: int, ptype: str, data: bytes = b"") -> bytes:
 
 def kermit_parse_packet(pkt: bytes) -> Tuple[int, str, bytes]:
     raw = bytes(pkt).rstrip(b"\r\n")
-    if len(raw) < 6 or raw[0] != 0x01:
+    if len(raw) < 5 or raw[0] != 0x01:
         raise ValueError("Paquete Kermit invalido")
     length = _unchar(raw[1])
     if len(raw) < length + 2:
