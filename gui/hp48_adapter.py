@@ -115,11 +115,29 @@ from core.hp48_stat import (
     stat_tot,
     stat_var,
 )
+from core.hp48_mem import (
+    build_visible_env,
+    crdir,
+    enter_dir,
+    eval_path_list,
+    get_current_dir,
+    home_path,
+    mem_free_bytes,
+    object_bytes,
+    object_checksum,
+    order_vars,
+    pgdir,
+    resolve_var,
+    tvars_list,
+    updir,
+    vars_list,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
     HP48Binary,
     HP48Complex,
+    HP48Directory,
     HP48List,
     HP48Program,
     HP48String,
@@ -294,7 +312,8 @@ class HP48Adapter:
         self.has_x = False
         self.extra_stack = []
         self.obj_stack = []
-        self.vars: dict = {}
+        self.root_dir: HP48Directory = HP48Directory()
+        self.dir_path: list[str] = ["HOME"]
         self.lcd_form = None
         self.triang_mode = "dialog"
         self.cmd_line = ""
@@ -370,6 +389,8 @@ class HP48Adapter:
             "MEM": [
                 "STO", "RCL", "VIEW", "MSTO", "MRCL", "CLEAR",
                 "MLIST", "MVIEW", "MDEL", "CMLIST", "CMVIEW", "CMDEL",
+                "HOME", "UPDIR", "CRDIR", "PGDIR", "PATH", "VARS",
+                "ORDER", "BYTES", "MEM", "TVARS", "PURGE", "",
             ],
             "CST": [
                 "CMPLX", "MTRW", "EQW", "MAGZ", "PI", "SWAP",
@@ -471,8 +492,16 @@ class HP48Adapter:
         flags = getattr(self.mw, "flags_numeric", None)
         return bool(flags and flags.get(9, False))
 
+    @property
+    def vars(self) -> dict:
+        return get_current_dir(self.root_dir, self.dir_path).entries
+
+    @vars.setter
+    def vars(self, value: dict) -> None:
+        get_current_dir(self.root_dir, self.dir_path).entries = dict(value)
+
     def _var_menu_commands(self) -> list[str]:
-        items = sorted(getattr(self, "vars", {}).keys())
+        items = list(getattr(self, "vars", {}).keys())
         regs = getattr(self.mw, "registers", {}) or {}
         for k in sorted(regs.keys(), key=lambda x: (0, int(x)) if isinstance(x, int) or str(x).isdigit() else (1, str(x))):
             if isinstance(k, int) or str(k).isdigit():
@@ -790,7 +819,7 @@ class HP48Adapter:
             try:
                 if getattr(self.mw, "pending", None) is not None:
                     self.mw.pending = None
-                execute_rpl(top.body, rpl_stack, _rpl_exec_cmd, env=self.vars)
+                execute_rpl(top.body, rpl_stack, _rpl_exec_cmd, env=build_visible_env(self.root_dir, self.dir_path))
                 self.obj_stack = list(rpl_stack)
                 self._sync_mw_from_obj_stack()
             except Exception:
@@ -2646,16 +2675,22 @@ class HP48Adapter:
 
         if cmd == "RCL" and self.obj_stack:
             vname = _var_name(self.obj_stack[0])
-            if vname and vname in self.vars:
-                self._save_undo()
-                self.obj_stack[0] = self.vars[vname]
-                self._sync_mw_from_obj_stack()
-                self.mw.refresh()
-                return
+            if vname:
+                found, val = resolve_var(self.root_dir, self.dir_path, vname)
+                if found:
+                    self._save_undo()
+                    self.obj_stack[0] = val
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
 
         if cmd == "PURGE" and self.obj_stack:
             vname = _var_name(self.obj_stack[0])
             if vname:
+                existing = self.vars.get(vname)
+                if isinstance(existing, HP48Directory) and existing.entries:
+                    self.mw.display.setText("ERR: Directory Not Allowed")
+                    return
                 self._save_undo()
                 self.vars.pop(vname, None)
                 self.obj_stack.pop(0)
@@ -2663,9 +2698,107 @@ class HP48Adapter:
                 self.mw.refresh()
                 return
 
+        if cmd == "HOME":
+            self.dir_path = home_path()
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        if cmd == "UPDIR":
+            self.dir_path = updir(self.dir_path)
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        if cmd == "CRDIR" and self.obj_stack:
+            vname = _var_name(self.obj_stack[0])
+            if vname:
+                try:
+                    self._save_undo()
+                    crdir(self.root_dir, self.dir_path, vname)
+                    self.obj_stack.pop(0)
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                return
+
+        if cmd == "PGDIR" and self.obj_stack:
+            vname = _var_name(self.obj_stack[0])
+            if vname:
+                try:
+                    self._save_undo()
+                    pgdir(self.root_dir, self.dir_path, vname)
+                    self.obj_stack.pop(0)
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                return
+
+        if cmd == "PATH":
+            self._save_undo()
+            self._push_object(HP48List([HP48Algebraic(seg) for seg in self.dir_path]), lift=True)
+            return
+
+        if cmd == "VARS":
+            self._save_undo()
+            names = vars_list(self.root_dir, self.dir_path)
+            self._push_object(HP48List([HP48Algebraic(n) for n in names]), lift=True)
+            return
+
+        if cmd == "TVARS" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            try:
+                if isinstance(top0, HP48List):
+                    codes = [float(x) for x in top0.items]
+                else:
+                    codes = float(top0)
+                names = tvars_list(self.root_dir, self.dir_path, codes)
+                self._save_undo()
+                self.obj_stack[0] = HP48List([HP48Algebraic(n) for n in names])
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "ORDER" and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            names = [_var_name(x) for x in self.obj_stack[0].items]
+            names = [n for n in names if n]
+            self._save_undo()
+            order_vars(get_current_dir(self.root_dir, self.dir_path), names)
+            self.obj_stack.pop(0)
+            self.menu_page = 0
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+
+        if cmd == "BYTES" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48Algebraic) and top0.expr in self.vars:
+                target = self.vars[top0.expr]
+            else:
+                target = top0
+            chk = object_checksum(target)
+            sz = float(object_bytes(target))
+            self._save_undo()
+            self.obj_stack[0] = HP48Binary(chk)
+            self._push_object(sz, lift=True)
+            return
+
+        if cmd == "MEM":
+            self._save_undo()
+            self._push_object(float(mem_free_bytes(self.root_dir)), lift=True)
+            return
+
         if cmd in self.vars and (self.active_menu == "VAR" or cmd not in self._menus.get(self.active_menu, [])):
             val = self.vars[cmd]
-            if isinstance(val, HP48Program):
+            if isinstance(val, HP48Directory):
+                self.dir_path = enter_dir(self.root_dir, self.dir_path, cmd)
+                self.menu_page = 0
+                self.mw.refresh()
+            elif isinstance(val, HP48Program):
                 self._push_object(val, lift=bool(self.obj_stack))
                 self._eval_top()
             else:
@@ -4183,7 +4316,7 @@ class HP48Adapter:
         if self.lcd_form is not None:
             menu = (self.lcd_form.softkeys() + [""] * 6)[:6]
             return {
-                "header": f"{{ HOME }}  {angle}",
+                "header": f"{{ {' '.join(self.dir_path)} }}  {angle}",
                 "levels": ["", "", "", ""],
                 "menu": menu,
                 "cmd_active": False,
@@ -4202,7 +4335,7 @@ class HP48Adapter:
             }
         cmds = self._current_menu_commands()
         total_pages = max(1, (len(cmds) + 5) // 6)
-        header = f"{{ HOME }}  {angle}"
+        header = f"{{ {' '.join(self.dir_path)} }}  {angle}"
         if cmplx:
             header += "  CMPLX"
         if self.entry_mode == "PRG":

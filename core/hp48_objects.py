@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 import re
-from typing import Any, Callable, List
+from typing import Dict, Optional, Any, Callable, List
 
 _NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 
@@ -79,12 +79,33 @@ class HP48Array:
         return "[ " + " ".join(_fmt_elem(r) for r in self.rows) + " ]"
 
 
+class HP48Directory:
+    def __init__(self, entries: Optional[Dict[str, Any]] = None):
+        self.entries: Dict[str, Any] = dict(entries) if entries else {}
+
+    def format(self, fmt: Callable[[float], str]) -> str:
+        return str(self)
+
+    def __str__(self) -> str:
+        if not self.entries:
+            return "DIR END"
+        return "DIR ... END"
+
+    def __repr__(self) -> str:
+        return f"HP48Directory({self.entries!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, HP48Directory) and self.entries == other.entries
+
+
 def format_hp48_object(
     obj: Any,
     fmt: Callable[[float], str],
     base: str = "HEX",
     word_size: int = 64,
 ) -> str:
+    if isinstance(obj, HP48Directory):
+        return str(obj)
     if isinstance(obj, (int, float)):
         return fmt(float(obj))
     if isinstance(obj, HP48Binary):

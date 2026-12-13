@@ -9,6 +9,7 @@ from core.hp48_objects import (
     HP48Array,
     HP48Binary,
     HP48Complex,
+    HP48Directory,
     HP48List,
     HP48Program,
     HP48String,
@@ -50,6 +51,8 @@ def hp48_object_type(obj: Any) -> float:
         return 9.0
     if isinstance(obj, HP48Binary):
         return 10.0
+    if isinstance(obj, HP48Directory):
+        return 15.0
     if obj.__class__.__name__ == "HP48UnitValue":
         return 13.0
     return 0.0
