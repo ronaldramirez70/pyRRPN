@@ -1593,5 +1593,35 @@ class TestHP48Gui(unittest.TestCase):
         self.assertIn("QUAD", self.adapter._menus["SYMBOLIC"])
 
 
+
+    def test_stat_extended_sigmadat_commands(self):
+        from core.hp48_objects import HP48Array, HP48List
+
+        self.adapter.active_menu = "STAT"
+        mat = HP48Array([[1.0, 3.0], [2.0, 5.0], [3.0, 7.0]])
+        self.adapter.vars["\u03a3DAT"] = mat
+
+        self.adapter.obj_stack = []
+        self.adapter._run_cmd("MEAN")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Array([2.0, 5.0]))
+
+        self.adapter.obj_stack = []
+        self.adapter._run_cmd("CORR")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 1.0)
+
+        self.adapter.obj_stack = [4.0]
+        self.adapter._run_cmd("PREDY")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0)
+
+        self.adapter.obj_stack = [9.0]
+        self.adapter._run_cmd("PREDX")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 4.0)
+
+        self.adapter.obj_stack = [2.0, 1.0, 1.0, HP48List([0.5, 1.5, 2.5, 4.5])]
+        self.adapter._run_cmd("BINS")
+        self.assertEqual(self.adapter.obj_stack[1], HP48List([1.0, 1.0]))
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 1.0]))
+
+
 if __name__ == "__main__":
     unittest.main()

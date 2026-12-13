@@ -56,5 +56,52 @@ class TestHP48Stat(unittest.TestCase):
         self.assertEqual(extract_xy_pairs(lst), [(1.0, 2.0), (3.0, 6.0)])
 
 
+
+    def test_1d_and_2d_descriptive_stats(self):
+        from core.hp48_stat import (
+            col_stat_mean,
+            col_stat_sdev,
+            stat_max,
+            stat_min,
+            stat_tot,
+            stat_var,
+        )
+        vec = HP48List([2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0])
+        self.assertAlmostEqual(stat_tot(vec), 40.0)
+        self.assertAlmostEqual(col_stat_mean(vec), 5.0)
+        self.assertAlmostEqual(stat_var(vec, population=True), 4.0)
+        self.assertAlmostEqual(col_stat_sdev(vec, population=True), 2.0)
+        self.assertAlmostEqual(stat_min(vec), 2.0)
+        self.assertAlmostEqual(stat_max(vec), 9.0)
+
+        mat = HP48Array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])
+        means = col_stat_mean(mat)
+        self.assertIsInstance(means, HP48Array)
+        self.assertEqual(means.rows, [2.0, 4.0])
+
+    def test_correlation_covariance_regression_and_bins(self):
+        from core.hp48_stat import (
+            col_stat_lr,
+            stat_bins,
+            stat_corr,
+            stat_cov,
+            stat_predx,
+            stat_predy,
+        )
+        mat = HP48Array([[1.0, 3.0], [2.0, 5.0], [3.0, 7.0]])
+        self.assertAlmostEqual(stat_corr(mat), 1.0)
+        self.assertAlmostEqual(stat_cov(mat), 2.0)
+        self.assertAlmostEqual(stat_cov(mat, population=True), 4.0 / 3.0)
+        a, b = col_stat_lr(mat)
+        self.assertAlmostEqual(a, 1.0)
+        self.assertAlmostEqual(b, 2.0)
+        self.assertAlmostEqual(stat_predy(mat, 4.0), 9.0)
+        self.assertAlmostEqual(stat_predx(mat, 9.0), 4.0)
+
+        counts, outl = stat_bins(HP48List([0.5, 1.2, 2.8, 3.1, 5.5]), 1.0, 1.0, 3)
+        self.assertEqual(counts, [1.0, 1.0, 1.0])
+        self.assertEqual(outl, [1.0, 1.0])
+
+
 if __name__ == "__main__":
     unittest.main()

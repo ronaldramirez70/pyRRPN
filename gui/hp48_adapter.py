@@ -78,6 +78,20 @@ from core.hp48_solve import (
     sym_isol,
     sym_quad,
 )
+from core.hp48_stat import (
+    col_stat_lr,
+    col_stat_mean,
+    col_stat_sdev,
+    stat_bins,
+    stat_corr,
+    stat_cov,
+    stat_max,
+    stat_min,
+    stat_predx,
+    stat_predy,
+    stat_tot,
+    stat_var,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
@@ -244,6 +258,8 @@ class HP48Adapter:
         self.menu_page = 0
         self.base_mode = "HEX"
         self.word_size = 64
+        self.stat_xcol = 1
+        self.stat_ycol = 2
         self.lshift = False
         self.rshift = False
         self.alpha = False
@@ -352,6 +368,9 @@ class HP48Adapter:
             "STAT": [
                 "Σ+", "Σ-", "CLΣ", "MEAN", "SDEV", "MEAN Y",
                 "MEAN X", "SDEV X", "SDEV Y", "LR", "ΣREG", "STAT",
+                "PSDEV", "VAR", "PVAR", "TOT", "MAXΣ", "MINΣ",
+                "CORR", "COV", "PCOV", "PREDY", "PREDX", "BINS",
+                "XCOL", "YCOL", "PREDV", "", "", "",
             ],
             "TIME": [
                 "DATE", "TIME", "DATE+", "DDAYS", "HMS", "TSTR",
@@ -860,6 +879,137 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd == "XCOL" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self.stat_xcol = max(1, int(float(self.obj_stack[0])))
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "YCOL" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self.stat_ycol = max(1, int(float(self.obj_stack[0])))
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("PSDEV", "VAR", "PVAR", "TOT", "MAXΣ", "MINΣ"):
+            data_obj = None
+            consume = False
+            if self.obj_stack and isinstance(self.obj_stack[0], (HP48Array, HP48List)):
+                data_obj = self.obj_stack[0]
+                consume = True
+            else:
+                data_obj = self.vars.get("ΣDAT") or self.vars.get("SIGMADAT")
+            if data_obj is not None:
+                try:
+                    fn_map = {
+                        "PSDEV": lambda d: col_stat_sdev(d, population=True),
+                        "VAR": lambda d: stat_var(d, population=False),
+                        "PVAR": lambda d: stat_var(d, population=True),
+                        "TOT": stat_tot,
+                        "MAXΣ": stat_max,
+                        "MINΣ": stat_min,
+                    }
+                    res = fn_map[cmd](data_obj)
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                if consume:
+                    self.obj_stack = [res] + self.obj_stack[1:]
+                else:
+                    self.obj_stack = [res] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd in ("CORR", "COV", "PCOV"):
+            data_obj = None
+            consume = False
+            if self.obj_stack and isinstance(self.obj_stack[0], (HP48Array, HP48List)):
+                data_obj = self.obj_stack[0]
+                consume = True
+            else:
+                data_obj = self.vars.get("ΣDAT") or self.vars.get("SIGMADAT")
+            if data_obj is not None:
+                try:
+                    if cmd == "CORR":
+                        res = stat_corr(data_obj, self.stat_xcol, self.stat_ycol)
+                    elif cmd == "COV":
+                        res = stat_cov(data_obj, self.stat_xcol, self.stat_ycol, population=False)
+                    else:
+                        res = stat_cov(data_obj, self.stat_xcol, self.stat_ycol, population=True)
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                if consume:
+                    self.obj_stack = [res] + self.obj_stack[1:]
+                else:
+                    self.obj_stack = [res] + self.obj_stack
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd in ("PREDY", "PREDV", "PREDX") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            data_obj = self.vars.get("ΣDAT") or self.vars.get("SIGMADAT")
+            if data_obj is not None:
+                try:
+                    x_val = float(self.obj_stack[0])
+                    res = (
+                        stat_predx(data_obj, x_val, self.stat_xcol, self.stat_ycol)
+                        if cmd == "PREDX"
+                        else stat_predy(data_obj, x_val, self.stat_xcol, self.stat_ycol)
+                    )
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack[0] = res
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd == "BINS" and len(self.obj_stack) >= 3:
+            if all(isinstance(self.obj_stack[i], (int, float)) for i in range(3)):
+                nbins = int(float(self.obj_stack[0]))
+                width = float(self.obj_stack[1])
+                xmin = float(self.obj_stack[2])
+                if len(self.obj_stack) >= 4 and isinstance(self.obj_stack[3], (HP48Array, HP48List)):
+                    data_obj = self.obj_stack[3]
+                    rest = self.obj_stack[4:]
+                else:
+                    data_obj = self.vars.get("ΣDAT") or self.vars.get("SIGMADAT")
+                    rest = self.obj_stack[3:]
+                if data_obj is not None:
+                    try:
+                        counts, outl = stat_bins(data_obj, xmin, width, nbins, col=self.stat_xcol)
+                    except Exception as exc:
+                        self.mw.display.setText(f"ERR: {exc}")
+                        return
+                    self._save_undo()
+                    self.obj_stack = [HP48List(outl), HP48List(counts)] + rest
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+        if cmd in ("MEAN", "SDEV", "LR") and (
+            not self.obj_stack or not isinstance(self.obj_stack[0], (HP48Array, HP48List))
+        ):
+            data_obj = self.vars.get("ΣDAT") or self.vars.get("SIGMADAT")
+            if data_obj is not None:
+                try:
+                    self._save_undo()
+                    if cmd == "MEAN":
+                        res = col_stat_mean(data_obj)
+                        self.obj_stack = [res] + self.obj_stack
+                    elif cmd == "SDEV":
+                        res = col_stat_sdev(data_obj, population=False)
+                        self.obj_stack = [res] + self.obj_stack
+                    else:
+                        a, b = col_stat_lr(data_obj, self.stat_xcol, self.stat_ycol)
+                        self.obj_stack = [b, a] + self.obj_stack
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
         if cmd == "PROOT" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
             arr = self.obj_stack[0]
             coeffs = arr.rows[0] if (arr.rows and isinstance(arr.rows[0], list)) else arr.rows
