@@ -36,6 +36,15 @@ from core.hp48_objects import (
     parse_hp48_object,
 )
 
+from core.hp48_prob import (
+    HP48RNG,
+    comb as prob_comb,
+    perm as prob_perm,
+    utpc as prob_utpc,
+    utpf as prob_utpf,
+    utpn as prob_utpn,
+    utpt as prob_utpt,
+)
 from core.hp48_matrix_writer import (
     HP48MatrixWriterForm,
     matrix_add,
@@ -179,6 +188,7 @@ class HP48Adapter:
         self._on_triang = None
         self._on_mtrw = None
         self.mtrw_mode = "dialog"
+        self._rng = HP48RNG()
         self._on_plot = None
         self._on_export = None
         self._on_import = None
@@ -191,6 +201,11 @@ class HP48Adapter:
         self._menus = {
             "MTH": [
                 "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
+                "PROB", "", "", "", "", "",
+            ],
+            "PROB": [
+                "COMB", "PERM", "FACT", "RAND", "RDZ", "UTPC",
+                "UTPF", "UTPN", "UTPT", "", "", "",
             ],
             "VECTR": [
                 "P-R", "R-P", "TRIANG", "ASA", "SAS", "SSS",
@@ -748,6 +763,58 @@ class HP48Adapter:
             self.obj_stack = [HP48Complex(float(res.real), float(res.imag))] + self.obj_stack[2:]
             self._sync_mw_from_obj_stack()
             self.mw.refresh()
+            return
+        if cmd == "RAND":
+            self._save_undo()
+            self._push_object(self._rng.rand(), lift=bool(self.obj_stack or self.has_x))
+            return
+        if cmd == "RDZ" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self._rng.rdz(float(self.obj_stack[0]))
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("COMB", "PERM") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+            try:
+                fn = prob_comb if cmd == "COMB" else prob_perm
+                res = fn(float(self.obj_stack[1]), float(self.obj_stack[0]))
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd in ("UTPC", "UTPT") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+            try:
+                fn = prob_utpc if cmd == "UTPC" else prob_utpt
+                res = fn(float(self.obj_stack[1]), float(self.obj_stack[0]))
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd in ("UTPN", "UTPF") and len(self.obj_stack) >= 3 and all(isinstance(self.obj_stack[k], (int, float)) for k in range(3)):
+            try:
+                fn = prob_utpn if cmd == "UTPN" else prob_utpf
+                res = fn(float(self.obj_stack[2]), float(self.obj_stack[1]), float(self.obj_stack[0]))
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[3:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+        if cmd == "STAT":
+            st = getattr(self.mw, "stats", None)
+            if st is not None and getattr(st, "n", 0) > 0:
+                mx = st.sum_x / st.n
+                my = st.sum_y / st.n
+                self.mw.display.setText(f"N={st.n} Xm={mx:.4g} Ym={my:.4g}")
+            else:
+                self.mw.display.setText("STAT: N=0")
             return
         if cmd == "BEG":
             self.cmd_cursor = 0

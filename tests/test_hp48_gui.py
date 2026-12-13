@@ -1298,5 +1298,28 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(adp.obj_stack[0].re, 0.0, places=6)
         self.assertAlmostEqual(adp.obj_stack[0].im, 2.0, places=6)
 
+    def test_prob_menu_and_distributions(self):
+        adp = self.adapter
+        self.assertIn("PROB", adp._menus["MTH"])
+        adp.obj_stack = []
+        adp._push_object(5.0, lift=False)
+        adp._push_object(2.0, lift=True)
+        adp._run_cmd("COMB")
+        self.assertEqual(adp.obj_stack[0], 10.0)
+
+        adp.obj_stack = []
+        adp._push_object(0.0, lift=False)
+        adp._push_object(1.0, lift=True)
+        adp._push_object(0.0, lift=True)
+        adp._run_cmd("UTPN")
+        self.assertAlmostEqual(adp.obj_stack[0], 0.5, places=6)
+
+        adp.obj_stack = []
+        adp._push_object(123.0, lift=False)
+        adp._run_cmd("RDZ")
+        adp._run_cmd("RAND")
+        r1 = adp.obj_stack[0]
+        self.assertTrue(0.0 <= r1 < 1.0)
+
 if __name__ == "__main__":
     unittest.main()
