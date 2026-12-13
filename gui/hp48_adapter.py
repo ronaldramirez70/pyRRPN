@@ -44,6 +44,32 @@ from core.hp48_base import (
     clamp_word_size,
     real_to_binary,
 )
+from core.hp48_fractions import real_to_fraction_str, real_to_pi_fraction_str
+from core.hp48_time import (
+    current_hp48_date,
+    current_hp48_time,
+    date_add,
+    ddays,
+    format_tstr,
+    hms_add,
+    hms_sub,
+    hms_to_hours,
+    hours_to_hms,
+)
+from core.hp48_lists import (
+    list_add,
+    list_delta,
+    list_geti,
+    list_pos,
+    list_prod,
+    list_puti,
+    list_rev,
+    list_scale_op,
+    list_seq,
+    list_sort,
+    list_sub,
+    list_sum,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
@@ -243,7 +269,12 @@ class HP48Adapter:
         self._menus = {
             "MTH": [
                 "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
-                "PROB", "FFT", "IFFT", "BASE", "", "",
+                "PROB", "FFT", "IFFT", "BASE", "LIST", "",
+            ],
+            "LIST": [
+                "\u03a3LIST", "\u03a0LIST", "\u0394LIST", "SORT", "REVLIST", "ADD",
+                "LIST\u2192", "\u2192LIST", "HEAD", "TAIL", "GET", "PUT",
+                "GETI", "PUTI", "POS", "SUB", "SEQ", "SIZE",
             ],
             "BASE": [
                 "HEX", "DEC", "OCT", "BIN", "R\u2192B", "B\u2192R",
@@ -270,7 +301,7 @@ class HP48Adapter:
                 "ABS", "INT", "FRC", "RND", "MOD", "SIGN",
                 "%", "%CH", "FACT", "PI", "SQRT", "1/X",
                 "IP", "FP", "FLOOR", "CEIL", "MIN", "MAX",
-                "%T", "", "", "", "", "",
+                "%T", "\u2192Q", "\u2192Q\u03c0", "", "", "",
             ],
             "TRIG": [
                 "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
@@ -311,7 +342,9 @@ class HP48Adapter:
                 "MEAN X", "SDEV X", "SDEV Y", "LR", "ΣREG", "STAT",
             ],
             "TIME": [
-                "HR", "HMS", "HMS+", "HMS-", "D-R", "R-D",
+                "DATE", "TIME", "DATE+", "DDAYS", "HMS", "TSTR",
+                "HMS+", "HMS-", "HR", "\u2192HMS", "HMS\u2192", "D-R",
+                "R-D", "", "", "", "", "",
             ],
             "SOLVE": [
                 "SIMEQ", "MSOLVE", "POLY", "ROOTS", "SOLVE", "PVT",
@@ -323,7 +356,7 @@ class HP48Adapter:
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SIMPLIFY", "EXPAND", "FACTOR",
                 "SOLVE", "TAYLOR", "LIMIT", "SUBST", "SUM", "EVAL",
-                "LAPLACE", "ILAPLACE", "", "", "", "",
+                "LAPLACE", "ILAPLACE", "\u2192Q", "\u2192Q\u03c0", "", "",
             ],
             "LIBRARY": [
                 "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
@@ -578,6 +611,16 @@ class HP48Adapter:
                 self._sync_mw_from_obj_stack()
                 self.mw.refresh()
                 return
+            if op in ("-", "*", "/") and (isinstance(x, HP48List) or isinstance(y, HP48List)):
+                try:
+                    lres = list_scale_op(y, x, op)
+                except (ValueError, ZeroDivisionError, TypeError) as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self.obj_stack = [HP48List(lres)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
             if isinstance(x, HP48Array) or isinstance(y, HP48Array):
                 try:
                     if op == "+" and isinstance(x, HP48Array) and isinstance(y, HP48Array):
@@ -803,6 +846,241 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd in ("LIST\u2192", "LIST->") and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            self._save_undo()
+            items = list(self.obj_stack[0].items)
+            rest = self.obj_stack[1:]
+            self.obj_stack = [float(len(items))] + list(reversed(items)) + rest
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192LIST", "->LIST") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            n = int(float(self.obj_stack[0]))
+            if n >= 0 and len(self.obj_stack) >= n + 1:
+                self._save_undo()
+                elems = list(reversed(self.obj_stack[1:n + 1]))
+                self.obj_stack = [HP48List(elems)] + self.obj_stack[n + 1:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "SORT" and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            self._save_undo()
+            self.obj_stack[0] = HP48List(list_sort(self.obj_stack[0].items))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "REVLIST" and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            self._save_undo()
+            self.obj_stack[0] = HP48List(list_rev(self.obj_stack[0].items))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u03a3LIST", "SLIST") and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            try:
+                res = list_sum(self.obj_stack[0].items)
+            except (ValueError, TypeError) as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = res
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u03a0LIST", "PLIST") and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            try:
+                res = list_prod(self.obj_stack[0].items)
+            except (ValueError, TypeError) as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = res
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u0394LIST", "DLIST") and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            try:
+                res = list_delta(self.obj_stack[0].items)
+            except (ValueError, TypeError) as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48List(res)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "ADD" and len(self.obj_stack) >= 2:
+            x, y = self.obj_stack[0], self.obj_stack[1]
+            if isinstance(x, HP48List) or isinstance(y, HP48List):
+                try:
+                    res = list_add(y, x)
+                except (ValueError, TypeError) as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [HP48List(res)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "POS" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48List):
+            self._save_undo()
+            idx_pos = list_pos(self.obj_stack[1].items, self.obj_stack[0])
+            self.obj_stack = [idx_pos] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "SUB" and len(self.obj_stack) >= 3:
+            end_o, start_o, seq_o = self.obj_stack[0], self.obj_stack[1], self.obj_stack[2]
+            if isinstance(end_o, (int, float)) and isinstance(start_o, (int, float)):
+                if isinstance(seq_o, HP48List):
+                    self._save_undo()
+                    sub = list_sub(seq_o.items, int(start_o), int(end_o))
+                    self.obj_stack = [HP48List(sub)] + self.obj_stack[3:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+                if isinstance(seq_o, HP48String):
+                    self._save_undo()
+                    sub = list_sub(seq_o.text, int(start_o), int(end_o))
+                    self.obj_stack = [HP48String(sub)] + self.obj_stack[3:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+        if cmd == "GETI" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48List) and isinstance(self.obj_stack[0], (int, float)):
+            try:
+                val, next_i = list_geti(self.obj_stack[1].items, int(self.obj_stack[0]))
+            except (ValueError, IndexError) as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [val, next_i, self.obj_stack[1]] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "PUTI" and len(self.obj_stack) >= 3 and isinstance(self.obj_stack[2], HP48List) and isinstance(self.obj_stack[1], (int, float)):
+            try:
+                new_items, next_i = list_puti(self.obj_stack[2].items, int(self.obj_stack[1]), self.obj_stack[0])
+            except (ValueError, IndexError) as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [next_i, HP48List(new_items)] + self.obj_stack[3:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "SEQ" and len(self.obj_stack) >= 5:
+            step_o, end_o, start_o, var_o, expr_o = (
+                self.obj_stack[0],
+                self.obj_stack[1],
+                self.obj_stack[2],
+                self.obj_stack[3],
+                self.obj_stack[4],
+            )
+            if isinstance(step_o, (int, float)) and isinstance(end_o, (int, float)) and isinstance(start_o, (int, float)):
+                var_name = var_o.expr.strip() if isinstance(var_o, HP48Algebraic) else str(var_o).strip()
+                try:
+                    seq_items = list_seq(expr_o, var_name, float(start_o), float(end_o), float(step_o))
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [HP48List(seq_items)] + self.obj_stack[5:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DATE":
+            self._save_undo()
+            dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+            self._push_object(current_hp48_date(dmy=dmy), lift=bool(self.obj_stack))
+            return
+        if cmd == "TIME":
+            self._save_undo()
+            self._push_object(current_hp48_time(), lift=bool(self.obj_stack))
+            return
+        if cmd == "DATE+" and len(self.obj_stack) >= 2:
+            x, y = self.obj_stack[0], self.obj_stack[1]
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+                try:
+                    res = date_add(float(y), float(x), dmy=dmy)
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "DDAYS" and len(self.obj_stack) >= 2:
+            x, y = self.obj_stack[0], self.obj_stack[1]
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+                try:
+                    res = ddays(float(y), float(x), dmy=dmy)
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd == "TSTR" and len(self.obj_stack) >= 2:
+            x, y = self.obj_stack[0], self.obj_stack[1]
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+                try:
+                    s = format_tstr(float(y), float(x), dmy=dmy)
+                except ValueError as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [HP48String(s)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("\u2192HMS", "->HMS", "HMS") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self._save_undo()
+            self.obj_stack[0] = hours_to_hms(float(self.obj_stack[0]))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("HMS\u2192", "HMS->", "HR") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self._save_undo()
+            self.obj_stack[0] = hms_to_hours(float(self.obj_stack[0]))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("HMS+", "HMS-") and len(self.obj_stack) >= 2:
+            x, y = self.obj_stack[0], self.obj_stack[1]
+            if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+                self._save_undo()
+                res = hms_add(float(y), float(x)) if cmd == "HMS+" else hms_sub(float(y), float(x))
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("\u2192Q", "->Q") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            try:
+                q_str = real_to_fraction_str(float(self.obj_stack[0]))
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48Algebraic(q_str)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192Q\u03c0", "->QPI") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            try:
+                qp_str = real_to_pi_fraction_str(float(self.obj_stack[0]))
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48Algebraic(qp_str)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd in ("HEX", "DEC", "OCT", "BIN"):
             self.base_mode = cmd
             self.mw.refresh()

@@ -1467,5 +1467,71 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("X + 3"))
 
 
+
+    def test_time_and_fractions_commands(self):
+        import math
+        from core.hp48_objects import HP48Algebraic, HP48String
+
+        self.adapter._run_cmd("DATE")
+        self.assertIsInstance(self.adapter.obj_stack[0], float)
+        self.adapter.obj_stack = []
+        self.adapter._run_cmd("TIME")
+        self.assertIsInstance(self.adapter.obj_stack[0], float)
+
+        self.adapter.obj_stack = [0.45, 1.30]
+        self.adapter._run_cmd("HMS+")
+        self.assertEqual(len(self.adapter.obj_stack), 1)
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 2.15)
+
+        self.adapter.obj_stack = [12.3609, 12.132026]
+        self.adapter._run_cmd("TSTR")
+        self.assertEqual(self.adapter.obj_stack[0], HP48String("SUN 12/13/26 12:36:09"))
+
+        self.adapter.obj_stack = [0.5]
+        self.adapter._run_cmd("\u2192Q")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("1/2"))
+
+        self.adapter.obj_stack = [HP48Algebraic("1/3"), HP48Algebraic("1/2")]
+        self.adapter._apply_binary_op("+")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("5/6"))
+
+        self.adapter.obj_stack = [0.75 * math.pi]
+        self.adapter._run_cmd("\u2192Q\u03c0")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("3*pi/4"))
+
+
+
+    def test_list_menu_and_sequence_commands(self):
+        from core.hp48_objects import HP48Algebraic, HP48List
+
+        self.assertIn("LIST", self.adapter._menus["MTH"])
+        self.assertIn("LIST", self.adapter._menus)
+
+        L = HP48List([3.0, 1.0, 4.0, 2.0])
+        self.adapter.obj_stack = [L]
+        self.adapter._run_cmd("SORT")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 2.0, 3.0, 4.0]))
+
+        self.adapter._run_cmd("REVLIST")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([4.0, 3.0, 2.0, 1.0]))
+
+        self.adapter._run_cmd("\u03a3LIST")
+        self.assertEqual(self.adapter.obj_stack[0], 10.0)
+
+        self.adapter.obj_stack = [HP48List([1.0, 4.0, 9.0])]
+        self.adapter._run_cmd("\u0394LIST")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([3.0, 5.0]))
+
+        self.adapter.obj_stack = [HP48List([10.0, 20.0, 30.0])]
+        self.adapter._run_cmd("LIST\u2192")
+        self.assertEqual(self.adapter.obj_stack[:4], [3.0, 30.0, 20.0, 10.0])
+        self.adapter._run_cmd("\u2192LIST")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([10.0, 20.0, 30.0]))
+
+        self.adapter.obj_stack = [1.0, 4.0, 1.0, HP48Algebraic("X"), HP48Algebraic("X^2")]
+        self.adapter._run_cmd("SEQ")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 4.0, 9.0, 16.0]))
+
+
 if __name__ == "__main__":
     unittest.main()
