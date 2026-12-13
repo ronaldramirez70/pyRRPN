@@ -484,3 +484,114 @@ class HP48MatrixWriterForm:
             "edit_buf": self.edit_buf,
             "grid": grid,
         }
+
+
+def matrix_identity(n: int) -> HP48Array:
+    if n < 1 or n > 50:
+        raise ValueError("Dimension invalida")
+    return HP48Array([[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)])
+
+
+def matrix_conj(a: HP48Array) -> HP48Array:
+    ma = array_to_2d(a)
+    res = [[_from_complex(_to_complex(v).conjugate()) for v in row] for row in ma]
+    vec = len(a.rows) > 0 and not isinstance(a.rows[0], list) and len(res) == 1
+    return twod_to_array(res, keep_vector_1d=vec)
+
+
+def matrix_hermitian(a: HP48Array) -> HP48Array:
+    return matrix_conj(matrix_transpose(a))
+
+
+def matrix_trace(a: HP48Array) -> Any:
+    ma = array_to_2d(a)
+    n = len(ma)
+    if n == 0 or len(ma[0]) != n:
+        raise ValueError("Matriz debe ser cuadrada")
+    acc = sum((_to_complex(ma[i][i]) for i in range(n)), 0j)
+    return _from_complex(acc)
+
+
+def matrix_rnorm(a: HP48Array) -> float:
+    ma = array_to_2d(a)
+    return float(max(sum(abs(_to_complex(v)) for v in row) for row in ma))
+
+
+def matrix_cnorm(a: HP48Array) -> float:
+    ma = array_to_2d(a)
+    r, c = len(ma), len(ma[0])
+    return float(max(sum(abs(_to_complex(ma[i][j])) for i in range(r)) for j in range(c)))
+
+
+def matrix_rref(a: HP48Array, tol: float = 1e-12) -> HP48Array:
+    ma = array_to_2d(a)
+    rows, cols = len(ma), len(ma[0])
+    m = [[_to_complex(ma[i][j]) for j in range(cols)] for i in range(rows)]
+    r = 0
+    for c in range(cols):
+        if r >= rows:
+            break
+        piv = max(range(r, rows), key=lambda i: abs(m[i][c]))
+        if abs(m[piv][c]) < tol:
+            continue
+        m[r], m[piv] = m[piv], m[r]
+        pv = m[r][c]
+        m[r] = [v / pv for v in m[r]]
+        for i in range(rows):
+            if i != r and abs(m[i][c]) >= tol:
+                fac = m[i][c]
+                m[i] = [m[i][j] - fac * m[r][j] for j in range(cols)]
+        r += 1
+    res = [[_from_complex(v) for v in row] for row in m]
+    return twod_to_array(res, keep_vector_1d=False)
+
+
+def matrix_rank(a: HP48Array, tol: float = 1e-10) -> float:
+    rr = array_to_2d(matrix_rref(a, tol=tol))
+    cnt = sum(1 for row in rr if any(abs(_to_complex(v)) > tol for v in row))
+    return float(cnt)
+
+
+def _to_sympy_matrix(a: HP48Array):
+    import sympy as sp
+    ma = array_to_2d(a)
+    rows = []
+    for r in ma:
+        srow = []
+        for v in r:
+            c = _to_complex(v)
+            srow.append(sp.Float(c.real) if c.imag == 0 else sp.Float(c.real) + sp.I * sp.Float(c.imag))
+        rows.append(srow)
+    return sp.Matrix(rows)
+
+
+def matrix_eigenvalues(a: HP48Array) -> HP48Array:
+    ma = array_to_2d(a)
+    if len(ma) != len(ma[0]):
+        raise ValueError("Matriz debe ser cuadrada")
+    sm = _to_sympy_matrix(a)
+    evs = []
+    for val, mult in sm.eigenvals().items():
+        c = complex(val.evalf())
+        for _ in range(int(mult)):
+            evs.append(_from_complex(c, tol=1e-10))
+    return HP48Array(evs)
+
+
+def matrix_eigenvectors(a: HP48Array) -> Tuple[HP48Array, HP48Array]:
+    ma = array_to_2d(a)
+    n = len(ma)
+    if n != len(ma[0]):
+        raise ValueError("Matriz debe ser cuadrada")
+    sm = _to_sympy_matrix(a)
+    vecs = []
+    vals = []
+    for val, _mult, vlist in sm.eigenvects():
+        cval = _from_complex(complex(val.evalf()), tol=1e-10)
+        for v in vlist:
+            vals.append(cval)
+            col = [_from_complex(complex(v[i, 0].evalf()), tol=1e-10) for i in range(n)]
+            vecs.append(col)
+    # Transponer columnas a matriz n x m
+    mat = [[vecs[j][i] for j in range(len(vecs))] for i in range(n)]
+    return twod_to_array(mat, keep_vector_1d=False), HP48Array(vals)

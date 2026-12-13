@@ -1405,5 +1405,26 @@ class TestHP48Gui(unittest.TestCase):
         adp._run_cmd("ILAPLACE")
         self.assertIsInstance(adp.obj_stack[0], HP48Algebraic)
 
+    def test_linear_algebra_cmds_on_hp48array(self):
+        from core.hp48_objects import HP48Array
+        adp = self.adapter
+        a = HP48Array([[1.0, 2.0], [3.0, 4.0]])
+        adp.obj_stack = [a]
+        adp._run_cmd("1/X")
+        self.assertAlmostEqual(adp.obj_stack[0].rows[0][0], -2.0, places=6)
+
+        adp.obj_stack = [3.0]
+        adp._run_cmd("IDN")
+        self.assertEqual(adp.obj_stack[0].rows, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+
+        adp.obj_stack = [a]
+        adp._run_cmd("TRACE")
+        self.assertEqual(adp.obj_stack[0], 5.0)
+
+        adp.obj_stack = [HP48Array([[2.0, 0.0], [0.0, 5.0]])]
+        adp._run_cmd("EGV")
+        self.assertIsInstance(adp.obj_stack[0], HP48Array)
+        self.assertIsInstance(adp.obj_stack[1], HP48Array)
+
 if __name__ == "__main__":
     unittest.main()

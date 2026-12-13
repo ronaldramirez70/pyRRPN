@@ -56,7 +56,17 @@ from core.hp48_matrix_writer import (
     HP48MatrixWriterForm,
     matrix_add,
     matrix_det,
+    matrix_cnorm,
+    matrix_conj,
     matrix_div,
+    matrix_eigenvalues,
+    matrix_eigenvectors,
+    matrix_hermitian,
+    matrix_identity,
+    matrix_rank,
+    matrix_rnorm,
+    matrix_rref,
+    matrix_trace,
     matrix_inv,
     matrix_mul,
     matrix_neg,
@@ -1644,7 +1654,7 @@ class HP48Adapter:
                 self.mw.refresh()
             return
 
-        if cmd in ("MDET", "CMDET") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+        if cmd in ("MDET", "CMDET", "DET") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
             try:
                 det_val = matrix_det(self.obj_stack[0])
                 self._save_undo()
@@ -1662,7 +1672,84 @@ class HP48Adapter:
                 self.mw.display.setText(f"ERR: {exc}")
             return
 
-        if cmd in ("MTRN", "TRAN") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+        if cmd == "1/X" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                inv_val = matrix_inv(self.obj_stack[0])
+                self._save_undo()
+                self._push_object(inv_val, lift=False)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "IDN" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            try:
+                if isinstance(top0, HP48Array):
+                    n = len(top0.rows)
+                    idn = matrix_identity(n)
+                elif isinstance(top0, (int, float)):
+                    idn = matrix_identity(int(top0))
+                else:
+                    idn = None
+                if idn is not None:
+                    self._save_undo()
+                    self._push_object(idn, lift=False)
+                    return
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+
+        if cmd in ("MADD", "CMADD", "MSUB", "CMSUB", "MMUL", "CMMUL") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], HP48Array) and isinstance(self.obj_stack[1], HP48Array):
+            try:
+                if cmd in ("MADD", "CMADD"):
+                    res = matrix_add(self.obj_stack[1], self.obj_stack[0])
+                elif cmd in ("MSUB", "CMSUB"):
+                    res = matrix_sub(self.obj_stack[1], self.obj_stack[0])
+                else:
+                    res = matrix_mul(self.obj_stack[1], self.obj_stack[0])
+                self._save_undo()
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("CMH", "CMCONJ") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            self._save_undo()
+            res = matrix_hermitian(self.obj_stack[0]) if cmd == "CMH" else matrix_conj(self.obj_stack[0])
+            self._push_object(res, lift=False)
+            return
+
+        if cmd in ("TRACE", "RREF", "RANK", "RNORM", "CNORM", "EGVL") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                fn_map = {
+                    "TRACE": matrix_trace,
+                    "RREF": matrix_rref,
+                    "RANK": matrix_rank,
+                    "RNORM": matrix_rnorm,
+                    "CNORM": matrix_cnorm,
+                    "EGVL": matrix_eigenvalues,
+                }
+                res = fn_map[cmd](self.obj_stack[0])
+                self._save_undo()
+                self._push_object(res, lift=False)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "EGV" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            try:
+                vecs, vals = matrix_eigenvectors(self.obj_stack[0])
+                self._save_undo()
+                self.obj_stack = [vals, vecs] + self.obj_stack[1:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("MTRN", "TRAN", "TRN", "TRANS", "CMTRN") and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
             self._save_undo()
             self._push_object(matrix_transpose(self.obj_stack[0]), lift=False)
             return

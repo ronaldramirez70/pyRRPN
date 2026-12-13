@@ -13,6 +13,16 @@ from core.hp48_matrix_writer import (
     matrix_neg,
     matrix_solve,
     matrix_sub,
+    matrix_cnorm,
+    matrix_conj,
+    matrix_eigenvalues,
+    matrix_eigenvectors,
+    matrix_hermitian,
+    matrix_identity,
+    matrix_rank,
+    matrix_rnorm,
+    matrix_rref,
+    matrix_trace,
     matrix_transpose,
     parse_cell_value,
 )
@@ -108,6 +118,26 @@ class TestHP48MatrixWriter(unittest.TestCase):
         self.assertEqual(f.edit_buf, "")
         self.assertEqual((f.cur_row, f.cur_col), (0, 1))
         self.assertEqual((f.cells[0][0].re, f.cells[0][0].im), (1.0, 1.0))
+
+    def test_linear_algebra_extras(self):
+        self.assertEqual(matrix_identity(2).rows, [[1.0, 0.0], [0.0, 1.0]])
+        a = HP48Array([[1.0, 2.0], [3.0, 4.0]])
+        self.assertEqual(matrix_trace(a), 5.0)
+        self.assertEqual(matrix_rnorm(a), 7.0)
+        self.assertEqual(matrix_cnorm(a), 6.0)
+        self.assertEqual(matrix_rank(HP48Array([[1.0, 2.0], [2.0, 4.0]])), 1.0)
+        self.assertEqual(matrix_rref(a).rows, [[1.0, 0.0], [0.0, 1.0]])
+
+        ca = HP48Array([[HP48Complex(1.0, 1.0), 2.0], [0.0, 3.0]])
+        self.assertEqual(matrix_hermitian(ca).rows[0][0], HP48Complex(1.0, -1.0))
+        self.assertEqual(matrix_conj(ca).rows[0][0], HP48Complex(1.0, -1.0))
+
+        diag = HP48Array([[2.0, 0.0], [0.0, 5.0]])
+        evs = sorted(float(x) for x in matrix_eigenvalues(diag).rows)
+        self.assertEqual(evs, [2.0, 5.0])
+        vecs, vals = matrix_eigenvectors(diag)
+        self.assertEqual(len(vecs.rows), 2)
+        self.assertEqual(len(vals.rows), 2)
 
 if __name__ == "__main__":
     unittest.main()
