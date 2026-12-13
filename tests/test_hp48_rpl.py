@@ -113,5 +113,51 @@ class TestHP48RPL(unittest.TestCase):
         execute_rpl("\u2192 x \u00ab \u00ab x 2 * \u00bb EVAL \u00bb", st_ev, _make_exec(st_ev))
         self.assertEqual(st_ev[0], 10.0)
 
+    def test_aur_errors_types_same_str_and_algebraic_local(self):
+        from core.hp48_objects import HP48List, HP48Program, HP48String
+        from core.hp48_rpl import RPLKillError
+
+        # -> x 'expr'
+        st = [4.0]
+        execute_rpl("\u2192 x 'x^2 + 3'", st, _make_exec(st))
+        self.assertEqual(st[0], 19.0)
+
+        # IFERR + DOERR + ERRN + ERRM + ERR0
+        st_err = []
+        execute_rpl('IFERR "Fallo" DOERR THEN ERRM ERRN END', st_err, _make_exec(st_err))
+        self.assertEqual(st_err[0], 1.0)
+        self.assertIsInstance(st_err[1], HP48String)
+        self.assertEqual(st_err[1].text, "Fallo")
+
+        st_err0 = []
+        execute_rpl("IFERR 42 DOERR THEN ERR0 ERRN END", st_err0, _make_exec(st_err0))
+        self.assertEqual(st_err0[0], 0.0)
+
+        # KILL no es capturado por IFERR
+        with self.assertRaises(RPLKillError):
+            st_k = []
+            execute_rpl("IFERR KILL THEN 99 END", st_k, _make_exec(st_k))
+
+        # TYPE, SAME, ->STR, STR->
+        st_t = []
+        execute_rpl("5 TYPE", st_t, _make_exec(st_t))
+        self.assertEqual(st_t[0], 0.0)
+        execute_rpl('DROP "hola" TYPE', st_t, _make_exec(st_t))
+        self.assertEqual(st_t[0], 2.0)
+        execute_rpl("DROP { 1 2 } TYPE", st_t, _make_exec(st_t))
+        self.assertEqual(st_t[0], 5.0)
+        execute_rpl("DROP \u00ab 1 \u00bb TYPE", st_t, _make_exec(st_t))
+        self.assertEqual(st_t[0], 8.0)
+
+        st_s = []
+        execute_rpl('1 1 SAME 1 "1" SAME', st_s, _make_exec(st_s))
+        self.assertEqual(st_s[0], 0.0)
+        self.assertEqual(st_s[1], 1.0)
+
+        st_str = []
+        execute_rpl("123 \u2192STR STR\u2192", st_str, _make_exec(st_str))
+        self.assertEqual(st_str[0], 123.0)
+
+
 if __name__ == "__main__":
     unittest.main()

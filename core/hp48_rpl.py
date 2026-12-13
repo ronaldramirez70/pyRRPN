@@ -3,7 +3,56 @@ from __future__ import annotations
 import ast
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from core.hp48_objects import HP48Program, _split_top_level, parse_hp48_object
+from core.hp48_eqw import eval_eqw_expr
+from core.hp48_objects import (
+    HP48Algebraic,
+    HP48Array,
+    HP48Binary,
+    HP48Complex,
+    HP48List,
+    HP48Program,
+    HP48String,
+    _split_top_level,
+    format_hp48_object,
+    parse_hp48_object,
+)
+
+
+class RPLKillError(Exception):
+    pass
+
+
+class RPLUserError(Exception):
+    def __init__(self, message: str = "User Error", errn: float = 1.0):
+        super().__init__(message)
+        self.errn = float(errn)
+
+
+def hp48_object_type(obj: Any) -> float:
+    if isinstance(obj, (int, float)):
+        return 0.0
+    if isinstance(obj, (complex, HP48Complex)):
+        return 1.0
+    if isinstance(obj, (str, HP48String)):
+        return 2.0
+    if isinstance(obj, HP48Array):
+        has_cmplx = any(
+            isinstance(x, (complex, HP48Complex))
+            for row in (obj.rows if obj.rows and isinstance(obj.rows[0], list) else [obj.rows])
+            for x in row
+        )
+        return 4.0 if has_cmplx else 3.0
+    if isinstance(obj, HP48List):
+        return 5.0
+    if isinstance(obj, HP48Program):
+        return 8.0
+    if isinstance(obj, HP48Algebraic):
+        return 9.0
+    if isinstance(obj, HP48Binary):
+        return 10.0
+    if obj.__class__.__name__ == "HP48UnitValue":
+        return 13.0
+    return 0.0
 
 _CMP_OPS = {"<", "<=", ">", ">=", "==", "!=", "<>"}
 _LOGIC_BIN = {"AND", "OR", "XOR"}
@@ -174,6 +223,7 @@ def execute_rpl(
     tokens = _split_top_level(program_body)
     scope: Dict[str, Any] = dict(env or {})
     steps = [0]
+    err_state = {"errn": 0.0, "errm": ""}
 
     def tick() -> None:
         steps[0] += 1
@@ -187,20 +237,20 @@ def execute_rpl(
             tok = toks[i]
             up = tok.upper()
 
-            # Variables locales: -> a b << ... >>
+            # Variables locales: -> a b << ... >> o -> a b 'expr'
             if tok in ("\u2192", "->"):
                 names: List[str] = []
                 j = i + 1
-                prog_obj = None
+                body_obj = None
                 while j < len(toks):
                     parsed = parse_hp48_object(toks[j])
-                    if isinstance(parsed, HP48Program):
-                        prog_obj = parsed
+                    if isinstance(parsed, (HP48Program, HP48Algebraic)):
+                        body_obj = parsed
                         break
                     names.append(toks[j])
                     j += 1
-                if prog_obj is None or not names:
-                    raise SyntaxError("Se esperaba lista de variables locales y bloque << ... >>")
+                if body_obj is None or not names:
+                    raise SyntaxError("Se esperaba lista de variables locales y bloque << ... >> o 'expr'")
                 if len(stack) < len(names):
                     raise IndexError("Pila insuficiente para variables locales")
                 # En HP-48, el ultimo nombre recibe el tope X(1)
@@ -209,7 +259,12 @@ def execute_rpl(
                 child_env = dict(local_env)
                 for name, val in zip(names, vals):
                     child_env[name] = val
-                run_tokens(_split_top_level(prog_obj.body), child_env)
+                if isinstance(body_obj, HP48Program):
+                    run_tokens(_split_top_level(body_obj.body), child_env)
+                else:
+                    num_vars = {k: float(v) for k, v in child_env.items() if isinstance(v, (int, float))}
+                    val_expr = eval_eqw_expr(body_obj.expr, variables=num_vars)
+                    stack.insert(0, float(val_expr))
                 i = j + 1
                 continue
 
@@ -280,13 +335,80 @@ def execute_rpl(
                 failed = False
                 try:
                     run_tokens(try_b, local_env)
-                except Exception:
+                except RPLKillError:
+                    raise
+                except Exception as exc:
                     failed = True
+                    err_state["errn"] = float(getattr(exc, "errn", 1.0))
+                    err_state["errm"] = str(exc) or "Error"
                 if failed:
                     run_tokens(catch_b, local_env)
                 elif else_b is not None:
                     run_tokens(else_b, local_env)
                 i = next_i
+                continue
+
+            if up == "KILL":
+                raise RPLKillError("KILL")
+
+            if up == "DOERR":
+                if not stack:
+                    raise IndexError("DOERR requiere mensaje o codigo en pila")
+                arg = stack.pop(0)
+                if isinstance(arg, HP48String):
+                    raise RPLUserError(arg.text, errn=1.0)
+                if isinstance(arg, (int, float)):
+                    raise RPLUserError(f"User Error #{int(arg)}", errn=float(arg))
+                raise RPLUserError(str(arg), errn=1.0)
+
+            if up == "ERRN":
+                stack.insert(0, float(err_state["errn"]))
+                i += 1
+                continue
+
+            if up == "ERRM":
+                stack.insert(0, HP48String(err_state["errm"]))
+                i += 1
+                continue
+
+            if up == "ERR0":
+                err_state["errn"] = 0.0
+                err_state["errm"] = ""
+                i += 1
+                continue
+
+            if up == "SAME":
+                if len(stack) < 2:
+                    raise IndexError("SAME requiere 2 argumentos")
+                b = stack.pop(0)
+                a = stack.pop(0)
+                stack.insert(0, 1.0 if (type(a) is type(b) and a == b) else 0.0)
+                i += 1
+                continue
+
+            if up == "TYPE":
+                if not stack:
+                    raise IndexError("TYPE requiere 1 argumento")
+                a = stack.pop(0)
+                stack.insert(0, hp48_object_type(a))
+                i += 1
+                continue
+
+            if tok in ("\u2192STR", "->STR"):
+                if not stack:
+                    raise IndexError("->STR requiere 1 argumento")
+                a = stack.pop(0)
+                stack.insert(0, HP48String(format_hp48_object(a, lambda v: f"{v:g}")))
+                i += 1
+                continue
+
+            if tok in ("STR\u2192", "STR->"):
+                if not stack:
+                    raise IndexError("STR-> requiere 1 argumento")
+                a = stack.pop(0)
+                raw = a.text if isinstance(a, HP48String) else str(a)
+                stack.insert(0, parse_hp48_object(raw))
+                i += 1
                 continue
 
             if up == "FOR":

@@ -172,7 +172,7 @@ from core.hp48_lcd_forms import (
     HP48SolveForm,
     HP48TriangForm,
 )
-from core.hp48_rpl import execute_rpl
+from core.hp48_rpl import execute_rpl, hp48_object_type
 from core.hp48_symbolic import (
     sym_def_intg,
     sym_partfrac,
@@ -376,6 +376,8 @@ class HP48Adapter:
                 "BRCH", "STACK", "EDIT", "EVAL", "DUP", "SWAP",
                 "DROP", "OVER", "ROT", "PURGE", "SIZE", "HEAD",
                 "TAIL", "GET", "PUT", "CLEAR", "BEEP", "TONE",
+                "TYPE", "SAME", "\u2192STR", "STR\u2192", "ERRN", "ERRM",
+                "ERR0", "DOERR", "KILL", "", "", "",
             ],
             "BRCH": [
                 "IF", "THEN", "ELSE", "END", "FOR", "NEXT",
@@ -1997,6 +1999,32 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
+        if cmd == "TYPE" and self.obj_stack:
+            self._save_undo()
+            self.obj_stack[0] = hp48_object_type(self.obj_stack[0])
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "SAME" and len(self.obj_stack) >= 2:
+            self._save_undo()
+            b, a = self.obj_stack[0], self.obj_stack[1]
+            self.obj_stack = [1.0 if (type(a) is type(b) and a == b) else 0.0] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192STR", "->STR") and self.obj_stack:
+            self._save_undo()
+            self.obj_stack[0] = HP48String(format_hp48_object(self.obj_stack[0], lambda v: f"{v:g}"))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("STR\u2192", "STR->") and self.obj_stack:
+            self._save_undo()
+            raw = self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else str(self.obj_stack[0])
+            self.obj_stack[0] = parse_hp48_object(raw)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd == "BRCH":
             self.active_menu = "BRCH"
             self.menu_page = 0
