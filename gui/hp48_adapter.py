@@ -23,6 +23,7 @@ from core.hp48_stat import (
     stat_sdev_x,
     stat_sdev_y,
 )
+from core.hp48_const import get_constant
 from core.hp48_units import (
     HP48UnitValue,
     UNIT_CATEGORIES,
@@ -379,6 +380,7 @@ class HP48Adapter:
             "EQ LIB": [
                 "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
                 "SAA", "POLY", "ROOTS", "SIMEQ", "MSOLVE", "MVIEW",
+                "CONLIB", "CONST", "", "", "", "",
             ],
             "STAT": [
                 "Σ+", "Σ-", "CLΣ", "MEAN", "SDEV", "MEAN Y",
@@ -2197,6 +2199,33 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
+        if cmd == "CONST" and self.obj_stack and isinstance(self.obj_stack[0], (HP48String, HP48Algebraic)):
+            raw_sym = self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else self.obj_stack[0].expr
+            try:
+                cval = get_constant(raw_sym.strip(), system="SI", with_units=True)
+                self._save_undo()
+                self.obj_stack[0] = cval
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+            except KeyError:
+                pass
+        if cmd in ("CONLIB", "CONST"):
+            on_conlib = getattr(self, "_on_conlib", None)
+            if callable(on_conlib):
+                res = on_conlib()
+                if res is not None:
+                    self._save_undo()
+                    self._push_object(res, lift=self.has_x)
+                    self.mw.refresh()
+                return
+            from gui.hp48_conlib_dialog import HP48ConlibDialog
+            dlg = HP48ConlibDialog(parent=self.mw)
+            if dlg.exec() and dlg.selected_value is not None:
+                self._save_undo()
+                self._push_object(dlg.selected_value, lift=self.has_x)
+                self.mw.refresh()
+            return
         if cmd == "TRIANG":
             if self.triang_mode == "lcd":
                 mode = getattr(self.mw, "angle_mode", "DEG")
