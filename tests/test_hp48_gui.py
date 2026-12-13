@@ -1321,5 +1321,57 @@ class TestHP48Gui(unittest.TestCase):
         r1 = adp.obj_stack[0]
         self.assertTrue(0.0 <= r1 < 1.0)
 
+    def test_real_edge_cases_and_extra_ops(self):
+        from core.hp48_objects import HP48Complex
+        adp = self.adapter
+
+        # MOD, %, %CH, %T, Y^X consumen ambos operandos
+        adp.obj_stack = [3.0, 10.0]
+        adp._run_cmd("MOD")
+        self.assertEqual(adp.obj_stack, [1.0])
+
+        adp.obj_stack = [125.0, 100.0]
+        adp._run_cmd("%CH")
+        self.assertEqual(adp.obj_stack, [25.0])
+
+        adp.obj_stack = [50.0, 200.0]
+        adp._run_cmd("%T")
+        self.assertEqual(adp.obj_stack, [25.0])
+
+        adp.obj_stack = [10.0, 2.0]
+        adp._run_cmd("Y^X")
+        self.assertEqual(adp.obj_stack, [1024.0])
+
+        # RND respeta display_digits
+        adp.mw.display_digits = 2
+        adp.obj_stack = [3.14159]
+        adp._run_cmd("RND")
+        self.assertEqual(adp.obj_stack, [3.14])
+
+        # IP, FP, FLOOR, CEIL, MIN, MAX
+        adp.obj_stack = [-3.7]
+        adp._run_cmd("FLOOR")
+        self.assertEqual(adp.obj_stack, [-4.0])
+        adp.obj_stack = [-3.7]
+        adp._run_cmd("CEIL")
+        self.assertEqual(adp.obj_stack, [-3.0])
+        adp.obj_stack = [-3.7]
+        adp._run_cmd("IP")
+        self.assertEqual(adp.obj_stack, [-3.0])
+
+        adp.obj_stack = [7.0, 3.0]
+        adp._run_cmd("MIN")
+        self.assertEqual(adp.obj_stack, [3.0])
+        adp.obj_stack = [7.0, 3.0]
+        adp._run_cmd("MAX")
+        self.assertEqual(adp.obj_stack, [7.0])
+
+        # SQRT(-4) en modo CMPLX
+        adp.mw.flags_numeric[9] = True
+        adp.obj_stack = []
+        adp._push_object(-4.0, lift=False)
+        adp._run_cmd("SQRT")
+        self.assertEqual(adp.obj_stack[0], HP48Complex(0.0, 2.0))
+
 if __name__ == "__main__":
     unittest.main()

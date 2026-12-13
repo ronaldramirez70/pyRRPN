@@ -221,6 +221,8 @@ class HP48Adapter:
             "REAL": [
                 "ABS", "INT", "FRC", "RND", "MOD", "SIGN",
                 "%", "%CH", "FACT", "PI", "SQRT", "1/X",
+                "IP", "FP", "FLOOR", "CEIL", "MIN", "MAX",
+                "%T", "", "", "", "", "",
             ],
             "TRIG": [
                 "SIN", "COS", "TAN", "ASIN", "ACOS", "ATAN",
@@ -815,6 +817,71 @@ class HP48Adapter:
                 self.mw.display.setText(f"N={st.n} Xm={mx:.4g} Ym={my:.4g}")
             else:
                 self.mw.display.setText("STAT: N=0")
+            return
+        if cmd == "RND" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            digs = int(getattr(self.mw, "display_digits", 4))
+            self._save_undo()
+            self.mw.stack.lastx = float(self.obj_stack[0])
+            self.obj_stack[0] = float(round(float(self.obj_stack[0]), digs))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "SQRT" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)) and float(self.obj_stack[0]) < 0 and self._is_complex_mode():
+            self._save_undo()
+            x = float(self.obj_stack[0])
+            self.mw.stack.lastx = x
+            self.obj_stack[0] = HP48Complex(0.0, math.sqrt(-x))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("IP", "FP", "FLOOR", "CEIL") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            x = float(self.obj_stack[0])
+            self._save_undo()
+            self.mw.stack.lastx = x
+            if cmd == "IP":
+                res = float(math.trunc(x))
+            elif cmd == "FP":
+                res = float(x - math.trunc(x))
+            elif cmd == "FLOOR":
+                res = float(math.floor(x))
+            else:
+                res = float(math.ceil(x))
+            self.obj_stack[0] = res
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("MOD", "%", "%CH", "%T", "MIN", "MAX", "Y^X") and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+            x = float(self.obj_stack[0])
+            y = float(self.obj_stack[1])
+            try:
+                if cmd == "MOD":
+                    if x == 0.0:
+                        raise ZeroDivisionError
+                    res = float(y % x)
+                elif cmd == "%":
+                    res = float(y * x / 100.0)
+                elif cmd == "%CH":
+                    if y == 0.0:
+                        raise ZeroDivisionError
+                    res = float((x - y) / y * 100.0)
+                elif cmd == "%T":
+                    if y == 0.0:
+                        raise ZeroDivisionError
+                    res = float(100.0 * x / y)
+                elif cmd == "MIN":
+                    res = float(min(y, x))
+                elif cmd == "MAX":
+                    res = float(max(y, x))
+                else:
+                    res = float(y ** x)
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            self._save_undo()
+            self.mw.stack.lastx = x
+            self.obj_stack = [res] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
             return
         if cmd == "BEG":
             self.cmd_cursor = 0
