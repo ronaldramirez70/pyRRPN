@@ -43,6 +43,42 @@ class TestHP48TimeAndFractions(unittest.TestCase):
         self.assertEqual(real_to_pi_fraction_str(0.75 * math.pi), "3*pi/4")
         self.assertEqual(real_to_pi_fraction_str(-math.pi / 6.0), "-pi/6")
 
+    def test_tstr_ampm_ticks_clkadj_and_alarms(self):
+        from core.hp48_time import (
+            hp48_ticks,
+            clkadj_offset,
+            compute_date_offset,
+            compute_time_offset,
+            make_alarm_record,
+            find_next_alarm,
+        )
+
+        self.assertEqual(format_tstr(12.132026, 15.0509, am_pm=True), "SUN 12/13/26 03:05:09 PM")
+        self.assertEqual(format_tstr(12.132026, 0.0509, am_pm=True), "SUN 12/13/26 12:05:09 AM")
+
+        dt = datetime.datetime(2026, 12, 13, 12, 0, 0)
+        t0 = hp48_ticks(0.0, now=dt)
+        t1 = hp48_ticks(1.0, now=dt)
+        self.assertEqual(t1 - t0, 8192)
+        self.assertAlmostEqual(clkadj_offset(8192), 1.0)
+
+        off_d = compute_date_offset(12.252026, dmy=False, now=dt)
+        sim_d = dt + datetime.timedelta(seconds=off_d)
+        self.assertEqual(sim_d.date(), datetime.date(2026, 12, 25))
+
+        off_t = compute_time_offset(18.3015, now=dt)
+        sim_t = dt + datetime.timedelta(seconds=off_t)
+        self.assertEqual(sim_t.time(), datetime.time(18, 30, 15))
+
+        a1 = make_alarm_record(12.202026, 9.0)
+        a2 = make_alarm_record(12.152026, 8.3)
+        nxt = find_next_alarm([a1, a2])
+        self.assertIsNotNone(nxt)
+        self.assertEqual(nxt[0], 2)
+        a2["ack"] = True
+        nxt2 = find_next_alarm([a1, a2])
+        self.assertEqual(nxt2[0], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,9 @@
 
 import ast
 import cmath
+import datetime as _dt
 import math
+import time as _time
 import re
 
 from core.hp48_plot import (
@@ -70,6 +72,12 @@ from core.hp48_time import (
     hms_sub,
     hms_to_hours,
     hours_to_hms,
+    hp48_ticks,
+    clkadj_offset,
+    compute_date_offset,
+    compute_time_offset,
+    make_alarm_record,
+    find_next_alarm,
 )
 from core.hp48_lists import (
     list_add,
@@ -276,6 +284,8 @@ class HP48Adapter:
         self.stat_xcol = 1
         self.stat_ycol = 2
         self.ppar = default_ppar()
+        self.clock_offset_seconds = 0.0
+        self.alarms = []
         self.lshift = False
         self.rshift = False
         self.alpha = False
@@ -392,7 +402,8 @@ class HP48Adapter:
             "TIME": [
                 "DATE", "TIME", "DATE+", "DDAYS", "HMS", "TSTR",
                 "HMS+", "HMS-", "HR", "\u2192HMS", "HMS\u2192", "D-R",
-                "R-D", "", "", "", "", "",
+                "R-D", "TICKS", "CLKADJ", "\u2192DATE", "\u2192TIME", "TEVAL",
+                "STOALM", "RCLALM", "DELALM", "FINDALM", "ACK", "ACKALL",
             ],
             "SOLVE": [
                 "SIMEQ", "MSOLVE", "POLY", "ROOTS", "SOLVE", "PVT",
@@ -1402,11 +1413,128 @@ class HP48Adapter:
         if cmd == "DATE":
             self._save_undo()
             dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
-            self._push_object(current_hp48_date(dmy=dmy), lift=bool(self.obj_stack))
+            sim_now = _dt.datetime.now() + _dt.timedelta(seconds=self.clock_offset_seconds)
+            self._push_object(current_hp48_date(dmy=dmy, now=sim_now), lift=bool(self.obj_stack))
             return
         if cmd == "TIME":
             self._save_undo()
-            self._push_object(current_hp48_time(), lift=bool(self.obj_stack))
+            sim_now = _dt.datetime.now() + _dt.timedelta(seconds=self.clock_offset_seconds)
+            self._push_object(current_hp48_time(now=sim_now), lift=bool(self.obj_stack))
+            return
+        if cmd == "TICKS":
+            self._save_undo()
+            self._push_object(float(hp48_ticks(self.clock_offset_seconds)), lift=bool(self.obj_stack))
+            return
+        if cmd == "CLKADJ" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self._save_undo()
+            self.clock_offset_seconds += clkadj_offset(float(self.obj_stack[0]))
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192DATE", "->DATE") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+            try:
+                self.clock_offset_seconds = compute_date_offset(float(self.obj_stack[0]), dmy=dmy, current_offset=self.clock_offset_seconds)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("\u2192TIME", "->TIME") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            try:
+                self.clock_offset_seconds = compute_time_offset(float(self.obj_stack[0]), current_offset=self.clock_offset_seconds)
+            except ValueError as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "TEVAL" and self.obj_stack:
+            t0 = _time.perf_counter()
+            self._eval_top()
+            dt_s = _time.perf_counter() - t0
+            self._push_object(float(dt_s), lift=bool(self.obj_stack))
+            self.mw.display.setText(f"TEVAL: {dt_s:.6g} s")
+            return
+        if cmd == "STOALM" and self.obj_stack:
+            dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+            top = self.obj_stack[0]
+            try:
+                if isinstance(top, HP48List) and len(top.items) >= 2:
+                    d_v = float(top.items[0])
+                    t_v = float(top.items[1])
+                    act = top.items[2] if len(top.items) >= 3 else ""
+                    rep = float(top.items[3]) if len(top.items) >= 4 else 0.0
+                    alm = make_alarm_record(d_v, t_v, act, rep, dmy=dmy)
+                    self._save_undo()
+                    self.alarms.append(alm)
+                    self.obj_stack[0] = float(len(self.alarms))
+                elif len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+                    alm = make_alarm_record(float(self.obj_stack[1]), float(self.obj_stack[0]), "", 0.0, dmy=dmy)
+                    self._save_undo()
+                    self.alarms.append(alm)
+                    self.obj_stack = [float(len(self.alarms))] + self.obj_stack[2:]
+                else:
+                    return
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "RCLALM" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            idx = int(round(float(self.obj_stack[0])))
+            if not (1 <= idx <= len(self.alarms)):
+                self.mw.display.setText("ERR: Bad Alarm Index")
+                return
+            a = self.alarms[idx - 1]
+            self._save_undo()
+            self.obj_stack[0] = HP48List([a["date"], a["time"], a["action"], a["repeat"]])
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "DELALM" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            idx = int(round(float(self.obj_stack[0])))
+            self._save_undo()
+            if idx == 0:
+                self.alarms.clear()
+            elif 1 <= idx <= len(self.alarms):
+                self.alarms.pop(idx - 1)
+            else:
+                self.mw.display.setText("ERR: Bad Alarm Index")
+                return
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "FINDALM":
+            dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+            found = find_next_alarm(self.alarms, dmy=dmy)
+            self._save_undo()
+            if found is None:
+                self._push_object(0.0, lift=bool(self.obj_stack))
+            else:
+                idx, a = found
+                self._push_object(HP48List([a["date"], a["time"], a["action"], a["repeat"]]), lift=bool(self.obj_stack))
+                self._push_object(float(idx), lift=True)
+            return
+        if cmd == "ACK":
+            for a in self.alarms:
+                if not a.get("ack"):
+                    a["ack"] = True
+                    break
+            self.mw.display.setText("ALARM ACK")
+            return
+        if cmd == "ACKALL":
+            for a in self.alarms:
+                a["ack"] = True
+            self.mw.display.setText("ALL ALARMS ACK")
             return
         if cmd == "DATE+" and len(self.obj_stack) >= 2:
             x, y = self.obj_stack[0], self.obj_stack[1]
@@ -1440,8 +1568,9 @@ class HP48Adapter:
             x, y = self.obj_stack[0], self.obj_stack[1]
             if isinstance(x, (int, float)) and isinstance(y, (int, float)):
                 dmy = bool(getattr(self.mw, "flags", {}).get(42, False))
+                am_pm = bool(getattr(self.mw, "flags", {}).get(41, False))
                 try:
-                    s = format_tstr(float(y), float(x), dmy=dmy)
+                    s = format_tstr(float(y), float(x), dmy=dmy, am_pm=am_pm)
                 except ValueError as exc:
                     self.mw.display.setText(f"ERR: {exc}")
                     return
