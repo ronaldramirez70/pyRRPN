@@ -1255,5 +1255,48 @@ class TestHP48Gui(unittest.TestCase):
         adp._run_cmd("BEEP")
         self.assertEqual(adp.obj_stack, [10.0, 20.0, 30.0, 40.0])
 
+    def test_complex_full_ops_and_cmplx_menu(self):
+        from core.hp48_objects import HP48Complex
+        adp = self.adapter
+        adp.mw.angle_mode = "DEG"
+
+        # R->C y C->R
+        adp.obj_stack = []
+        adp._push_object(3.0, lift=False)
+        adp._push_object(4.0, lift=True)
+        adp._run_cmd("R\u2192C")
+        self.assertEqual(adp.obj_stack[0], HP48Complex(3.0, 4.0))
+
+        # ABS, RE, IM, CONJ, SIGN, SINH, Y^X sobre HP48Complex
+        adp._run_cmd("DUP")
+        adp._run_cmd("ABS")
+        self.assertAlmostEqual(adp.obj_stack[0], 5.0, places=6)
+        adp._run_cmd("DROP")
+
+        adp._run_cmd("DUP")
+        adp._run_cmd("CONJ")
+        self.assertEqual(adp.obj_stack[0], HP48Complex(3.0, -4.0))
+        adp._run_cmd("DROP")
+
+        adp._run_cmd("DUP")
+        adp._run_cmd("SIGN")
+        self.assertAlmostEqual(adp.obj_stack[0].re, 0.6, places=6)
+        self.assertAlmostEqual(adp.obj_stack[0].im, 0.8, places=6)
+        adp._run_cmd("DROP")
+
+        adp._run_cmd("DUP")
+        adp._run_cmd("SINH")
+        self.assertIsInstance(adp.obj_stack[0], HP48Complex)
+        adp._run_cmd("DROP")
+
+        adp._run_cmd("C\u2192R")
+        self.assertEqual(adp.obj_stack[:2], [4.0, 3.0])
+
+        # Y^X complejo via _run_cmd
+        adp.obj_stack = [HP48Complex(2.0, 0.0), HP48Complex(1.0, 1.0)]
+        adp._run_cmd("Y^X")
+        self.assertAlmostEqual(adp.obj_stack[0].re, 0.0, places=6)
+        self.assertAlmostEqual(adp.obj_stack[0].im, 2.0, places=6)
+
 if __name__ == "__main__":
     unittest.main()

@@ -197,8 +197,8 @@ class HP48Adapter:
                 "SAA", "SSA", "", "", "", "",
             ],
             "CMPLX": [
-                "COMPLEX", "MAGZ", "SINZ", "COSZ", "TANZ", "LNZ",
-                "LOGZ", "EZ", "AZ", "ZN", "Z1/N", "CINV",
+                "R\u2192C", "C\u2192R", "RE", "IM", "CONJ", "ARG",
+                "ABS", "SIGN", "MAGZ", "SINZ", "COSZ", "CINV",
             ],
             "HYPR": [
                 "SINH", "COSH", "TANH", "ASINH", "ACOSH", "ATANH",
@@ -649,7 +649,40 @@ class HP48Adapter:
             "E^X": cmath.exp,
             "LOG": cmath.log10,
             "10^X": lambda v: 10.0 ** v,
+            "SINH": cmath.sinh,
+            "COSH": cmath.cosh,
+            "TANH": cmath.tanh,
+            "ASINH": cmath.asinh,
+            "ACOSH": cmath.acosh,
+            "ATANH": cmath.atanh,
+            "CONJ": lambda v: v.conjugate(),
+            "CINV": lambda v: 1.0 / v,
+            "SINZ": cmath.sin,
+            "COSZ": cmath.cos,
+            "TANZ": cmath.tan,
+            "LNZ": cmath.log,
+            "EZ": cmath.exp,
         }
+        scalar_ops = {
+            "ABS": lambda v: float(abs(v)),
+            "MAGZ": lambda v: float(abs(v)),
+            "RE": lambda v: float(v.real),
+            "IM": lambda v: float(v.imag),
+            "ARG": lambda v: float(self._rad_to_angle(cmath.phase(v))),
+        }
+        if cmd == "SIGN":
+            self._save_undo()
+            m = abs(z)
+            self.obj_stack[0] = HP48Complex(float(z.real / m), float(z.imag / m)) if m > 0 else HP48Complex(0.0, 0.0)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return True
+        if cmd in scalar_ops:
+            self._save_undo()
+            self.obj_stack[0] = scalar_ops[cmd](z)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return True
         fn = ops.get(cmd)
         if fn is None:
             return False
@@ -665,6 +698,57 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd in ("R\u2192C", "R->C"):
+            if len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+                self._save_undo()
+                im = float(self.obj_stack[0])
+                re = float(self.obj_stack[1])
+                self.obj_stack = [HP48Complex(re, im)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("C\u2192R", "C->R") and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, HP48Complex):
+                self._save_undo()
+                self.obj_stack = [float(top0.im), float(top0.re)] + self.obj_stack[1:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+            if isinstance(top0, (int, float)):
+                self._save_undo()
+                self.obj_stack = [0.0, float(top0)] + self.obj_stack[1:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd in ("RE", "IM", "CONJ", "ARG") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            x = float(self.obj_stack[0])
+            self._save_undo()
+            if cmd in ("RE", "CONJ"):
+                self.obj_stack[0] = x
+            elif cmd == "IM":
+                self.obj_stack[0] = 0.0
+            else:
+                self.obj_stack[0] = 0.0 if x >= 0 else float(self._rad_to_angle(math.pi))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "Y^X" and len(self.obj_stack) >= 2 and (
+            isinstance(self.obj_stack[0], HP48Complex) or isinstance(self.obj_stack[1], HP48Complex)
+        ):
+            self._save_undo()
+            a, b = self.obj_stack[0], self.obj_stack[1]
+            cx = complex(a.re, a.im) if isinstance(a, HP48Complex) else complex(float(a), 0.0)
+            cy = complex(b.re, b.im) if isinstance(b, HP48Complex) else complex(float(b), 0.0)
+            try:
+                res = cy ** cx
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            self.obj_stack = [HP48Complex(float(res.real), float(res.imag))] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd == "BEG":
             self.cmd_cursor = 0
             self.mw.refresh()
