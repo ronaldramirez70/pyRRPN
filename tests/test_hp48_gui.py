@@ -1643,5 +1643,27 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0].unit, "kW")
 
 
+
+    def test_plot_ppar_area_slope_isect_commands(self):
+        from core.hp48_objects import HP48Algebraic
+
+        self.adapter.active_menu = "PLOT"
+        self.adapter.obj_stack = [5.0, -5.0]
+        self.adapter._run_cmd("XRNG")
+        self.assertEqual((self.adapter.ppar["xmin"], self.adapter.ppar["xmax"]), (-5.0, 5.0))
+
+        self.adapter.obj_stack = [3.0, 0.0, HP48Algebraic("X^2")]
+        self.adapter._run_cmd("AREA")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0, places=5)
+
+        self.adapter.obj_stack = [3.0, HP48Algebraic("X^2")]
+        self.adapter._run_cmd("SLOPE")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 6.0, places=5)
+
+        self.adapter.obj_stack = [HP48Algebraic("4"), HP48Algebraic("X^2")]
+        self.adapter._run_cmd("ISECT")
+        self.assertEqual(len(self.adapter.obj_stack[0].items), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

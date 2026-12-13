@@ -65,5 +65,209 @@ class TestHP48Plot(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_plot_bound("X + 1")
 
+
+    def test_polar_parametric_area_slope_isect(self):
+        import math
+        from core.hp48_objects import HP48Array
+        from core.hp48_plot import (
+            find_intersections,
+            numeric_area,
+            numeric_slope,
+            sample_histogram,
+            sample_parametric,
+            sample_polar,
+            sample_scatter,
+        )
+
+        xs, ys = sample_polar("1", 0.0, math.pi, n=20, angle_mode="RAD")
+        self.assertAlmostEqual(xs[0], 1.0, places=5)
+        self.assertAlmostEqual(ys[0], 0.0, places=5)
+        self.assertAlmostEqual(xs[-1], -1.0, places=5)
+
+        px, py = sample_parametric("COS(T)", "SIN(T)", 0.0, math.pi / 2.0, n=10, angle_mode="RAD")
+        self.assertAlmostEqual(px[0], 1.0, places=5)
+        self.assertAlmostEqual(py[-1], 1.0, places=5)
+
+        sx, sy = sample_scatter(HP48Array([[1.0, 2.0], [3.0, 4.0]]))
+        self.assertEqual((sx, sy), ([1.0, 3.0], [2.0, 4.0]))
+
+        centers, counts = sample_histogram(HP48Array([[1.5], [2.5], [2.8]]), 1.0, 1.0, 2)
+        self.assertEqual(centers, [1.5, 2.5])
+        self.assertEqual(counts, [1.0, 2.0])
+
+        self.assertAlmostEqual(numeric_area("X^2", 0.0, 3.0), 9.0, places=5)
+        self.assertAlmostEqual(numeric_slope("X^2", 3.0), 6.0, places=5)
+        pts = find_intersections("X^2", "4", -5.0, 5.0)
+        self.assertEqual(len(pts), 2)
+        self.assertAlmostEqual(pts[0], -2.0, places=4)
+        self.assertAlmostEqual(pts[1], 2.0, places=4)
+
+
+
+    def test_plot_dialog_type_templates(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        QApplication.instance() or QApplication([])
+        dlg = HP48PlotDialog(expr="", angle_mode="RAD")
+        self.assertEqual(dlg.ed_expr.text(), "X^2 - 4")
+        dlg.cb_type.setCurrentText("POLAR")
+        self.assertEqual(dlg.ed_expr.text(), "1 + COS(T)")
+        self.assertEqual(dlg.lbl_expr1.text(), "r(T) =")
+        dlg.cb_type.setCurrentText("PARAMETRIC")
+        self.assertEqual(dlg.ed_expr.text(), "COS(T)")
+        self.assertEqual(dlg.ed_expr2.text(), "SIN(T)")
+        self.assertEqual(dlg.lbl_expr1.text(), "X(T) =")
+        dlg.draw_plot()
+
+
+
+    def test_plot_options_controls_and_scatter(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from core.hp48_objects import HP48Array
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        QApplication.instance() or QApplication([])
+        data = HP48Array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])
+        dlg = HP48PlotDialog(expr="X^2 - 4", angle_mode="RAD", scatter_data=data)
+        self.assertEqual(dlg.ed_indep.text(), "X")
+        self.assertTrue(dlg.chk_autoscale.isChecked())
+        self.assertTrue(dlg.chk_axes.isChecked())
+        self.assertTrue(dlg.chk_connect.isChecked())
+
+        dlg.chk_autoscale.setChecked(False)
+        dlg.ed_ymin.setText("-5")
+        dlg.ed_ymax.setText("5")
+        dlg.cb_type.setCurrentText("SCATTER")
+        dlg.draw_plot()
+        dlg.cb_type.setCurrentText("HISTOGRAM")
+        dlg.draw_plot()
+
+
+
+    def test_plot_trace_mode(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        QApplication.instance() or QApplication([])
+        dlg = HP48PlotDialog(expr="X^2", angle_mode="RAD")
+        dlg.draw_plot()
+        dlg.toggle_trace(True)
+        self.assertTrue(dlg.btn_trace.isChecked())
+        self.assertIn("TRACE:", dlg.lbl_status.text())
+        idx0 = dlg._trace_idx
+        dlg.trace_step(5)
+        self.assertEqual(dlg._trace_idx, idx0 + 5)
+        self.assertIn("TRACE:", dlg.lbl_status.text())
+        dlg.toggle_trace(False)
+        self.assertIsNone(dlg._trace_marker)
+
+
+
+    def test_diffeq_rk4_and_dialog(self):
+        import math, os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from core.hp48_plot import sample_diffeq, sample_slope_field
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+
+        xs, ys = sample_diffeq("-Y", 0.0, 2.0, x0=0.0, y0=1.0, steps=200)
+        self.assertAlmostEqual(xs[-1], 2.0, places=5)
+        self.assertAlmostEqual(ys[-1], math.exp(-2.0), places=5)
+        segs = sample_slope_field("-Y", -2.0, 2.0, -2.0, 2.0, nx=4, ny=4)
+        self.assertGreater(len(segs), 10)
+
+        QApplication.instance() or QApplication([])
+        dlg = HP48PlotDialog(expr="", angle_mode="RAD")
+        dlg.cb_type.setCurrentText("DIFFEQ")
+        self.assertEqual(dlg.ed_expr.text(), "-Y")
+        self.assertEqual(dlg.ed_expr2.text(), "0, 1")
+        dlg.draw_plot()
+
+    def test_conic_truth_bar_core_and_dialog(self):
+        from core.hp48_plot import sample_conic_grid, sample_truth_grid, sample_bar
+
+        xs_c, ys_c, gz = sample_conic_grid("X^2 + Y^2 = 4", -2.0, 2.0, -2.0, 2.0, nx=5, ny=5)
+        self.assertEqual(len(xs_c), 5)
+        self.assertEqual(len(ys_c), 5)
+        # Centro (0, 0) -> 0 - 4 = -4; borde (2, 0) -> 4 - 4 = 0
+        self.assertAlmostEqual(gz[2][2], -4.0, places=5)
+        self.assertAlmostEqual(gz[2][4], 0.0, places=5)
+
+        xs_t, ys_t, gm = sample_truth_grid("Y > X^2 - 1", -2.0, 2.0, -2.0, 2.0, nx=5, ny=5)
+        self.assertEqual(gm[4][2], 1)  # (0, 2): 2 > -1
+        self.assertEqual(gm[0][2], 0)  # (0, -2): -2 > -1 es False
+
+        bx, by = sample_bar([10, 20, 15])
+        self.assertEqual(bx, [1.0, 2.0, 3.0])
+        self.assertEqual(by, [10.0, 20.0, 15.0])
+
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+        dlg = HP48PlotDialog("X^2 - 4", "RAD")
+        for ptype in ("CONIC", "TRUTH", "BAR"):
+            dlg.cb_type.setCurrentText(ptype)
+            dlg.draw_plot()
+            self.assertNotIn("Error", dlg.lbl_status.text())
+        dlg.close()
+
+
+    def test_slopefield_and_3d_plots(self):
+        from core.hp48_plot import (
+            sample_surface_grid,
+            sample_y_slice,
+            sample_gridmap,
+            sample_parametric_surface,
+        )
+
+        sx, sy, sz = sample_surface_grid("X^2 + Y^2", -1.0, 1.0, -1.0, 1.0, nx=5, ny=5)
+        self.assertAlmostEqual(sz[2][2], 0.0, places=5)
+        self.assertAlmostEqual(sz[4][4], 2.0, places=5)
+
+        slices = sample_y_slice("X + Y", -1.0, 1.0, 0.0, 2.0, num_slices=3, num_points=5)
+        self.assertEqual(len(slices), 3)
+        self.assertAlmostEqual(slices[1][0], 1.0, places=5)
+
+        ulines, vlines = sample_gridmap("X^2 - Y^2", "2 * X * Y", -1.0, 1.0, -1.0, 1.0, nu=4, nv=4, samples=5)
+        self.assertEqual(len(ulines), 4)
+        self.assertEqual(len(vlines), 4)
+
+        px, py, pz = sample_parametric_surface("COS(U)", "SIN(U)", "V", 0.0, 3.14, 0.0, 1.0, nu=5, nv=4)
+        self.assertEqual(len(px), 4)
+        self.assertEqual(len(px[0]), 5)
+
+        from PySide6.QtWidgets import QApplication
+        _app = QApplication.instance() or QApplication([])
+        from gui.hp48_plot_dialog import HP48PlotDialog
+        dlg = HP48PlotDialog("X^2 - 4", "RAD")
+        for ptype in (
+            "SLOPEFIELD",
+            "WIREFRAME",
+            "PS-CONTOUR",
+            "Y-SLICE",
+            "GRIDMAP",
+            "PARAMETRIC-SURFACE",
+        ):
+            dlg.cb_type.setCurrentText(ptype)
+            dlg.draw_plot()
+            self.assertNotIn("Error", dlg.lbl_status.text())
+        dlg.close()
+
+
 if __name__ == "__main__":
     unittest.main()

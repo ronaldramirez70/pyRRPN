@@ -5,7 +5,14 @@ import cmath
 import math
 import re
 
-from core.hp48_plot import find_roots as plot_find_roots, parse_plot_expr
+from core.hp48_plot import (
+    default_ppar,
+    find_intersections as plot_find_intersections,
+    find_roots as plot_find_roots,
+    numeric_area as plot_numeric_area,
+    numeric_slope as plot_numeric_slope,
+    parse_plot_expr,
+)
 from core.hp48_stat import (
     extract_xy_pairs,
     stat_lr,
@@ -267,6 +274,7 @@ class HP48Adapter:
         self.word_size = 64
         self.stat_xcol = 1
         self.stat_ycol = 2
+        self.ppar = default_ppar()
         self.lshift = False
         self.rshift = False
         self.alpha = False
@@ -391,6 +399,9 @@ class HP48Adapter:
             ],
             "PLOT": [
                 "DRAW", "PLOT", "ROOTS", "EQW", "VIEW", "MVIEW",
+                "XRNG", "YRNG", "FUNCTION", "POLAR", "PARAMETRIC", "SCATTER",
+                "HISTOGRAM", "AREA", "SLOPE", "ISECT", "TRACE", "PPAR",
+                "ERASE", "DIFFEQ", "", "", "", "",
             ],
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SIMPLIFY", "EXPAND", "FACTOR",
@@ -911,6 +922,97 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd in ("FUNCTION", "POLAR", "PARAMETRIC", "DIFFEQ", "SCATTER", "HISTOGRAM"):
+            self.ppar["ptype"] = cmd
+            self.vars["PPAR"] = dict(self.ppar)
+            self.mw.display.setText(f"PTYPE: {cmd}")
+            return
+        if cmd == "XRNG" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+            self._save_undo()
+            self.ppar["xmin"] = float(self.obj_stack[1])
+            self.ppar["xmax"] = float(self.obj_stack[0])
+            self.vars["PPAR"] = dict(self.ppar)
+            self.obj_stack = self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "YRNG" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
+            self._save_undo()
+            self.ppar["ymin"] = float(self.obj_stack[1])
+            self.ppar["ymax"] = float(self.obj_stack[0])
+            self.vars["PPAR"] = dict(self.ppar)
+            self.obj_stack = self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "ERASE":
+            self.ppar = default_ppar()
+            self.vars["PPAR"] = dict(self.ppar)
+            self.mw.display.setText("PLOT ERASED")
+            return
+        if cmd == "PPAR":
+            self._save_undo()
+            p = self.ppar
+            lst = HP48List([
+                HP48String(p["ptype"]),
+                float(p["xmin"]),
+                float(p["xmax"]),
+                float(p["ymin"]) if p["ymin"] is not None else 0.0,
+                float(p["ymax"]) if p["ymax"] is not None else 0.0,
+            ])
+            self._push_object(lst, lift=bool(self.obj_stack))
+            return
+        if cmd == "AREA" and self.obj_stack:
+            mode = getattr(self.mw, "angle_mode", "RAD")
+            if len(self.obj_stack) >= 3 and isinstance(self.obj_stack[2], HP48Algebraic) and isinstance(self.obj_stack[1], (int, float)) and isinstance(self.obj_stack[0], (int, float)):
+                expr = parse_plot_expr(self.obj_stack[2])
+                a, b = float(self.obj_stack[1]), float(self.obj_stack[0])
+                rest = self.obj_stack[3:]
+            elif isinstance(self.obj_stack[0], HP48Algebraic):
+                expr = parse_plot_expr(self.obj_stack[0])
+                a, b = float(self.ppar["xmin"]), float(self.ppar["xmax"])
+                rest = self.obj_stack[1:]
+            else:
+                expr = None
+                rest = []
+            if expr is not None:
+                try:
+                    val = plot_numeric_area(expr, a, b, angle_mode=mode)
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [val] + rest
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd == "SLOPE" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48Algebraic) and isinstance(self.obj_stack[0], (int, float)):
+            mode = getattr(self.mw, "angle_mode", "RAD")
+            expr = parse_plot_expr(self.obj_stack[1])
+            try:
+                val = plot_numeric_slope(expr, float(self.obj_stack[0]), angle_mode=mode)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [val] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "ISECT" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], HP48Algebraic) and isinstance(self.obj_stack[1], HP48Algebraic):
+            mode = getattr(self.mw, "angle_mode", "RAD")
+            e1 = parse_plot_expr(self.obj_stack[1])
+            e2 = parse_plot_expr(self.obj_stack[0])
+            try:
+                pts = plot_find_intersections(e1, e2, float(self.ppar["xmin"]), float(self.ppar["xmax"]), angle_mode=mode)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [HP48List([float(v) for v in pts])] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd == "UFACT" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48UnitValue):
             try:
                 res = unit_factor(self.obj_stack[1], self.obj_stack[0])
