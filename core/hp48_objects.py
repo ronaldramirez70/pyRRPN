@@ -8,6 +8,21 @@ _NUM_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
 @dataclass
+class HP48Binary:
+    value: int
+
+    def format(
+        self,
+        fmt: Callable[[float], str],
+        base: str = "HEX",
+        word_size: int = 64,
+    ) -> str:
+        from core.hp48_base import format_binary_int
+
+        return format_binary_int(self.value, base=base, word_size=word_size)
+
+
+@dataclass
 class HP48Complex:
     re: float
     im: float
@@ -64,9 +79,16 @@ class HP48Array:
         return "[ " + " ".join(_fmt_elem(r) for r in self.rows) + " ]"
 
 
-def format_hp48_object(obj: Any, fmt: Callable[[float], str]) -> str:
+def format_hp48_object(
+    obj: Any,
+    fmt: Callable[[float], str],
+    base: str = "HEX",
+    word_size: int = 64,
+) -> str:
     if isinstance(obj, (int, float)):
         return fmt(float(obj))
+    if isinstance(obj, HP48Binary):
+        return obj.format(fmt, base=base, word_size=word_size)
     if hasattr(obj, "format"):
         return obj.format(fmt)
     return str(obj)
@@ -122,11 +144,21 @@ def _parse_array_inner(inner: str) -> List[Any]:
     return out
 
 
-def parse_hp48_object(raw: str) -> Any:
+def parse_hp48_object(
+    raw: str,
+    default_base: str = "HEX",
+    word_size: int = 64,
+) -> Any:
     """Parsea un texto de la linea de comandos a un objeto HP-48GX."""
     s = raw.strip()
     if not s:
         return None
+    if s.startswith("#"):
+        from core.hp48_base import parse_binary_literal
+
+        bval = parse_binary_literal(s, default_base=default_base, word_size=word_size)
+        if bval is not None:
+            return HP48Binary(bval)
     if _NUM_RE.match(s):
         return float(s)
     if s.startswith("'") and s.endswith("'") and len(s) >= 2:

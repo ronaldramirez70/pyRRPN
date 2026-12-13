@@ -1426,5 +1426,46 @@ class TestHP48Gui(unittest.TestCase):
         self.assertIsInstance(adp.obj_stack[0], HP48Array)
         self.assertIsInstance(adp.obj_stack[1], HP48Array)
 
+
+    def test_base_menu_and_binary_ops(self):
+        from core.hp48_objects import HP48Algebraic, HP48Binary
+
+        self.assertIn("BASE", self.adapter._menus["MTH"])
+        self.assertIn("BASE", self.adapter._menus)
+
+        self.adapter._push_object(8.0, lift=False)
+        self.adapter._run_cmd("STWS")
+        self.adapter._run_cmd("RCWS")
+        self.assertEqual(self.adapter.obj_stack[0], 8.0)
+
+        self.adapter.obj_stack = [255.0]
+        self.adapter._run_cmd("R\u2192B")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Binary(255))
+        self.adapter._run_cmd("BIN")
+        lcd = self.adapter.get_display_state()
+        self.assertIn("# 11111111b", lcd["levels"][-1])
+
+        self.adapter.obj_stack = [HP48Binary(0x0F), HP48Binary(0xF0)]
+        self.adapter._run_cmd("OR")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Binary(0xFF))
+        self.adapter._run_cmd("B\u2192R")
+        self.assertEqual(self.adapter.obj_stack[0], 255.0)
+
+        self.adapter.obj_stack = [HP48Binary(0x02), HP48Binary(0xFF)]
+        self.adapter._apply_binary_op("+")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Binary(1))
+
+    def test_algebraic_binary_arithmetic(self):
+        from core.hp48_objects import HP48Algebraic
+
+        self.adapter.obj_stack = [HP48Algebraic("X"), HP48Algebraic("X")]
+        self.adapter._apply_binary_op("+")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("2*X"))
+
+        self.adapter.obj_stack = [3.0, HP48Algebraic("X")]
+        self.adapter._apply_binary_op("+")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("X + 3"))
+
+
 if __name__ == "__main__":
     unittest.main()

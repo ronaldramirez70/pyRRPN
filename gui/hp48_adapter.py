@@ -24,9 +24,30 @@ from core.hp48_units import (
     ubase as unit_to_base,
     uval as unit_to_float,
 )
+from core.hp48_base import (
+    base_add,
+    base_and,
+    base_asr,
+    base_div,
+    base_mul,
+    base_not,
+    base_or,
+    base_rl,
+    base_rr,
+    base_sl,
+    base_slb,
+    base_sr,
+    base_srb,
+    base_sub,
+    base_xor,
+    binary_to_real,
+    clamp_word_size,
+    real_to_binary,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
+    HP48Binary,
     HP48Complex,
     HP48List,
     HP48Program,
@@ -183,6 +204,8 @@ class HP48Adapter:
         self._xeq = build_xeq_registry(main_window)
         self.active_menu = "MTH"
         self.menu_page = 0
+        self.base_mode = "HEX"
+        self.word_size = 64
         self.lshift = False
         self.rshift = False
         self.alpha = False
@@ -220,7 +243,12 @@ class HP48Adapter:
         self._menus = {
             "MTH": [
                 "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
-                "PROB", "FFT", "IFFT", "", "", "",
+                "PROB", "FFT", "IFFT", "BASE", "", "",
+            ],
+            "BASE": [
+                "HEX", "DEC", "OCT", "BIN", "R\u2192B", "B\u2192R",
+                "AND", "OR", "XOR", "NOT", "SL", "SR",
+                "RL", "RR", "ASR", "STWS", "RCWS", "",
             ],
             "PROB": [
                 "COMB", "PERM", "FACT", "RAND", "RDZ", "UTPC",
@@ -482,6 +510,45 @@ class HP48Adapter:
         if len(self.obj_stack) >= 2:
             x = self.obj_stack[0]
             y = self.obj_stack[1]
+            if isinstance(x, HP48Binary) and isinstance(y, HP48Binary):
+                try:
+                    if op == "+":
+                        res = base_add(y.value, x.value, self.word_size)
+                    elif op == "-":
+                        res = base_sub(y.value, x.value, self.word_size)
+                    elif op == "*":
+                        res = base_mul(y.value, x.value, self.word_size)
+                    elif op == "/":
+                        res = base_div(y.value, x.value, self.word_size)
+                    else:
+                        return
+                except ZeroDivisionError:
+                    self.mw.display.setText("Error: Divide by Zero")
+                    return
+                self.obj_stack = [HP48Binary(res)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+            if (isinstance(x, HP48Algebraic) or isinstance(y, HP48Algebraic)) and isinstance(
+                x, (HP48Algebraic, int, float)
+            ) and isinstance(y, (HP48Algebraic, int, float)) and op in ("+", "-", "*", "/"):
+                def _alg_str(v):
+                    if isinstance(v, HP48Algebraic):
+                        return f"({v.expr})"
+                    fv = float(v)
+                    return str(int(fv)) if fv.is_integer() else str(fv)
+
+                combined = f"{_alg_str(y)}{op}{_alg_str(x)}"
+                try:
+                    from core.hp48_symbolic import sym_simplify
+
+                    res_expr = sym_simplify(combined)
+                except Exception:
+                    res_expr = combined
+                self.obj_stack = [HP48Algebraic(res_expr)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
             if isinstance(x, HP48Complex) or isinstance(y, HP48Complex):
                 if isinstance(x, (HP48Complex, int, float)) and isinstance(y, (HP48Complex, int, float)):
                     cx = complex(x.re, x.im) if isinstance(x, HP48Complex) else complex(float(x), 0.0)
@@ -535,7 +602,7 @@ class HP48Adapter:
     def _exec_tokens(self, tokens: list[str], first_lift: bool):
         lift_next = first_lift
         for tok in tokens:
-            obj = parse_hp48_object(tok)
+            obj = parse_hp48_object(tok, default_base=self.base_mode, word_size=self.word_size)
             if not isinstance(obj, str):
                 self._push_object(obj, lift=lift_next)
                 lift_next = True
@@ -648,7 +715,7 @@ class HP48Adapter:
             raw = raw + "'"
             tokens = [raw]
         if len(tokens) == 1:
-            obj = parse_hp48_object(raw)
+            obj = parse_hp48_object(raw, default_base=self.base_mode, word_size=self.word_size)
             if not isinstance(obj, str):
                 self._push_object(obj, lift=was_has_x)
                 if eval_after:
@@ -736,6 +803,61 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd in ("HEX", "DEC", "OCT", "BIN"):
+            self.base_mode = cmd
+            self.mw.refresh()
+            return
+        if cmd == "RCWS":
+            self._save_undo()
+            self._push_object(float(self.word_size), lift=bool(self.obj_stack))
+            return
+        if cmd == "STWS" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            if isinstance(top0, (int, float, HP48Binary)):
+                self._save_undo()
+                ws_val = top0.value if isinstance(top0, HP48Binary) else int(float(top0))
+                self.word_size = clamp_word_size(ws_val)
+                self.obj_stack = self.obj_stack[1:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("R\u2192B", "R->B") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            self._save_undo()
+            self.obj_stack[0] = HP48Binary(real_to_binary(float(self.obj_stack[0]), self.word_size))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("B\u2192R", "B->R") and self.obj_stack and isinstance(self.obj_stack[0], HP48Binary):
+            self._save_undo()
+            self.obj_stack[0] = binary_to_real(self.obj_stack[0].value, self.word_size)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("AND", "OR", "XOR"):
+            if len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], HP48Binary) and isinstance(self.obj_stack[1], HP48Binary):
+                self._save_undo()
+                fn = {"AND": base_and, "OR": base_or, "XOR": base_xor}[cmd]
+                res = fn(self.obj_stack[1].value, self.obj_stack[0].value, self.word_size)
+                self.obj_stack = [HP48Binary(res)] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            return
+        if cmd in ("NOT", "SL", "SR", "SLB", "SRB", "RL", "RR", "ASR") and self.obj_stack and isinstance(self.obj_stack[0], HP48Binary):
+            self._save_undo()
+            fn = {
+                "NOT": base_not,
+                "SL": base_sl,
+                "SR": base_sr,
+                "SLB": base_slb,
+                "SRB": base_srb,
+                "RL": base_rl,
+                "RR": base_rr,
+                "ASR": base_asr,
+            }[cmd]
+            self.obj_stack[0] = HP48Binary(fn(self.obj_stack[0].value, self.word_size))
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd in ("R\u2192C", "R->C"):
             if len(self.obj_stack) >= 2 and isinstance(self.obj_stack[0], (int, float)) and isinstance(self.obj_stack[1], (int, float)):
                 self._save_undo()
@@ -2979,7 +3101,7 @@ class HP48Adapter:
             if idx == 0 and isinstance(obj, (int, float)):
                 disp = self.mw.display.text().strip()
                 return disp or fmt(float(obj))
-            return format_hp48_object(obj, fmt)
+            return format_hp48_object(obj, fmt, base=self.base_mode, word_size=self.word_size)
 
         pymath = self.mw.pymodules.get("PyMATH")
         has_pending = (
