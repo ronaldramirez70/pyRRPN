@@ -70,6 +70,14 @@ from core.hp48_lists import (
     list_sub,
     list_sum,
 )
+from core.hp48_solve import (
+    numeric_root,
+    poly_eval,
+    poly_from_roots,
+    poly_roots,
+    sym_isol,
+    sym_quad,
+)
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
@@ -349,6 +357,7 @@ class HP48Adapter:
             "SOLVE": [
                 "SIMEQ", "MSOLVE", "POLY", "ROOTS", "SOLVE", "PVT",
                 "MDET", "MINV", "MTRW", "MVIEW", "INTEGRAL", "DERIVADA",
+                "ROOT", "PROOT", "PCOEF", "PEVAL", "ISOL", "QUAD",
             ],
             "PLOT": [
                 "DRAW", "PLOT", "ROOTS", "EQW", "VIEW", "MVIEW",
@@ -846,6 +855,89 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd == "PROOT" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            arr = self.obj_stack[0]
+            coeffs = arr.rows[0] if (arr.rows and isinstance(arr.rows[0], list)) else arr.rows
+            try:
+                roots = poly_roots(coeffs)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48Array(roots)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "PCOEF" and self.obj_stack and isinstance(self.obj_stack[0], HP48Array):
+            arr = self.obj_stack[0]
+            roots = arr.rows[0] if (arr.rows and isinstance(arr.rows[0], list)) else arr.rows
+            try:
+                coeffs = poly_from_roots(roots)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48Array(coeffs)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "PEVAL" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48Array):
+            arr = self.obj_stack[1]
+            coeffs = arr.rows[0] if (arr.rows and isinstance(arr.rows[0], list)) else arr.rows
+            try:
+                res = poly_eval(coeffs, self.obj_stack[0])
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [res] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "ROOT" and len(self.obj_stack) >= 3 and isinstance(self.obj_stack[2], HP48Algebraic):
+            guess_o, var_o, expr_o = self.obj_stack[0], self.obj_stack[1], self.obj_stack[2]
+            if isinstance(guess_o, (int, float)) or isinstance(guess_o, (HP48Array, HP48List)):
+                var_name = var_o.expr.strip() if isinstance(var_o, HP48Algebraic) else str(var_o).strip()
+                g = (
+                    list(guess_o.rows if isinstance(guess_o, HP48Array) else guess_o.items)
+                    if isinstance(guess_o, (HP48Array, HP48List))
+                    else float(guess_o)
+                )
+                try:
+                    root_val = numeric_root(expr_o.expr, var_name, g)
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [root_val] + self.obj_stack[3:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
+        if cmd in ("ISOL", "QUAD") and self.obj_stack:
+            if len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48Algebraic):
+                var_o = self.obj_stack[0]
+                var_name = var_o.expr.strip() if isinstance(var_o, HP48Algebraic) else str(var_o).strip()
+                expr_str = self.obj_stack[1].expr
+                rest = self.obj_stack[2:]
+            elif isinstance(self.obj_stack[0], HP48Algebraic):
+                var_name = "X"
+                expr_str = self.obj_stack[0].expr
+                rest = self.obj_stack[1:]
+            else:
+                expr_str = None
+                rest = []
+            if expr_str is not None:
+                try:
+                    sols = sym_isol(expr_str, var_name) if cmd == "ISOL" else sym_quad(expr_str, var_name)
+                    out_obj = HP48Algebraic(sols[0]) if len(sols) == 1 else HP48List([HP48Algebraic(s) for s in sols])
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self._save_undo()
+                self.obj_stack = [out_obj] + rest
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
         if cmd in ("LIST\u2192", "LIST->") and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
             self._save_undo()
             items = list(self.obj_stack[0].items)
@@ -1564,24 +1656,40 @@ class HP48Adapter:
                 self.mw.display.setText("ERROR")
                 return
 
-        if cmd == "SOLVE" and self.active_menu == "SYMBOLIC" and self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic):
+        _has_two_arg_solve = (
+            len(self.obj_stack) >= 2
+            and isinstance(self.obj_stack[1], HP48Algebraic)
+            and isinstance(self.obj_stack[0], HP48Algebraic)
+            and self.obj_stack[0].expr.strip().isidentifier()
+        )
+        if cmd == "SOLVE" and self.obj_stack and (
+            _has_two_arg_solve
+            or (self.active_menu != "SOLVE" and isinstance(self.obj_stack[0], HP48Algebraic))
+        ):
             try:
+                if _has_two_arg_solve:
+                    var_name = self.obj_stack[0].expr.strip()
+                    expr_str = self.obj_stack[1].expr
+                    rest = self.obj_stack[2:]
+                else:
+                    var_name = "X"
+                    expr_str = self.obj_stack[0].expr
+                    rest = self.obj_stack[1:]
                 self._save_undo()
-                sols = sym_solve(self.obj_stack[0].expr, "X")
+                sols = sym_solve(expr_str, var_name)
                 items = []
                 for s in sols:
                     parsed = parse_hp48_object(s)
                     items.append(parsed if not isinstance(parsed, str) else HP48Algebraic(s))
-                self._push_object(HP48List(items), lift=False)
+                self.obj_stack = [HP48List(items)] + rest
+                self._sync_mw_from_obj_stack()
                 self.mw.refresh()
                 return
             except Exception:
                 self.mw.display.setText("ERROR")
                 return
 
-        if cmd == "ROOTS" and self.active_menu == "PLOT" and self.obj_stack and isinstance(
-            self.obj_stack[0], (HP48Algebraic, str)
-        ):
+        if cmd == "ROOTS" and self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic):
             expr = parse_plot_expr(self.obj_stack[0])
             mode = getattr(self.mw, "angle_mode", "RAD")
             try:

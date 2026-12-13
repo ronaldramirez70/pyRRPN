@@ -1533,5 +1533,35 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 4.0, 9.0, 16.0]))
 
 
+
+    def test_solve_menu_and_poly_commands(self):
+        import math
+        from core.hp48_objects import HP48Algebraic, HP48Array, HP48List
+
+        self.adapter.active_menu = "SOLVE"
+        self.adapter.obj_stack = [HP48Algebraic("X"), HP48Algebraic("X^2 - 4 = 0")]
+        self.adapter._run_cmd("SOLVE")
+        self.assertEqual(self.adapter.obj_stack[0], HP48List([-2.0, 2.0]))
+
+        self.adapter.obj_stack = [HP48Algebraic("X^2 - 5*X + 6")]
+        self.adapter._run_cmd("ROOTS")
+        self.assertEqual(len(self.adapter.obj_stack[0].items), 2)
+
+        self.adapter.obj_stack = [HP48Array([1.0, -5.0, 6.0])]
+        self.adapter._run_cmd("PROOT")
+        self.assertEqual(sorted(self.adapter.obj_stack[0].rows), [2.0, 3.0])
+
+        self.adapter._run_cmd("PCOEF")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].rows[1], -5.0)
+
+        self.adapter.obj_stack = [3.0, HP48Array([1.0, 0.0, -4.0])]
+        self.adapter._run_cmd("PEVAL")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 5.0)
+
+        self.adapter.obj_stack = [1.0, HP48Algebraic("X"), HP48Algebraic("X^2 - 2")]
+        self.adapter._run_cmd("ROOT")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], math.sqrt(2.0), places=7)
+
+
 if __name__ == "__main__":
     unittest.main()
