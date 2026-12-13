@@ -285,6 +285,7 @@ class HP48Adapter:
         self.stat_ycol = 2
         self.ppar = default_ppar()
         self.clock_offset_seconds = 0.0
+        self.coord_mode = "RECT"
         self.alarms = []
         self.lshift = False
         self.rshift = False
@@ -363,7 +364,8 @@ class HP48Adapter:
             "MODES": [
                 "DEG", "RAD", "GRAD", "FIX", "SCI", "ENG",
                 "CMPLX", "DEC,", "SF", "CF", "FS?", "FC?",
-                "FORM", "", "", "", "", "",
+                "FORM", "STD", "RECT", "CYLIN", "SPHERE", "FS?C",
+                "FC?C", "RCLF", "STOF", "", "", "",
             ],
             "MEM": [
                 "STO", "RCL", "VIEW", "MSTO", "MRCL", "CLEAR",
@@ -392,7 +394,7 @@ class HP48Adapter:
             "EQ LIB": [
                 "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
                 "SAA", "POLY", "ROOTS", "SIMEQ", "MSOLVE", "MVIEW",
-                "CONLIB", "CONST", "", "", "", "",
+                "CONLIB", "CONST", "MES", "EQLIB", "", "",
             ],
             "STAT": [
                 "Σ+", "Σ-", "CLΣ", "MEAN", "SDEV", "MEAN Y",
@@ -2337,15 +2339,77 @@ class HP48Adapter:
             self.mw.refresh()
             return
 
+        if cmd == "STD":
+            self.mw.display_mode = "STD"
+            self.mw.refresh()
+            return
+        if cmd in ("RECT", "CYLIN", "SPHERE"):
+            self.coord_mode = cmd
+            if hasattr(self.mw, "flags"):
+                self.mw.flags[15] = cmd == "CYLIN"
+                self.mw.flags[16] = cmd == "SPHERE"
+            self.mw.display.setText(f"COORD: {cmd}")
+            self.mw.refresh()
+            return
+        if cmd in ("FS?C", "FC?C") and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+            fl = int(round(float(self.obj_stack[0])))
+            val = bool(getattr(self.mw, "flags", {}).get(fl, False))
+            if hasattr(self.mw, "flags"):
+                self.mw.flags[fl] = False
+            self._save_undo()
+            self.obj_stack[0] = 1.0 if (val if cmd == "FS?C" else not val) else 0.0
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "RCLF":
+            active = sorted(int(k) for k, v in getattr(self.mw, "flags", {}).items() if v)
+            self._save_undo()
+            self._push_object(HP48List([float(f) for f in active]), lift=bool(self.obj_stack))
+            return
+        if cmd == "STOF" and self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+            if hasattr(self.mw, "flags"):
+                self.mw.flags.clear()
+                for item in self.obj_stack[0].items:
+                    if isinstance(item, (int, float)):
+                        self.mw.flags[int(round(float(item)))] = True
+            self._save_undo()
+            self.obj_stack = self.obj_stack[1:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("MES", "EQLIB"):
+            on_mes = getattr(self, "_on_mes", None)
+            if callable(on_mes):
+                res = on_mes()
+                if res:
+                    self._save_undo()
+                    self._push_object(HP48List([float(v) for v in res]), lift=self.has_x)
+                return
+            from gui.hp48_mes_dialog import HP48MesDialog
+            init_eqs = None
+            if self.obj_stack and isinstance(self.obj_stack[0], HP48List):
+                init_eqs = [
+                    it.expr if isinstance(it, HP48Algebraic) else str(it)
+                    for it in self.obj_stack[0].items
+                ]
+            dlg = HP48MesDialog(parent=self.mw, initial_equations=init_eqs)
+            if dlg.exec() and dlg.result_values:
+                self._save_undo()
+                self._push_object(HP48List(list(dlg.result_values)), lift=self.has_x)
+                self.mw.refresh()
+            return
         if cmd == "FORM" and self.active_menu == "MODES":
             angle = getattr(self.mw, "angle_mode", "DEG")
             fmt_mode = getattr(self.mw, "display_mode", "FIX")
             fmt_dig = getattr(self.mw, "display_digits", 4)
+            fm_comma = bool(getattr(self.mw, "flags", {}).get(51, False))
             self.lcd_form = HP48ModesForm(
                 angle_mode=angle,
                 disp_mode=fmt_mode,
                 digits=fmt_dig,
                 cmplx=self._is_complex_mode(),
+                coord_mode=getattr(self, "coord_mode", "RECT"),
+                fm_comma=fm_comma,
             )
             self.mw.refresh()
             return
@@ -3282,8 +3346,12 @@ class HP48Adapter:
                     self._run_cmd(form.angle_mode)
                     self.mw.display_mode = form.disp_mode
                     self.mw.display_digits = form.digits
+                    self.coord_mode = getattr(form, "coord_mode", "RECT")
                     if hasattr(self.mw, "flags"):
                         self.mw.flags[8] = form.cmplx
+                        self.mw.flags[51] = getattr(form, "fm_comma", False)
+                        self.mw.flags[15] = self.coord_mode == "CYLIN"
+                        self.mw.flags[16] = self.coord_mode == "SPHERE"
                 self.mw.refresh()
                 return
             if form.kind == "solve":
@@ -3421,8 +3489,12 @@ class HP48Adapter:
                 self._run_cmd(form.angle_mode)
                 self.mw.display_mode = form.disp_mode
                 self.mw.display_digits = form.digits
+                self.coord_mode = getattr(form, "coord_mode", "RECT")
                 if hasattr(self.mw, "flags"):
                     self.mw.flags[8] = form.cmplx
+                    self.mw.flags[51] = getattr(form, "fm_comma", False)
+                    self.mw.flags[15] = self.coord_mode == "CYLIN"
+                    self.mw.flags[16] = self.coord_mode == "SPHERE"
             elif form.kind == "solve":
                 if not form.solutions:
                     form.solve()

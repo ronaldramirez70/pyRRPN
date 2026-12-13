@@ -46,6 +46,12 @@ class TestHP48LCDForms(unittest.TestCase):
         m.move("DOWN")
         m.cycle_current(1)
         self.assertTrue(m.cmplx)
+        m.move("DOWN")
+        m.cycle_current(1)
+        self.assertEqual(m.coord_mode, "CYLIN")
+        m.move("DOWN")
+        m.cycle_current(1)
+        self.assertTrue(m.fm_comma)
 
         s = HP48SolveForm(eq="X^2 - 9", var="X")
         self.assertTrue(s.solve())

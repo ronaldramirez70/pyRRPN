@@ -130,17 +130,28 @@ class HP48TriangForm:
 
 
 class HP48ModesForm:
-    """INPUT FORM nativo en LCD para MODES (angulo, formato numerico, digitos, CMPLX)."""
+    """INPUT FORM nativo en LCD para MODES (angulo, formato, digitos, CMPLX, COORD, FM,)."""
 
     ANGLE_MODES = ["DEG", "RAD", "GRAD"]
     DISP_MODES = ["STD", "FIX", "SCI", "ENG"]
+    COORD_MODES = ["RECT", "CYLIN", "SPHERE"]
 
-    def __init__(self, angle_mode: str = "DEG", disp_mode: str = "FIX", digits: int = 4, cmplx: bool = False) -> None:
+    def __init__(
+        self,
+        angle_mode: str = "DEG",
+        disp_mode: str = "FIX",
+        digits: int = 4,
+        cmplx: bool = False,
+        coord_mode: str = "RECT",
+        fm_comma: bool = False,
+    ) -> None:
         self.kind = "modes"
         self.angle_mode = angle_mode if angle_mode in self.ANGLE_MODES else "DEG"
         self.disp_mode = disp_mode if disp_mode in self.DISP_MODES else "FIX"
         self.digits = max(0, min(9, int(digits)))
         self.cmplx = bool(cmplx)
+        self.coord_mode = coord_mode if coord_mode in self.COORD_MODES else "RECT"
+        self.fm_comma = bool(fm_comma)
         self.cursor_idx = 0
 
     def softkeys(self) -> List[str]:
@@ -148,9 +159,9 @@ class HP48ModesForm:
 
     def move(self, direction: str) -> None:
         if direction == "DOWN":
-            self.cursor_idx = (self.cursor_idx + 1) % 4
+            self.cursor_idx = (self.cursor_idx + 1) % 6
         elif direction == "UP":
-            self.cursor_idx = (self.cursor_idx - 1) % 4
+            self.cursor_idx = (self.cursor_idx - 1) % 6
         elif direction in ("LEFT", "RIGHT"):
             step = 1 if direction == "RIGHT" else -1
             self.cycle_current(step)
@@ -166,6 +177,11 @@ class HP48ModesForm:
             self.digits = max(0, min(9, self.digits + step))
         elif self.cursor_idx == 3:
             self.cmplx = not self.cmplx
+        elif self.cursor_idx == 4:
+            i = self.COORD_MODES.index(self.coord_mode)
+            self.coord_mode = self.COORD_MODES[(i + step) % len(self.COORD_MODES)]
+        elif self.cursor_idx == 5:
+            self.fm_comma = not self.fm_comma
 
     def input_char(self, ch: str) -> None:
         if self.cursor_idx == 2 and ch in "0123456789":
@@ -180,6 +196,8 @@ class HP48ModesForm:
                 ("FMT", self.disp_mode),
                 ("DIG", str(self.digits)),
                 ("CMPLX", "ON" if self.cmplx else "OFF"),
+                ("COORD", self.coord_mode),
+                ("FM,", "ON" if self.fm_comma else "OFF"),
             ],
             "cursor_idx": self.cursor_idx,
             "status": "LEFT/RIGHT o CHOOS",
