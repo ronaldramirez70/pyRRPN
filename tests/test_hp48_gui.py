@@ -1242,5 +1242,18 @@ class TestHP48Gui(unittest.TestCase):
         adp._run_cmd("CMDET")
         self.assertEqual(adp.obj_stack[0], 0.0)
 
+    def test_roll_rolld_and_beep_preserve_stack(self):
+        adp = self.adapter
+        adp.obj_stack = [3.0, 10.0, 20.0, 30.0, 40.0]
+        adp._run_cmd("ROLL")
+        self.assertEqual(adp.obj_stack, [30.0, 10.0, 20.0, 40.0])
+
+        adp.obj_stack = [3.0, 30.0, 10.0, 20.0, 40.0]
+        adp._run_cmd("ROLLD")
+        self.assertEqual(adp.obj_stack, [10.0, 20.0, 30.0, 40.0])
+
+        adp._run_cmd("BEEP")
+        self.assertEqual(adp.obj_stack, [10.0, 20.0, 30.0, 40.0])
+
 if __name__ == "__main__":
     unittest.main()

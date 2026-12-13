@@ -974,10 +974,35 @@ class HP48Adapter:
             self._push_object(top, lift=True)
             return
         if cmd == "ROLL":
-            self._roll_up()
+            if self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+                n = int(self.obj_stack[0])
+                rest = self.obj_stack[1:]
+                if 1 <= n <= len(rest):
+                    self._save_undo()
+                    if n >= 2:
+                        self.obj_stack = [rest[n - 1]] + rest[:n - 1] + rest[n:]
+                    else:
+                        self.obj_stack = rest
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
             return
         if cmd == "ROLLD":
-            self._roll_down()
+            if self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
+                n = int(self.obj_stack[0])
+                rest = self.obj_stack[1:]
+                if 1 <= n <= len(rest):
+                    self._save_undo()
+                    if n >= 2:
+                        self.obj_stack = rest[1:n] + [rest[0]] + rest[n:]
+                    else:
+                        self.obj_stack = rest
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+            return
+        if cmd == "BEEP":
+            if "BEEP" in self._xeq:
+                self._xeq["BEEP"]()
+            self.mw.refresh()
             return
         if cmd == "OVER":
             if len(self.obj_stack) >= 2:
