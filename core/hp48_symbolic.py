@@ -39,6 +39,24 @@ _FUNC_LOCALS = {
     "sqrt": sp.sqrt,
     "ABS": sp.Abs,
     "abs": sp.Abs,
+    "SINH": sp.sinh,
+    "sinh": sp.sinh,
+    "COSH": sp.cosh,
+    "cosh": sp.cosh,
+    "TANH": sp.tanh,
+    "tanh": sp.tanh,
+    "ASINH": sp.asinh,
+    "asinh": sp.asinh,
+    "ACOSH": sp.acosh,
+    "acosh": sp.acosh,
+    "ATANH": sp.atanh,
+    "atanh": sp.atanh,
+    "SEC": sp.sec,
+    "sec": sp.sec,
+    "CSC": sp.csc,
+    "csc": sp.csc,
+    "COT": sp.cot,
+    "cot": sp.cot,
     "PI": sp.pi,
     "pi": sp.pi,
     "E": sp.E,
@@ -53,16 +71,19 @@ def _clean_expr(expr: str) -> str:
     return s
 
 
-def sym_parse(expr: str) -> sp.Expr:
+def sym_parse(expr: str, var: str | None = None) -> sp.Expr:
     s = _clean_expr(expr)
     if not s:
         raise ValueError("Expresion vacia")
+    ld = dict(_FUNC_LOCALS)
+    if var and var.isidentifier():
+        ld[var] = sp.Symbol(var)
     if "=" in s and "==" not in s:
         parts = s.split("=", 1)
-        lhs = parse_expr(parts[0], local_dict=dict(_FUNC_LOCALS), transformations=_TRANSFORMS)
-        rhs = parse_expr(parts[1], local_dict=dict(_FUNC_LOCALS), transformations=_TRANSFORMS)
+        lhs = parse_expr(parts[0], local_dict=ld, transformations=_TRANSFORMS)
+        rhs = parse_expr(parts[1], local_dict=ld, transformations=_TRANSFORMS)
         return sp.Eq(lhs, rhs)
-    return parse_expr(s, local_dict=dict(_FUNC_LOCALS), transformations=_TRANSFORMS)
+    return parse_expr(s, local_dict=ld, transformations=_TRANSFORMS)
 
 
 def sym_format(sp_obj: sp.Basic) -> str:
@@ -70,11 +91,14 @@ def sym_format(sp_obj: sp.Basic) -> str:
     s = s.replace("**", "^")
     s = re.sub(r"\bpi\b", "PI", s)
     s = re.sub(r"\blog\b", "LN", s)
-    s = re.sub(r"\bsin\b", "SIN", s)
-    s = re.sub(r"\bcos\b", "COS", s)
-    s = re.sub(r"\btan\b", "TAN", s)
-    s = re.sub(r"\bsqrt\b", "SQRT", s)
-    s = re.sub(r"\bexp\b", "EXP", s)
+    for low, up in (
+        ("asinh", "ASINH"), ("acosh", "ACOSH"), ("atanh", "ATANH"),
+        ("sinh", "SINH"), ("cosh", "COSH"), ("tanh", "TANH"),
+        ("asin", "ASIN"), ("acos", "ACOS"), ("atan", "ATAN"),
+        ("sin", "SIN"), ("cos", "COS"), ("tan", "TAN"),
+        ("sqrt", "SQRT"), ("exp", "EXP"), ("Abs", "ABS"),
+    ):
+        s = re.sub(rf"\b{low}\b", up, s)
     return s
 
 
@@ -134,7 +158,7 @@ def sym_subst(expr: str, var: str, value_expr: str) -> str:
 def sym_laplace(expr: str, var: str = "T", s_var: str = "S") -> str:
     t = sp.Symbol(var)
     s = sp.Symbol(s_var)
-    f = sym_parse(expr)
+    f = sym_parse(expr, var=var)
     res = sp.laplace_transform(f, t, s, noconds=True)
     return sym_format(sp.simplify(res))
 
@@ -148,3 +172,34 @@ def sym_ilaplace(expr: str, s_var: str = "S", var: str = "T") -> str:
     res = sp.inverse_laplace_transform(f, s, t)
     res = res.subs(sp.Heaviside(t), 1)
     return sym_format(sp.simplify(res))
+
+
+def sym_def_intg(expr: str, var: str, a_expr: str, b_expr: str) -> str:
+    f = sym_parse(expr, var=var)
+    x = sp.Symbol(var)
+    a = sym_parse(a_expr)
+    b = sym_parse(b_expr)
+    return sym_format(sp.integrate(f, (x, a, b)))
+
+
+def sym_sum(expr: str, var: str, a_expr: str, b_expr: str) -> str:
+    f = sym_parse(expr, var=var)
+    k = sp.Symbol(var)
+    a = sym_parse(a_expr)
+    b = sym_parse(b_expr)
+    return sym_format(sp.summation(f, (k, a, b)))
+
+
+def sym_partfrac(expr: str, var: str = "X") -> str:
+    f = sym_parse(expr, var=var)
+    x = sp.Symbol(var)
+    return sym_format(sp.apart(f, x))
+
+
+def sym_to_num(expr: str) -> float | complex:
+    f = sym_parse(expr)
+    val = f.evalf()
+    c = complex(val)
+    if abs(c.imag) < 1e-12:
+        return float(c.real)
+    return c

@@ -137,6 +137,10 @@ from core.hp48_lcd_forms import (
 )
 from core.hp48_rpl import execute_rpl
 from core.hp48_symbolic import (
+    sym_def_intg,
+    sym_partfrac,
+    sym_sum,
+    sym_to_num,
     sym_deriv,
     sym_expand,
     sym_factor,
@@ -365,7 +369,8 @@ class HP48Adapter:
             "SYMBOLIC": [
                 "EQW", "DERIV", "INTG", "SIMPLIFY", "EXPAND", "FACTOR",
                 "SOLVE", "TAYLOR", "LIMIT", "SUBST", "SUM", "EVAL",
-                "LAPLACE", "ILAPLACE", "\u2192Q", "\u2192Q\u03c0", "", "",
+                "LAPLACE", "ILAPLACE", "\u2192Q", "\u2192Q\u03c0", "PARTFRAC", "\u2192NUM",
+                "ISOL", "QUAD", "", "", "", "",
             ],
             "LIBRARY": [
                 "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
@@ -1577,6 +1582,57 @@ class HP48Adapter:
                 self.mw.display.setText("ERROR")
             return
 
+        if cmd == "INTG" and len(self.obj_stack) >= 3:
+            def _to_expr_str(o):
+                if isinstance(o, HP48Algebraic):
+                    return o.expr
+                fv = float(o)
+                return str(int(fv)) if fv.is_integer() else str(fv)
+
+            if (
+                len(self.obj_stack) >= 4
+                and isinstance(self.obj_stack[3], HP48Algebraic)
+                and isinstance(self.obj_stack[2], HP48Algebraic)
+                and self.obj_stack[2].expr.strip().isidentifier()
+            ):
+                try:
+                    res = sym_def_intg(
+                        self.obj_stack[3].expr,
+                        self.obj_stack[2].expr.strip(),
+                        _to_expr_str(self.obj_stack[1]),
+                        _to_expr_str(self.obj_stack[0]),
+                    )
+                    parsed = parse_hp48_object(res)
+                    out = parsed if not isinstance(parsed, str) else HP48Algebraic(res)
+                    self._save_undo()
+                    self.obj_stack = [out] + self.obj_stack[4:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+                except Exception:
+                    self.mw.display.setText("ERROR")
+                    return
+            if isinstance(self.obj_stack[2], HP48Algebraic) and isinstance(
+                self.obj_stack[0], (int, float, HP48Algebraic)
+            ) and isinstance(self.obj_stack[1], (int, float, HP48Algebraic)):
+                try:
+                    res = sym_def_intg(
+                        self.obj_stack[2].expr,
+                        "X",
+                        _to_expr_str(self.obj_stack[1]),
+                        _to_expr_str(self.obj_stack[0]),
+                    )
+                    parsed = parse_hp48_object(res)
+                    out = parsed if not isinstance(parsed, str) else HP48Algebraic(res)
+                    self._save_undo()
+                    self.obj_stack = [out] + self.obj_stack[3:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+                except Exception:
+                    self.mw.display.setText("ERROR")
+                    return
+
         if cmd in ("DERIV", "INTG") and self.obj_stack:
             fn = sym_deriv if cmd == "DERIV" else sym_intg
             try:
@@ -1642,19 +1698,122 @@ class HP48Adapter:
                 self.mw.display.setText("ERROR")
                 return
 
-        if cmd == "SUBST" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48Algebraic):
+        if cmd == "SUBST" and len(self.obj_stack) >= 2:
             try:
-                val_obj = self.obj_stack[0]
-                val_s = val_obj.expr if isinstance(val_obj, HP48Algebraic) else str(val_obj)
-                expr = self.obj_stack[1].expr
-                self._save_undo()
-                self.obj_stack = [HP48Algebraic(sym_subst(expr, "X", val_s))] + self.obj_stack[2:]
-                self._sync_mw_from_obj_stack()
-                self.mw.refresh()
-                return
+                if (
+                    len(self.obj_stack) >= 3
+                    and isinstance(self.obj_stack[2], HP48Algebraic)
+                    and isinstance(self.obj_stack[1], HP48Algebraic)
+                    and self.obj_stack[1].expr.strip().isidentifier()
+                ):
+                    val_obj = self.obj_stack[0]
+                    val_s = val_obj.expr if isinstance(val_obj, HP48Algebraic) else str(val_obj)
+                    var_name = self.obj_stack[1].expr.strip()
+                    expr = self.obj_stack[2].expr
+                    self._save_undo()
+                    self.obj_stack = [HP48Algebraic(sym_subst(expr, var_name, val_s))] + self.obj_stack[3:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+                if isinstance(self.obj_stack[1], HP48Algebraic):
+                    val_obj = self.obj_stack[0]
+                    val_s = val_obj.expr if isinstance(val_obj, HP48Algebraic) else str(val_obj)
+                    expr = self.obj_stack[1].expr
+                    if "=" in val_s:
+                        lhs, rhs = val_s.split("=", 1)
+                        var_name, val_s = lhs.strip(), rhs.strip()
+                    else:
+                        var_name = "X"
+                    self._save_undo()
+                    self.obj_stack = [HP48Algebraic(sym_subst(expr, var_name, val_s))] + self.obj_stack[2:]
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
             except Exception:
                 self.mw.display.setText("ERROR")
                 return
+
+        if cmd == "SUM" and len(self.obj_stack) >= 3:
+            def _to_sum_s(o):
+                if isinstance(o, HP48Algebraic):
+                    return o.expr
+                fv = float(o)
+                return str(int(fv)) if fv.is_integer() else str(fv)
+
+            try:
+                if (
+                    len(self.obj_stack) >= 4
+                    and isinstance(self.obj_stack[3], HP48Algebraic)
+                    and isinstance(self.obj_stack[2], HP48Algebraic)
+                    and self.obj_stack[2].expr.strip().isidentifier()
+                ):
+                    res = sym_sum(
+                        self.obj_stack[3].expr,
+                        self.obj_stack[2].expr.strip(),
+                        _to_sum_s(self.obj_stack[1]),
+                        _to_sum_s(self.obj_stack[0]),
+                    )
+                    rest = self.obj_stack[4:]
+                elif isinstance(self.obj_stack[2], HP48Algebraic):
+                    res = sym_sum(
+                        self.obj_stack[2].expr,
+                        "X",
+                        _to_sum_s(self.obj_stack[1]),
+                        _to_sum_s(self.obj_stack[0]),
+                    )
+                    rest = self.obj_stack[3:]
+                else:
+                    res = None
+                    rest = []
+                if res is not None:
+                    parsed = parse_hp48_object(res)
+                    out = parsed if not isinstance(parsed, str) else HP48Algebraic(res)
+                    self._save_undo()
+                    self.obj_stack = [out] + rest
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+
+        if cmd in ("PARTFRAC", "APART") and self.obj_stack:
+            try:
+                if (
+                    len(self.obj_stack) >= 2
+                    and isinstance(self.obj_stack[1], HP48Algebraic)
+                    and isinstance(self.obj_stack[0], HP48Algebraic)
+                    and self.obj_stack[0].expr.strip().isidentifier()
+                ):
+                    res = sym_partfrac(self.obj_stack[1].expr, self.obj_stack[0].expr.strip())
+                    rest = self.obj_stack[2:]
+                elif isinstance(self.obj_stack[0], HP48Algebraic):
+                    res = sym_partfrac(self.obj_stack[0].expr, "X")
+                    rest = self.obj_stack[1:]
+                else:
+                    res = None
+                    rest = []
+                if res is not None:
+                    self._save_undo()
+                    self.obj_stack = [HP48Algebraic(res)] + rest
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                    return
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+
+        if cmd in ("\u2192NUM", "->NUM") and self.obj_stack and isinstance(self.obj_stack[0], HP48Algebraic):
+            try:
+                val = sym_to_num(self.obj_stack[0].expr)
+            except Exception:
+                self.mw.display.setText("ERROR")
+                return
+            self._save_undo()
+            self.obj_stack[0] = HP48Complex(val.real, val.imag) if isinstance(val, complex) else float(val)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
 
         _has_two_arg_solve = (
             len(self.obj_stack) >= 2

@@ -1563,5 +1563,35 @@ class TestHP48Gui(unittest.TestCase):
         self.assertAlmostEqual(self.adapter.obj_stack[0], math.sqrt(2.0), places=7)
 
 
+
+    def test_symbolic_calculus_enhancements(self):
+        import math
+        from core.hp48_objects import HP48Algebraic
+
+        self.adapter.active_menu = "SYMBOLIC"
+        self.adapter.obj_stack = [3.0, 0.0, HP48Algebraic("X^2")]
+        self.adapter._run_cmd("INTG")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 9.0)
+
+        self.adapter.obj_stack = [HP48Algebraic("X=3"), HP48Algebraic("X^2 + 1")]
+        self.adapter._run_cmd("SUBST")
+        self.assertEqual(self.adapter.obj_stack[0], HP48Algebraic("10"))
+
+        self.adapter.obj_stack = [5.0, 1.0, HP48Algebraic("X")]
+        self.adapter._run_cmd("SUM")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], 15.0)
+
+        self.adapter.obj_stack = [HP48Algebraic("1/(X^2 - 1)")]
+        self.adapter._run_cmd("PARTFRAC")
+        self.assertIn("X - 1", self.adapter.obj_stack[0].expr)
+        self.assertIn("X + 1", self.adapter.obj_stack[0].expr)
+
+        self.adapter.obj_stack = [HP48Algebraic("PI")]
+        self.adapter._run_cmd("\u2192NUM")
+        self.assertAlmostEqual(self.adapter.obj_stack[0], math.pi)
+        self.assertIn("ISOL", self.adapter._menus["SYMBOLIC"])
+        self.assertIn("QUAD", self.adapter._menus["SYMBOLIC"])
+
+
 if __name__ == "__main__":
     unittest.main()
