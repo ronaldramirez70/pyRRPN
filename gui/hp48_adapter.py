@@ -115,6 +115,12 @@ from core.hp48_stat import (
     stat_tot,
     stat_var,
 )
+from core.hp48_io import (
+    default_iopar,
+    iopar_to_list,
+    pack_transfer,
+    unpack_transfer,
+)
 from core.hp48_library import (
     HP48PortStore,
     archive_home,
@@ -332,6 +338,8 @@ class HP48Adapter:
         self.dir_path: list[str] = ["HOME"]
         self.port_store: HP48PortStore = HP48PortStore()
         self.active_lib_id: Optional[int] = None
+        self.iopar: dict = default_iopar()
+        self.io_buffer: bytes = b""
         self.lcd_form = None
         self.triang_mode = "dialog"
         self.cmd_line = ""
@@ -429,6 +437,8 @@ class HP48Adapter:
             ],
             "I/O": [
                 "EXPORT", "IMPORT", "SAVE", "LOAD", "VIEW", "BEEP",
+                "SEND", "RECV", "KGET", "XMIT", "SRECV", "IOPAR",
+                "ASCII", "BIN", "KERM", "XMDM", "IODLG", "",
             ],
             "EQ LIB": [
                 "EQW", "TRIANG", "ASA", "SAS", "SSA", "SSS",
@@ -2054,6 +2064,77 @@ class HP48Adapter:
                     self._save_undo()
                     self._push_object(obj, lift=True)
             self.mw.refresh()
+            return
+
+        if cmd == "IOPAR":
+            self._save_undo()
+            self._push_object(HP48List(iopar_to_list(self.iopar)), lift=True)
+            return
+
+        if cmd in ("ASCII", "BIN"):
+            self.iopar["transfer_mode"] = cmd
+            self.mw.display.setText(f"IO MODE: {cmd}")
+            return
+
+        if cmd == "KERM":
+            self.iopar["protocol"] = "KERMIT"
+            self.mw.display.setText("IO PROTO: KERMIT")
+            return
+
+        if cmd == "XMDM":
+            self.iopar["protocol"] = "XMODEM"
+            self.mw.display.setText("IO PROTO: XMODEM")
+            return
+
+        if cmd == "SEND" and self.obj_stack:
+            try:
+                angle = getattr(self.mw, "angle_mode", "DEG")
+                self.io_buffer = pack_transfer(self.obj_stack[0], iopar=self.iopar, angle_mode=angle)
+                self._save_undo()
+                self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("RECV", "KGET"):
+            if not self.io_buffer:
+                self.mw.display.setText("ERR: Empty I/O Buffer")
+                return
+            try:
+                obj, _ = unpack_transfer(self.io_buffer, iopar=self.iopar)
+                self._save_undo()
+                self._push_object(obj, lift=True)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "XMIT" and self.obj_stack:
+            raw = self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else str(self.obj_stack[0])
+            self.io_buffer = raw.encode("utf-8")
+            self._save_undo()
+            self.obj_stack[0] = 1.0
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+
+        if cmd == "SRECV" and self.obj_stack:
+            n = max(0, int(float(self.obj_stack[0])))
+            chunk = self.io_buffer[:n]
+            self.io_buffer = self.io_buffer[n:]
+            self._save_undo()
+            self.obj_stack[0] = HP48String(chunk.decode("utf-8", errors="replace"))
+            self._push_object(1.0, lift=True)
+            return
+
+        if cmd == "IODLG":
+            from gui.hp48_io_dialog import HP48IODialog
+
+            dlg = HP48IODialog(self.iopar, parent=self.mw)
+            if dlg.exec():
+                self.iopar = dlg.get_iopar()
+                self.mw.refresh()
             return
 
         if cmd == "TYPE" and self.obj_stack:
