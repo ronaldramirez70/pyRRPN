@@ -1623,5 +1623,25 @@ class TestHP48Gui(unittest.TestCase):
         self.assertEqual(self.adapter.obj_stack[0], HP48List([1.0, 1.0]))
 
 
+
+    def test_units_arithmetic_and_ufact_in_adapter(self):
+        from core.hp48_units import HP48UnitValue
+
+        self.adapter.obj_stack = [HP48UnitValue(500.0, "m"), HP48UnitValue(2.0, "km")]
+        self.adapter._apply_binary_op("+")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].value, 2.5)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "km")
+
+        self.adapter.obj_stack = [HP48UnitValue(2.0, "s"), HP48UnitValue(10.0, "m")]
+        self.adapter._apply_binary_op("/")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].value, 5.0)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "m/s")
+
+        self.adapter.obj_stack = [HP48UnitValue(1.0, "kW"), HP48UnitValue(1000.0, "W")]
+        self.adapter._run_cmd("UFACT")
+        self.assertAlmostEqual(self.adapter.obj_stack[0].value, 1.0)
+        self.assertEqual(self.adapter.obj_stack[0].unit, "kW")
+
+
 if __name__ == "__main__":
     unittest.main()

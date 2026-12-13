@@ -46,5 +46,41 @@ class TestHP48Units(unittest.TestCase):
         self.assertEqual(v.format(lambda x: f"{x:.2f}"), "2.50_km")
 
 
+
+    def test_unit_arithmetic_and_ufact(self):
+        from core.hp48_units import (
+            HP48UnitValue,
+            convert_unit,
+            unit_add,
+            unit_div,
+            unit_factor,
+            unit_mul,
+            unit_sub,
+        )
+        s = unit_add(HP48UnitValue(2.0, "km"), HP48UnitValue(500.0, "m"))
+        self.assertAlmostEqual(s.value, 2.5)
+        self.assertEqual(s.unit, "km")
+
+        d = unit_sub(HP48UnitValue(2.0, "km"), HP48UnitValue(500.0, "m"))
+        self.assertAlmostEqual(d.value, 1.5)
+
+        area = unit_mul(HP48UnitValue(3.0, "m"), HP48UnitValue(4.0, "m"))
+        self.assertAlmostEqual(area.value, 12.0)
+        self.assertEqual(area.unit, "m^2")
+
+        spd = unit_div(HP48UnitValue(10.0, "m"), HP48UnitValue(2.0, "s"))
+        self.assertAlmostEqual(spd.value, 5.0)
+        self.assertEqual(spd.unit, "m/s")
+
+        ratio = unit_div(HP48UnitValue(1.0, "km"), HP48UnitValue(250.0, "m"))
+        self.assertAlmostEqual(ratio, 4.0)
+
+        f = unit_factor(HP48UnitValue(1000.0, "W"), HP48UnitValue(1.0, "kW"))
+        self.assertAlmostEqual(f.value, 1.0)
+        self.assertEqual(f.unit, "kW")
+
+        self.assertAlmostEqual(convert_unit(100.0, "\u00b0C", "\u00b0F"), 212.0)
+
+
 if __name__ == "__main__":
     unittest.main()

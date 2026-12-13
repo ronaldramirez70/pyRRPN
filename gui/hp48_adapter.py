@@ -22,6 +22,13 @@ from core.hp48_units import (
     convert_unit,
     is_known_unit,
     ubase as unit_to_base,
+    unit_add,
+    unit_div,
+    unit_factor,
+    unit_inv,
+    unit_mul,
+    unit_neg,
+    unit_sub,
     uval as unit_to_float,
 )
 from core.hp48_base import (
@@ -402,7 +409,8 @@ class HP48Adapter:
             "UNITS": [
                 "LENG", "AREA", "VOL", "MASS", "UTIME", "TEMP",
                 "SPEED", "FORCE", "PRESS", "ENRG", "POWR", "ANGL",
-                "CONVERT", "UBASE", "UVAL", "D-R", "R-D", "HR",
+                "CONVERT", "UBASE", "UVAL", "UFACT", "D-R", "R-D",
+                "HR", "", "", "", "", "",
             ],
             "LENG": list(UNIT_CATEGORIES["LENG"]),
             "AREA": list(UNIT_CATEGORIES["AREA"]),
@@ -573,6 +581,30 @@ class HP48Adapter:
         self._sync_mw_from_obj_stack()
 
     def _apply_binary_op(self, op: str):
+        if len(self.obj_stack) >= 2 and (
+            isinstance(self.obj_stack[0], HP48UnitValue) or isinstance(self.obj_stack[1], HP48UnitValue)
+        ):
+            x = self.obj_stack[0]
+            y = self.obj_stack[1]
+            if isinstance(x, (HP48UnitValue, int, float)) and isinstance(y, (HP48UnitValue, int, float)):
+                try:
+                    if op == "+" and isinstance(x, HP48UnitValue) and isinstance(y, HP48UnitValue):
+                        res = unit_add(y, x)
+                    elif op == "-" and isinstance(x, HP48UnitValue) and isinstance(y, HP48UnitValue):
+                        res = unit_sub(y, x)
+                    elif op == "*":
+                        res = unit_mul(y, x)
+                    elif op == "/":
+                        res = unit_div(y, x)
+                    else:
+                        raise ValueError("Operacion incompatible con unidades")
+                except (ValueError, ZeroDivisionError) as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                    return
+                self.obj_stack = [res] + self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
         if len(self.obj_stack) >= 2:
             x = self.obj_stack[0]
             y = self.obj_stack[1]
@@ -879,6 +911,34 @@ class HP48Adapter:
         return True
 
     def _run_cmd(self, cmd: str):
+        if cmd == "UFACT" and len(self.obj_stack) >= 2 and isinstance(self.obj_stack[1], HP48UnitValue):
+            try:
+                res = unit_factor(self.obj_stack[1], self.obj_stack[0])
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack = [res] + self.obj_stack[2:]
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "1/X" and self.obj_stack and isinstance(self.obj_stack[0], HP48UnitValue):
+            try:
+                res = unit_inv(self.obj_stack[0])
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+                return
+            self._save_undo()
+            self.obj_stack[0] = res
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd in ("+/-", "CHS") and self.obj_stack and isinstance(self.obj_stack[0], HP48UnitValue):
+            self._save_undo()
+            self.obj_stack[0] = unit_neg(self.obj_stack[0])
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
         if cmd == "XCOL" and self.obj_stack and isinstance(self.obj_stack[0], (int, float)):
             self.stat_xcol = max(1, int(float(self.obj_stack[0])))
             self.obj_stack = self.obj_stack[1:]
