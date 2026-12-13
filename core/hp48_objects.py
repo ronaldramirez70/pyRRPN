@@ -98,13 +98,45 @@ class HP48Directory:
         return isinstance(other, HP48Directory) and self.entries == other.entries
 
 
+
+class HP48Library:
+    def __init__(
+        self,
+        lib_id: int,
+        title: str = "LIB",
+        commands: Optional[Dict[str, Any]] = None,
+        version: str = "1.0",
+    ):
+        self.lib_id: int = int(lib_id)
+        self.title: str = str(title)
+        self.commands: Dict[str, Any] = dict(commands) if commands else {}
+        self.version: str = str(version)
+
+    def format(self, fmt: Callable[[float], str]) -> str:
+        return str(self)
+
+    def __str__(self) -> str:
+        return f"Library {self.lib_id}: {self.title}"
+
+    def __repr__(self) -> str:
+        return f"HP48Library({self.lib_id}, {self.title!r}, {self.commands!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, HP48Library)
+            and self.lib_id == other.lib_id
+            and self.title == other.title
+            and self.commands == other.commands
+        )
+
+
 def format_hp48_object(
     obj: Any,
     fmt: Callable[[float], str],
     base: str = "HEX",
     word_size: int = 64,
 ) -> str:
-    if isinstance(obj, HP48Directory):
+    if isinstance(obj, (HP48Directory, HP48Library)):
         return str(obj)
     if isinstance(obj, (int, float)):
         return fmt(float(obj))

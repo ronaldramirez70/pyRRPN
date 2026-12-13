@@ -115,6 +115,21 @@ from core.hp48_stat import (
     stat_tot,
     stat_var,
 )
+from core.hp48_library import (
+    HP48PortStore,
+    archive_home,
+    attach_library,
+    attached_library_titles,
+    detach_library,
+    get_attached_by_title,
+    libs_list,
+    parse_port_ref,
+    purge_from_port,
+    pvars,
+    recall_from_port,
+    restore_home,
+    store_to_port,
+)
 from core.hp48_mem import (
     build_visible_env,
     crdir,
@@ -138,6 +153,7 @@ from core.hp48_objects import (
     HP48Binary,
     HP48Complex,
     HP48Directory,
+    HP48Library,
     HP48List,
     HP48Program,
     HP48String,
@@ -314,6 +330,8 @@ class HP48Adapter:
         self.obj_stack = []
         self.root_dir: HP48Directory = HP48Directory()
         self.dir_path: list[str] = ["HOME"]
+        self.port_store: HP48PortStore = HP48PortStore()
+        self.active_lib_id: Optional[int] = None
         self.lcd_form = None
         self.triang_mode = "dialog"
         self.cmd_line = ""
@@ -450,6 +468,8 @@ class HP48Adapter:
             ],
             "LIBRARY": [
                 "MTRW", "MMENU", "CMPLX", "EQW", "STAT", "SOLVE",
+                "LIBS", "ATTACH", "DETACH", "PVARS", "ARCHIVE", "RESTORE",
+                "PORT0", "PORT1", "PORT2", "ATTLIBS", "", "",
             ],
             "STACK": [
                 "DUP", "SWAP", "DROP", "OVER", "ROT", "PICK",
@@ -522,6 +542,12 @@ class HP48Adapter:
             return get_matrix_menu_commands(self._is_complex_mode())
         if self.active_menu == "VAR":
             return self._var_menu_commands()
+        if self.active_menu == "ATTLIBS":
+            titles = attached_library_titles(self.port_store)
+            return titles if titles else ["LIBS", "ATTACH", "PORT0", "", "", ""]
+        if self.active_menu == "LIB_CMDS" and self.active_lib_id in self.port_store.attached:
+            lib = self.port_store.attached[self.active_lib_id]
+            return list(lib.commands.keys()) or [""]
         return self._menus.get(self.active_menu, self._menus["MTH"])
 
     def _page_slice(self) -> list[str]:
@@ -2664,6 +2690,15 @@ class HP48Adapter:
             return ""
 
         if cmd == "STO" and len(self.obj_stack) >= 2:
+            pref = parse_port_ref(self.obj_stack[0])
+            if pref is not None:
+                port, pname = pref
+                self._save_undo()
+                store_to_port(self.port_store, port, pname, self.obj_stack[1])
+                self.obj_stack = self.obj_stack[2:]
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
             vname = _var_name(self.obj_stack[0])
             if vname and vname.isidentifier():
                 self._save_undo()
@@ -2674,6 +2709,18 @@ class HP48Adapter:
                 return
 
         if cmd == "RCL" and self.obj_stack:
+            pref = parse_port_ref(self.obj_stack[0])
+            if pref is not None:
+                port, pname = pref
+                try:
+                    val = recall_from_port(self.port_store, port, pname)
+                    self._save_undo()
+                    self.obj_stack[0] = val
+                    self._sync_mw_from_obj_stack()
+                    self.mw.refresh()
+                except Exception as exc:
+                    self.mw.display.setText(f"ERR: {exc}")
+                return
             vname = _var_name(self.obj_stack[0])
             if vname:
                 found, val = resolve_var(self.root_dir, self.dir_path, vname)
@@ -2685,6 +2732,15 @@ class HP48Adapter:
                     return
 
         if cmd == "PURGE" and self.obj_stack:
+            pref = parse_port_ref(self.obj_stack[0])
+            if pref is not None:
+                port, pname = pref
+                self._save_undo()
+                purge_from_port(self.port_store, port, pname)
+                self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+                return
             vname = _var_name(self.obj_stack[0])
             if vname:
                 existing = self.vars.get(vname)
@@ -2791,6 +2847,125 @@ class HP48Adapter:
             self._save_undo()
             self._push_object(float(mem_free_bytes(self.root_dir)), lift=True)
             return
+
+        if cmd == "LIBS":
+            self._save_undo()
+            items: list = []
+            for title, lid, port in libs_list(self.port_store):
+                items.extend([HP48String(title), float(lid), float(port)])
+            self._push_object(HP48List(items), lift=True)
+            return
+
+        if cmd == "ATTACH" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            try:
+                lid = top0.lib_id if isinstance(top0, HP48Library) else int(float(top0))
+                self._save_undo()
+                attach_library(self.port_store, lid)
+                self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "DETACH" and self.obj_stack:
+            top0 = self.obj_stack[0]
+            try:
+                lid = top0.lib_id if isinstance(top0, HP48Library) else int(float(top0))
+                self._save_undo()
+                detach_library(self.port_store, lid)
+                if self.active_lib_id == lid:
+                    self.active_lib_id = None
+                    if self.active_menu == "LIB_CMDS":
+                        self.active_menu = "LIBRARY"
+                self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd in ("PVARS", "PORT0", "PORT1", "PORT2"):
+            try:
+                if cmd.startswith("PORT"):
+                    port = int(cmd[-1])
+                    self._save_undo()
+                    names, free_b = pvars(self.port_store, port)
+                    self._push_object(HP48List([HP48Algebraic(n) for n in names]), lift=True)
+                    self._push_object(float(free_b), lift=True)
+                elif self.obj_stack:
+                    port = int(float(self.obj_stack[0]))
+                    self._save_undo()
+                    names, free_b = pvars(self.port_store, port)
+                    self.obj_stack[0] = HP48List([HP48Algebraic(n) for n in names])
+                    self._push_object(float(free_b), lift=True)
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if cmd == "ATTLIBS":
+            self.active_menu = "ATTLIBS"
+            self.menu_page = 0
+            self.mw.refresh()
+            return
+
+        if cmd == "ARCHIVE":
+            port, pname = (0, "ARCHIVE")
+            consume = False
+            if self.obj_stack:
+                pref = parse_port_ref(self.obj_stack[0])
+                if pref is not None:
+                    port, pname = pref
+                    consume = True
+            self._save_undo()
+            store_to_port(self.port_store, port, pname, archive_home(self.root_dir))
+            if consume:
+                self.obj_stack.pop(0)
+            self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+
+        if cmd == "RESTORE":
+            port, pname = (0, "ARCHIVE")
+            consume = False
+            if self.obj_stack:
+                pref = parse_port_ref(self.obj_stack[0])
+                if pref is not None:
+                    port, pname = pref
+                    consume = True
+            try:
+                backup = recall_from_port(self.port_store, port, pname)
+                self._save_undo()
+                self.root_dir = restore_home(backup)
+                self.dir_path = ["HOME"]
+                if consume:
+                    self.obj_stack.pop(0)
+                self._sync_mw_from_obj_stack()
+                self.mw.refresh()
+            except Exception as exc:
+                self.mw.display.setText(f"ERR: {exc}")
+            return
+
+        if self.active_menu == "ATTLIBS":
+            lib = get_attached_by_title(self.port_store, cmd)
+            if lib is not None:
+                self.active_lib_id = lib.lib_id
+                self.active_menu = "LIB_CMDS"
+                self.menu_page = 0
+                self.mw.refresh()
+                return
+
+        if self.active_menu == "LIB_CMDS" and self.active_lib_id in self.port_store.attached:
+            lib = self.port_store.attached[self.active_lib_id]
+            if cmd in lib.commands:
+                val = lib.commands[cmd]
+                if isinstance(val, HP48Program):
+                    self._push_object(val, lift=bool(self.obj_stack))
+                    self._eval_top()
+                else:
+                    self._push_object(val, lift=True)
+                return
 
         if cmd in self.vars and (self.active_menu == "VAR" or cmd not in self._menus.get(self.active_menu, [])):
             val = self.vars[cmd]
