@@ -1015,4 +1015,10 @@ class HP48GXWindow(QMainWindow):
             self.preview.update()
 
 
+    def closeEvent(self, event):
+        if getattr(self.adapter, "_auto_persist", False):
+            self.adapter.save_state()
+        super().closeEvent(event)
+
+
 HP48Window = HP48GXWindow

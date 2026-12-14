@@ -86,7 +86,8 @@ elif gui == "hp48":
 
     mw = MainWindow(continuous_program=True)
     app.aboutToQuit.connect(mw._save_continuous_program)
-    adapter = HP48Adapter(mw)
+    adapter = HP48Adapter(mw, auto_load=True)
+    app.aboutToQuit.connect(adapter.save_state)
     window = HP48Window(adapter)
     mw.set_panel_anchor(window)
 else:

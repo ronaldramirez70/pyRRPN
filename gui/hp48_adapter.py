@@ -154,6 +154,8 @@ from core.hp48_mem import (
     updir,
     vars_list,
 )
+from pathlib import Path
+from core.hp48_state import load_hp48_state, save_hp48_state
 from core.hp48_objects import (
     HP48Algebraic,
     HP48Array,
@@ -315,7 +317,7 @@ class HP48Adapter:
         "/": "tecla81",
     }
 
-    def __init__(self, main_window):
+    def __init__(self, main_window, state_path=None, auto_load: bool = False):
         self.mw = main_window
         self._xeq = build_xeq_registry(main_window)
         self.active_menu = "MTH"
@@ -369,6 +371,12 @@ class HP48Adapter:
         self._pre_edit_menu = "MTH"
         self._pre_edit_page = 0
         self._edit_from_stack = False
+        default_state = Path(__file__).resolve().parent.parent / "config" / "hp48_state.json"
+        self.state_path = str(state_path) if state_path is not None else str(default_state)
+        self._auto_persist = False
+        if auto_load:
+            self._auto_persist = True
+            self.load_state()
         self._menus = {
             "MTH": [
                 "VECTR", "MATR", "CMPLX", "HYPR", "REAL", "TRIG",
@@ -4727,3 +4735,150 @@ class HP48Adapter:
             "cmd_line": self.cmd_line,
             "cmd_cursor": self.cmd_cursor,
         }
+
+    def export_state(self) -> dict:
+        flags_raw = getattr(self.mw, "flags", {})
+        flags_num_raw = getattr(self.mw, "flags_numeric", {})
+        return {
+            "obj_stack": list(self.obj_stack),
+            "stack_depth": int(self.stack_depth),
+            "has_x": bool(self.has_x),
+            "extra_stack": list(self.extra_stack),
+            "root_dir": self.root_dir,
+            "dir_path": list(self.dir_path),
+            "port_capacity": int(self.port_store.port_capacity),
+            "ports": {int(p): dict(entries) for p, entries in self.port_store.ports.items()},
+            "attached_libs": [int(lid) for lid in sorted(self.port_store.attached.keys())],
+            "active_lib_id": self.active_lib_id,
+            "flags": {int(k): bool(v) for k, v in flags_raw.items()} if isinstance(flags_raw, dict) else {},
+            "flags_numeric": {int(k): bool(v) for k, v in flags_num_raw.items()} if isinstance(flags_num_raw, dict) else {},
+            "angle_mode": str(getattr(self.mw, "angle_mode", "DEG")),
+            "display_mode": str(getattr(self.mw, "display_mode", "FIX")),
+            "display_digits": int(getattr(self.mw, "display_digits", 4)),
+            "coord_mode": str(self.coord_mode),
+            "base_mode": str(self.base_mode),
+            "word_size": int(self.word_size),
+            "stat_xcol": int(self.stat_xcol),
+            "stat_ycol": int(self.stat_ycol),
+            "ppar": dict(self.ppar),
+            "iopar": dict(self.iopar),
+            "clock_offset_seconds": float(self.clock_offset_seconds),
+            "alarms": list(self.alarms),
+            "active_menu": str(self.active_menu),
+            "menu_page": int(self.menu_page),
+            "cmd_history": list(self.cmd_history),
+            "rpl_err_state": dict(self._rpl_err_state),
+        }
+
+    def import_state(self, state: dict) -> bool:
+        if not isinstance(state, dict):
+            return False
+        if isinstance(state.get("obj_stack"), list):
+            self.obj_stack = list(state["obj_stack"])
+        if "stack_depth" in state:
+            self.stack_depth = int(state["stack_depth"])
+        if "has_x" in state:
+            self.has_x = bool(state["has_x"])
+        if isinstance(state.get("extra_stack"), list):
+            self.extra_stack = list(state["extra_stack"])
+        if isinstance(state.get("root_dir"), HP48Directory):
+            self.root_dir = state["root_dir"]
+        raw_path = state.get("dir_path")
+        if isinstance(raw_path, list) and raw_path:
+            cur = self.root_dir
+            valid = ["HOME"]
+            for seg in raw_path[1:]:
+                nxt = cur.entries.get(seg)
+                if isinstance(nxt, HP48Directory):
+                    valid.append(seg)
+                    cur = nxt
+                else:
+                    break
+            self.dir_path = valid
+        else:
+            self.dir_path = ["HOME"]
+
+        cap = int(state.get("port_capacity", self.port_store.port_capacity))
+        self.port_store = HP48PortStore(port_capacity=cap)
+        raw_ports = state.get("ports")
+        if isinstance(raw_ports, dict):
+            for p_idx, entries in raw_ports.items():
+                pid = int(p_idx)
+                if pid in self.port_store.ports and isinstance(entries, dict):
+                    self.port_store.ports[pid] = dict(entries)
+        for lid in state.get("attached_libs", []) or []:
+            lib_obj = None
+            for pid in (0, 1, 2):
+                for val in self.port_store.ports[pid].values():
+                    if isinstance(val, HP48Library) and int(val.lib_id) == int(lid):
+                        lib_obj = val
+                        break
+                if lib_obj is not None:
+                    break
+            if lib_obj is not None:
+                self.port_store.attached[int(lid)] = lib_obj
+        self.active_lib_id = state.get("active_lib_id")
+
+        if hasattr(self.mw, "flags") and isinstance(state.get("flags"), dict):
+            self.mw.flags.clear()
+            for k, v in state["flags"].items():
+                self.mw.flags[int(k)] = bool(v)
+        if hasattr(self.mw, "flags_numeric") and isinstance(state.get("flags_numeric"), dict):
+            self.mw.flags_numeric.clear()
+            for k, v in state["flags_numeric"].items():
+                self.mw.flags_numeric[int(k)] = bool(v)
+
+        angle = state.get("angle_mode")
+        if angle in ("DEG", "RAD", "GRAD"):
+            try:
+                self.mw.angle_mode = angle
+            except Exception:
+                pass
+        if "display_mode" in state:
+            try:
+                self.mw.display_mode = str(state["display_mode"])
+            except Exception:
+                pass
+        if "display_digits" in state:
+            try:
+                self.mw.display_digits = int(state["display_digits"])
+            except Exception:
+                pass
+
+        for attr in ("coord_mode", "base_mode", "active_menu"):
+            if attr in state:
+                setattr(self, attr, str(state[attr]))
+        for attr in ("word_size", "stat_xcol", "stat_ycol", "menu_page"):
+            if attr in state:
+                setattr(self, attr, int(state[attr]))
+        if "clock_offset_seconds" in state:
+            self.clock_offset_seconds = float(state["clock_offset_seconds"])
+        if isinstance(state.get("ppar"), dict):
+            self.ppar = dict(state["ppar"])
+        if isinstance(state.get("iopar"), dict):
+            self.iopar = dict(state["iopar"])
+            self.io_service = HP48IOService(self.iopar)
+        if isinstance(state.get("alarms"), list):
+            self.alarms = list(state["alarms"])
+        if isinstance(state.get("cmd_history"), list):
+            self.cmd_history = list(state["cmd_history"])
+        if isinstance(state.get("rpl_err_state"), dict):
+            self._rpl_err_state = {
+                "errn": float(state["rpl_err_state"].get("errn", 0.0)),
+                "errm": str(state["rpl_err_state"].get("errm", "")),
+            }
+
+        self._sync_mw_from_obj_stack()
+        self.mw.refresh()
+        return True
+
+    def save_state(self, path=None):
+        target = path if path is not None else self.state_path
+        return save_hp48_state(target, self.export_state())
+
+    def load_state(self, path=None) -> bool:
+        target = path if path is not None else self.state_path
+        data = load_hp48_state(target)
+        if data is None:
+            return False
+        return self.import_state(data)
