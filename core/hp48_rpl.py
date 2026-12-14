@@ -224,12 +224,17 @@ def execute_rpl(
     exec_cmd: Callable[[str], None],
     env: Optional[Dict[str, Any]] = None,
     max_steps: int = 10000,
+    err_state: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Ejecuta un bloque RPL sobre `stack` (stack[0] es el tope X(1))."""
     tokens = _split_top_level(program_body)
     scope: Dict[str, Any] = dict(env or {})
     steps = [0]
-    err_state = {"errn": 0.0, "errm": ""}
+    if err_state is None:
+        err_state = {"errn": 0.0, "errm": ""}
+    else:
+        err_state.setdefault("errn", 0.0)
+        err_state.setdefault("errm", "")
 
     def tick() -> None:
         steps[0] += 1
@@ -541,7 +546,11 @@ def execute_rpl(
 
             # Variable local o global por nombre
             if tok in local_env:
-                stack.insert(0, local_env[tok])
+                val = local_env[tok]
+                if isinstance(val, HP48Program):
+                    run_tokens(_split_top_level(val.body), local_env)
+                else:
+                    stack.insert(0, val)
                 i += 1
                 continue
 

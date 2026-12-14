@@ -328,6 +328,7 @@ class HP48Adapter:
         self.clock_offset_seconds = 0.0
         self.coord_mode = "RECT"
         self.alarms = []
+        self._rpl_err_state = {"errn": 0.0, "errm": ""}
         self.lshift = False
         self.rshift = False
         self.alpha = False
@@ -858,10 +859,18 @@ class HP48Adapter:
             try:
                 if getattr(self.mw, "pending", None) is not None:
                     self.mw.pending = None
-                execute_rpl(top.body, rpl_stack, _rpl_exec_cmd, env=build_visible_env(self.root_dir, self.dir_path))
+                execute_rpl(
+                    top.body,
+                    rpl_stack,
+                    _rpl_exec_cmd,
+                    env=build_visible_env(self.root_dir, self.dir_path),
+                    err_state=self._rpl_err_state,
+                )
                 self.obj_stack = list(rpl_stack)
                 self._sync_mw_from_obj_stack()
-            except Exception:
+            except Exception as exc:
+                self._rpl_err_state["errn"] = float(getattr(exc, "errn", 1.0))
+                self._rpl_err_state["errm"] = str(exc) or "Error"
                 self.mw.pending = None
                 self.mw.display.setText("ERROR")
                 return
@@ -2204,6 +2213,41 @@ class HP48Adapter:
             raw = self.obj_stack[0].text if isinstance(self.obj_stack[0], HP48String) else str(self.obj_stack[0])
             self.obj_stack[0] = parse_hp48_object(raw)
             self._sync_mw_from_obj_stack()
+            self.mw.refresh()
+            return
+        if cmd == "ERRN":
+            self._save_undo()
+            self._push_object(float(self._rpl_err_state.get("errn", 0.0)), lift=True)
+            self.mw.refresh()
+            return
+        if cmd == "ERRM":
+            self._save_undo()
+            self._push_object(HP48String(str(self._rpl_err_state.get("errm", ""))), lift=True)
+            self.mw.refresh()
+            return
+        if cmd == "ERR0":
+            self._rpl_err_state["errn"] = 0.0
+            self._rpl_err_state["errm"] = ""
+            self.mw.refresh()
+            return
+        if cmd == "DOERR" and self.obj_stack:
+            self._save_undo()
+            arg = self.obj_stack.pop(0)
+            if isinstance(arg, HP48String):
+                self._rpl_err_state["errn"] = 1.0
+                self._rpl_err_state["errm"] = arg.text
+            elif isinstance(arg, (int, float)):
+                self._rpl_err_state["errn"] = float(arg)
+                self._rpl_err_state["errm"] = f"User Error #{int(arg)}"
+            else:
+                self._rpl_err_state["errn"] = 1.0
+                self._rpl_err_state["errm"] = str(arg)
+            self._sync_mw_from_obj_stack()
+            self.mw.display.setText("ERROR")
+            return
+        if cmd == "KILL":
+            self.cmd_active = False
+            self.cmd_line = ""
             self.mw.refresh()
             return
         if cmd == "BRCH":
